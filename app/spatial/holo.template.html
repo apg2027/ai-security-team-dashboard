@@ -1,0 +1,59 @@
+
+<div class="olv-page">
+  <section class="olv-stage" aria-label="SCYLAX Holo">
+    <div class="olv-veil" aria-hidden="true"></div>
+    <div class="olv-grid" aria-hidden="true"></div>
+    <div class="olv-glow" aria-hidden="true"></div>
+    <div class="olv-deck"></div>
+    <div class="olv-fx" aria-hidden="true"></div>
+    <div class="olv-carousel" data-olv-carousel hidden aria-label="The ring"></div>
+    <span class="olv-cursor" data-olv-cursor="0" aria-hidden="true"></span>
+    <span class="olv-cursor" data-olv-cursor="1" aria-hidden="true"></span>
+
+    <div class="olv-top">
+      <div>
+        <span class="olv-eyebrow">SCYLAX / Spatial mode</span>
+        <h1 class="olv-title">Your crew, <em>in the air.</em></h1>
+        <span class="olv-status"><i aria-hidden="true"></i><span>Camera off</span></span>
+        <p class="olv-coach" data-olv-coach aria-live="polite"></p>
+        <p class="olv-eyebrow" data-olv-toast aria-live="polite" style="margin-top:10px;color:var(--accent)"></p>
+      </div>
+      <div class="olv-tools">
+        <button type="button" class="olv-btn" data-olv="reset">Reset the board</button>
+        <button type="button" class="olv-btn" data-olv="fullscreen" aria-pressed="false">Full screen</button>
+        <!-- the card in the middle of the board is the invitation; this is the switch beside it,
+             so only one of the two is filled and both call it the same thing -->
+        <button type="button" class="olv-btn" data-olv="camera" aria-pressed="false">Start the camera</button>
+        <button type="button" class="olv-btn" data-olv="calibrate">Calibrate hands</button>
+      </div>
+    </div>
+
+    <div class="olv-legend" aria-label="Gestures">
+      <span><b>Hold still 1.5s</b>: click</span>
+      <span><b>Pinch</b>: pick up, move, let go to drop</span>
+      <span><b>Let go while moving</b>: throw</span>
+      <span><b>Flick off the edge</b>: gone</span>
+      <span><b>Two pinches</b>: stretch to read, crush to dismiss</span>
+      <span><b>Peace sign</b>: everything home</span>
+      <span><b>Mouse</b>: click and drag does the same</span>
+    </div>
+
+    <div class="olv-reader" hidden>
+      <div class="olv-reader-card"></div>
+      <span class="olv-reader-hint">Tap anywhere to close</span>
+    </div>
+
+    <div class="olv-gate" hidden>
+      <div class="olv-gate-card">
+        <span class="olv-eyebrow">Hands on</span>
+        <h2>Turn on the camera and raise a hand.</h2>
+        <p>Your crew, missions and docs float over your own video, and you move them with your fingers. Hand tracking runs inside this browser; no frame leaves the page. Or use the mouse: it does everything too.</p>
+        <div class="olv-actions">
+          <button type="button" class="olv-btn is-accent" data-olv="start">Start the camera</button>
+          <button type="button" class="olv-btn" data-olv="mouse">Use the mouse</button>
+        </div>
+        <p class="olv-gate-cal" data-olv-cal></p>
+      </div>
+    </div>
+  </section>
+</div>

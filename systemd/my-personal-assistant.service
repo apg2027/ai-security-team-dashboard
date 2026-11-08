@@ -1,0 +1,22 @@
+[Unit]
+Description=My Personal Assistant local dashboard
+Documentation=file:__PROJECT__/server.py
+After=network.target
+
+[Service]
+Type=simple
+Environment=JMC_PORT=8898
+# where the local voice answers - kept in sync by the installer
+Environment=JMC_VOICE_PORT=8768
+Environment=HERMES_HOME=%h/.my-personal-assistant/hermes
+Environment=JMC_NO_TELEGRAM=1
+WorkingDirectory=__PROJECT__
+ExecStart=__PYTHON__ __PROJECT__/server.py
+Restart=on-failure
+RestartSec=3
+# Bound to 127.0.0.1 in the code; these keep it honest at the unit level too.
+PrivateTmp=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

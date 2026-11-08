@@ -1,0 +1,41 @@
+# Runtime output, not source.
+logs/
+backups/
+*.log
+
+# Account data written by the comms poller (mail/calendar contents) and its job state.
+personal/comms-cache*.json
+personal/comms-refresh.json
+personal/github-cache*.json
+*.lock
+
+# Dashboard databases and per-machine state (see also app/.gitignore).
+app/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Local Claude Code / proxy settings.
+.claude/settings.local.json
+.claude/.headroom_wrap_marker.json
+
+# Secrets, should any appear.
+.jmc-token
+app/.jmc-token
+.env
+.env.*
+*.pem
+*.key
+
+# Tooling noise.
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+.DS_Store
+
+# Local coding-tool state.
+.serena/
+
+# User-specific profile data stays local to this copy.
+personal/personal

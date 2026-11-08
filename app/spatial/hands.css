@@ -1,0 +1,86 @@
+/* styles/hands.css */
+/* SCYLAX Hands: the fingertip cursor and the small HUD, over every page */
+.hands-cursor{position:fixed;left:0;top:0;z-index:200;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;border:2px solid var(--accent);box-shadow:0 0 18px color-mix(in oklab,var(--accent) 55%,transparent);pointer-events:none;transition:background .12s}
+.hands-cursor[hidden]{display:none}
+.hands-cursor.is-pinch{background:var(--accent)}
+/* an open hand is only looking: the ring dims until the finger points */
+.hands-cursor{opacity:.45;transition:opacity .15s,border-width .15s,width .12s,height .12s,margin .12s}
+.hands-cursor.is-point,.hands-cursor.is-pinch,.hands-cursor.is-tap,.hands-cursor.is-over{opacity:1}
+/* the hold, counting down around the cursor: the only thing that says a click is coming */
+.hands-cursor.is-hold:after{content:'';position:absolute;inset:-9px;border-radius:50%;background:conic-gradient(var(--accent) var(--hold,0deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 18px,#000 19px);mask:radial-gradient(circle,transparent 18px,#000 19px)}
+/* the tap that just landed: one short pulse, so a click is felt without anything moving */
+.hands-cursor.is-tap{background:color-mix(in oklab,var(--accent) 55%,transparent);box-shadow:0 0 0 6px color-mix(in oklab,var(--accent) 22%,transparent),0 0 30px color-mix(in oklab,var(--accent) 70%,transparent)}
+/* NOTHING is drawn on the page: every version of a box, outline or glow around a control
+   looked wrong over cards that already carry their own edges. The cursor carries it all. */
+/* over something that can be clicked: the ring fills a little and steadies */
+.hands-cursor.is-over{opacity:1;border-width:3px;background:color-mix(in oklab,var(--accent) 20%,transparent)}
+.hands-ripple{position:fixed;z-index:199;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;border:2px solid var(--accent);opacity:.9;pointer-events:none;transition:transform .5s ease-out,opacity .5s ease-out}
+.hands-ripple.is-on{transform:scale(6);opacity:0}
+/* ---- the camera card ----
+   Bottom right, the shape of a rounded square: the camera on top, what the hands can do under it,
+   the two controls at the foot. It is the only place the camera is shown, so no view has to wear
+   the webcam as a background. Its width is a token, because the chat dock steps aside for it. */
+:root{--hands-w:236px}
+.hands-hud{
+  position:fixed;right:16px;bottom:16px;z-index:150;
+  width:var(--hands-w);display:flex;flex-direction:column;gap:10px;
+  border-radius:26px;border:1px solid color-mix(in oklab,var(--ink-foreground) 14%,transparent);
+  background:color-mix(in oklab,var(--ink) 92%,transparent);color:var(--ink-foreground);
+  padding:12px;box-shadow:var(--shadow-lift);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.hands-hud[hidden]{display:none}
+.hands-view{position:relative;aspect-ratio:4/3;border-radius:17px;overflow:hidden;background:#000;
+  box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--ink-foreground) 12%,transparent)}
+.hands-hud.is-live .hands-view{box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--accent) 50%,transparent)}
+.hands-cam{width:100%;height:100%;display:block;object-fit:cover;transform:scaleX(-1);background:#000;filter:saturate(.35) contrast(1.06) brightness(.82)}
+/* the hand drawn over itself: same mirror as the video, so the bones land on the fingers */
+.hands-bones{position:absolute;inset:0;width:100%;height:100%;display:block;transform:scaleX(-1);pointer-events:none}
+/* the light that says the camera is running */
+.hands-dot{position:absolute;right:9px;top:9px;width:7px;height:7px;border-radius:50%;background:color-mix(in oklab,var(--ink-foreground) 40%,transparent);opacity:0;transition:opacity .3s}
+.hands-hud.is-live .hands-dot{opacity:1;background:var(--accent);box-shadow:0 0 0 3px color-mix(in oklab,var(--accent) 25%,transparent);animation:hands-pulse 2s ease-in-out infinite}
+@keyframes hands-pulse{0%,100%{box-shadow:0 0 0 3px color-mix(in oklab,var(--accent) 25%,transparent)}50%{box-shadow:0 0 0 6px color-mix(in oklab,var(--accent) 0%,transparent)}}
+.hands-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.hands-eyebrow{font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted)}
+.hands-status{font-size:13px;font-weight:500;line-height:1.3}
+.hands-hud.is-live .hands-status{color:var(--accent)}
+.hands-hud.is-error .hands-status{color:var(--destructive)}
+.hands-hint{list-style:none;margin:7px 0 0;padding:0;display:grid;gap:5px;font-size:11px;line-height:1.35;color:var(--ink-muted)}
+.hands-hint li{position:relative;padding-left:13px}
+.hands-hint li::before{content:'';position:absolute;left:2px;top:6px;width:4px;height:4px;border-radius:50%;background:color-mix(in oklab,var(--accent) 60%,transparent)}
+.hands-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hands-btn{border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);border-radius:14px;background:transparent;color:var(--ink-foreground);padding:8px 6px;font:500 12px/16px var(--font-sans);cursor:pointer;white-space:nowrap;text-align:center;transition:border-color .2s,color .2s}
+.hands-btn:hover{border-color:var(--accent);color:var(--accent)}
+/* the chats move over while the card is up, so neither sits on the other */
+html.has-hands-hud .chat-dock{right:calc(20px + var(--hands-w) + 14px)}
+/* the same for the bars a page keeps at its bottom edge: with the card up, the Chat page's
+   Send button and the Terminal's prompt sat underneath it and could not be pressed */
+html.has-hands-hud .clv-input-wrap,html.has-hands-hud .tlv-page .tlv-prompt{padding-right:calc(var(--hands-w) + 28px)}
+@media(max-width:640px){html.has-hands-hud .clv-input-wrap,html.has-hands-hud .tlv-page .tlv-prompt{padding-right:12px;padding-bottom:calc(var(--hands-h, 200px) + 12px)}}
+/* the topbar toggles */
+.topbar-hands,.topbar-fs,.topbar-reload{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:var(--radius-2xl);background:var(--card);color:var(--foreground);padding:8px 12px;font:500 12px/16px var(--font-sans);cursor:pointer;white-space:nowrap}
+.topbar-hands:hover,.topbar-fs:hover,.topbar-reload:hover{border-color:var(--accent)}
+.topbar-hands.is-on{background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+@media(max-width:760px){
+  :root{--hands-w:148px}
+  .hands-hud{border-radius:20px;padding:9px;gap:8px}
+  .hands-view{border-radius:13px}
+  .hands-hint{display:none}
+  .hands-tools{grid-template-columns:1fr}
+  .topbar-fs{display:none}
+}
+.topbar-reload:disabled{opacity:.6;cursor:default}
+
+/* On a phone the four controls left in the bar came to 330px in a 320px row, so one of them
+   wrapped onto a line of its own and the header ran to three rows. */
+@media(max-width:520px){
+  .topbar-hands,.topbar-fs,.topbar-reload{padding:8px 8px;gap:4px}
+  .topbar-tools{gap:6px}
+  .thm-trigger{padding-left:10px;padding-right:10px;gap:6px}
+}
+
+/* Below a laptop the word costs more room than it earns, and the button keeps its accessible
+   name either way. */
+@media(max-width:1023px){
+  .topbar-word{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+    clip-path:inset(50%);white-space:nowrap}
+}

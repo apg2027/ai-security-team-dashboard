@@ -1,0 +1,24 @@
+{
+  "scenario": 4,
+  "el_voice": "",
+  "local_engine": "piper",
+  "speed": 1.0,
+  "auto_greet": false,
+  "input_mode": "browser",
+  "interaction_mode": "hands_free",
+  "cast": {
+    "dev": {
+      "kokoro": "en_US-ryan-medium"
+    },
+    "default": {
+      "kokoro": "en_GB-alan-medium",
+      "google": "en-GB-Neural2-B"
+    },
+    "assistant": {
+      "kokoro": "en_GB-alba-medium"
+    },
+    "research": {
+      "kokoro": "en_GB-northern_english_male-medium"
+    }
+  }
+}

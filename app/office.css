@@ -1,0 +1,490 @@
+/* styles/city.css */
+/* a readable accent for text, see --accent-text in shell.css */
+:root{--city-accent-text:var(--accent-text)}
+/* Agent HQ — the 3D campus page.
+ *
+ * Every rule here is taken from the old design file (the original cockpit analytics design), which runs
+ * under body[data-theme="dark"][data-palette="orange"]. None of the city rules were theme- or palette-scoped
+ * there, so they are copied as they stand, in the same order the design's <style> blocks declare them
+ * (later blocks override earlier ones — .city-handoff's !important sizes, the white card text, the pin's
+ * working dot). The 2D city page's rules are not here; only the card styles the 3D page reuses
+ * (.city-live-feed, .city-dossier, .city-handoff), which scripts/city-scene.js injects over the stage.
+ *
+ * Fonts come from the shell's own tokens (--font-display / --font-sans / --font-mono), which carry exactly
+ * the same three families as the design.
+ */
+
+/* ------------------------------------------------------------------- parity with the old design shell
+ * The city's type was authored against three rules that live in the old shell, not in the city's own
+ * block, and that this dashboard's shell does not have. Without them the card and readout labels come
+ * out two thirds of their real size. They are reproduced here scoped to .agent-city, so they cannot
+ * touch the other pages:
+ *   :is(header, main, aside.right) small { font-size:0.5625rem!important; line-height:1.42!important }
+ *   :is(main, aside.right) p           { font-size:0.625rem!important; line-height:1.5!important }
+ *   html, body                         { line-height: normal }   (this shell sets 1.5)
+ */
+.agent-city{line-height:normal}
+.agent-city small{font-size:0.5625rem!important;line-height:1.42!important}
+.agent-city p{font-size:0.625rem!important;line-height:1.5!important}
+
+/* ------------------------------------------------------------------------------------------- page
+ * The designed .city-hero / .city-readouts block is gone: the Agent HQ page now opens with the
+ * the reference design Agents hero (styles/agents.css). scripts/city-scene.js still looks for those nodes and
+ * simply finds none, which its own guards already handle.
+ */
+.agent-city{--city-zoom:1;display:grid;gap:14px}
+
+/* ------------------------------------------------- cards over the stage (from the 2D city's dossier) */
+.city-dossier{position:absolute;right:18px;bottom:18px;z-index:22;width:270px;padding:16px;border:1px solid var(--city-card-rule);border-radius:22px;background:var(--city-card);backdrop-filter:blur(18px);box-shadow:0 25px 55px var(--city-card-shadow)}
+.city-dossier-head{display:flex;justify-content:space-between;gap:12px}
+/* The design's own .city-dossier .avatar paints an amber gradient, but in the old dashboard the shell's
+   body[data-theme="dark"] .avatar rule outranks it, so the badge actually renders as a pale panel tile
+   with ink lettering. Those three shell tokens (--panel-2, --ink, --line of the dark/orange theme) are
+   inlined here so the badge matches the old city exactly. */
+.city-dossier .avatar{width:38px;height:38px;border-radius:13px;font:700 0.5625rem/1 var(--font-mono);background:var(--city-badge);color:var(--city-badge-ink);border:1px solid var(--city-badge-border);box-shadow:none}
+.city-dossier small{font:500 0.375rem/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--city-dossier-eyebrow)}
+.city-dossier h3{font:400 1.3125rem/1 var(--font-display);margin:5px 0}
+.city-dossier p{font-size:0.5rem;line-height:1.5;color:var(--city-glass-body);margin:12px 0}
+.city-dossier-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.city-dossier-grid div{padding:8px;border-radius:11px;background:var(--city-tile)}
+.city-dossier-grid b{display:block;font:400 0.875rem/1 var(--font-display);margin-top:4px}
+
+/* A chat window is 360px wide and sits in the same bottom right corner as this card, covering it
+   completely. While one is open the dossier moves to the top of the same edge, where the campus
+   has nothing but sky, and it drops back the moment the last chat closes. */
+html.has-chat-windows .city-dossier{top:18px;bottom:auto}
+
+.city-live-feed{position:absolute;left:18px;bottom:18px;z-index:22;width:252px;padding:13px;border:1px solid var(--city-feed-rule);border-radius:18px;background:var(--city-feed);backdrop-filter:blur(15px)}
+.city-live-feed>small{font:600 0.375rem/1 var(--font-mono);letter-spacing:.17em;color:var(--city-feed-eyebrow);text-transform:uppercase}
+.city-handoff{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;margin-top:10px;font-size:0.4375rem}
+/* the handoff badge is the accent, so its letters take the palette's own colour for text on the
+   accent; inheriting the card's white left them unreadable on a light accent */
+.city-handoff i{width:22px;height:22px;border-radius:8px;display:grid;place-items:center;background:var(--city-accent);color:var(--city-accent-ink);font-style:normal;font:700 0.375rem/1 var(--font-mono)}
+.city-handoff b{display:block;font-size:0.4375rem}
+.city-handoff span{display:block;color:var(--city-feed-sub);font-size:0.375rem;margin-top:2px}
+.city-handoff em{font-style:normal;color:var(--city-feed-em);font:500 0.375rem/1 var(--font-mono)}
+
+@media(max-width:800px){
+  .city-dossier{left:14px;right:14px;bottom:14px;width:auto}
+  .city-live-feed{display:none}
+}
+
+/* ------------------------------------------------------------------------------- the 3D stage shell */
+.city3d-shell{background:var(--city-campus);border:1px solid var(--city-chrome-border);border-radius:28px;overflow:hidden;position:relative}
+.city3d-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px 20px;background:var(--city-chrome);color:var(--city-chrome-ink)}
+.city3d-toolbar span{font:0.6875rem var(--font-mono);text-wrap:balance}
+.city3d-toolbar div{display:flex;gap:8px}
+.city3d-toolbar button{background:var(--city-btn);border:1px solid var(--city-btn-border);border-radius:10px;padding:9px 12px;color:var(--city-btn-ink);cursor:pointer;font:0.6875rem var(--font-sans)}
+#city3d-stage{height:clamp(460px,65vh,850px);position:relative;touch-action:none}
+#city3d-stage canvas{display:block;width:100%;height:100%}
+.city3d-labels{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+/* Depth: a soft lens vignette darkens the edges so the lit centre of the floor reads as near. */
+#city3d-stage::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(120% 95% at 50% 42%,transparent 62%,color-mix(in srgb,var(--ink,#000) 42%,transparent) 100%)}
+#city3d-stage canvas.is-entering{animation:city3d-enter .22s ease-out both}
+@keyframes city3d-enter{from{opacity:.85}to{opacity:1}}
+.city3d-toolbar span::before{content:"";display:inline-block;width:7px;height:7px;margin-right:9px;border-radius:50%;vertical-align:middle;
+  background:var(--accent)}
+.city3d-shell.is-calm .city3d-toolbar span::before,.city3d-shell.is-calm .city3d-pin.selected{animation:none!important}
+.city3d-toolbar [data-city3d-motion][aria-pressed="true"]{border-color:var(--accent)}
+@media(prefers-reduced-motion:reduce){.city3d-toolbar span::before{animation:none}}
+@keyframes city3d-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.city-dossier.is-fresh :is(.city-dossier-head,p,.city-dossier-grid){animation:city3d-rise .42s cubic-bezier(.2,.8,.2,1) both}
+.city-dossier.is-fresh p{animation-delay:.05s}
+.city-dossier.is-fresh .city-dossier-grid{animation-delay:.1s}
+@media(prefers-reduced-motion:reduce){
+  #city3d-stage canvas.is-entering,.city-dossier.is-fresh :is(.city-dossier-head,p,.city-dossier-grid){animation:none}
+}
+.city3d-pin{position:absolute;transform:translate(-50%,-100%);border:1px solid var(--city-pin-border);background:var(--city-pin);color:var(--city-pin-ink);border-radius:9px;padding:7px 10px;font:600 0.6875rem var(--font-sans);white-space:nowrap;pointer-events:auto;cursor:pointer}
+.city3d-pin.selected{background:var(--city-accent);color:var(--city-accent-ink);border-color:var(--city-accent-text)}
+.city3d-footer{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:20px 24px;background:var(--city-chrome);border-top:1px solid var(--city-chrome-border)}
+.city3d-footer small{font:0.625rem var(--font-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--city-footer-eyebrow)}
+.city3d-footer p{font:0.8125rem/1.6 var(--font-sans);color:var(--city-footer-body);margin:8px 0}
+.city3d-footer h3{font:1.625rem var(--font-display);margin:8px 0;color:var(--city-footer-head)}
+.city3d-footer b{font:0.6875rem var(--font-mono);color:var(--city-footer-value)}
+
+@media(max-width:700px){
+  .city3d-toolbar{align-items:start;flex-direction:column}
+  .city3d-toolbar span{font-size:0.625rem}
+  .city3d-footer{grid-template-columns:1fr;gap:12px}
+  .city3d-pin{font-size:0.5625rem;padding:6px}
+  .city3d-footer>div{border-bottom:1px solid var(--city-divider)}
+  #city3d-stage{height:500px}
+}
+
+/* ------------------------------------------- later design blocks: the cards sit on the ivory campus */
+.city3d-shell :is(.city-dossier,.city-live-feed),.city3d-shell :is(.city-dossier h3,.city-dossier-grid b,.city-handoff b){color:var(--city-glass-ink)}
+.city3d-shell .city-dossier .avatar{display:grid;place-items:center}
+.city-handoff b{font-size:0.5625rem!important}
+.city-handoff span{font-size:0.5625rem!important;line-height:1.35}
+.city-handoff i{font-size:0.5625rem!important}
+
+/* ------------------------------------------------------------------------- click-a-tower chat popup */
+.city3d-chat-pop{position:absolute;z-index:24;transform:translate(-50%,-100%);display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border:0;border-radius:999px;background:var(--city-accent);color:var(--city-accent-ink);font:600 0.6875rem var(--font-sans);white-space:nowrap;cursor:pointer;box-shadow:0 10px 24px var(--city-pop-glow);animation:chat-pop-in .22s ease-out}
+.city3d-chat-pop:after{content:"";position:absolute;left:50%;bottom:-5px;width:10px;height:10px;background:var(--city-accent);transform:translateX(-50%) rotate(45deg);border-radius:2px}
+.city3d-chat-pop i{font-style:normal;font-size:0.625rem}
+.city3d-chat-pop:hover{background:var(--city-accent-hover)}
+.city3d-chat-pop:hover:after{background:var(--city-accent-hover)}
+@keyframes chat-pop-in{from{opacity:0;transform:translate(-50%,-80%)}to{opacity:1;transform:translate(-50%,-100%)}}
+@media (prefers-reduced-motion:reduce){
+  .city3d-chat-pop{animation:none}
+}
+
+/* ------------------------------------- the live layer's own additions: hidden footer, busy pin dot */
+.city3d-footer[hidden]{display:none}
+.city3d-toolbar button{white-space:nowrap}
+/* the six view icons were a 28px square: a thumb needs 40, and only on a phone */
+@media(max-width:640px){.city3d-toolbar button{min-width:40px;min-height:40px}}
+.city3d-toolbar span{min-width:0}
+/* A busy agent's name pin fills with the working colour instead of carrying a small dot beside it.
+   A dot six pixels across is easy to miss on a city of fifteen towers; a pin that has changed
+   colour is not. It is written after the .selected rule on purpose: an agent that is both selected
+   and working shows as working, because that is the more urgent of the two. The ink is set on the
+   stage by scripts/city-mood.js, which picks white or near-black from the working colour's own
+   brightness, so this holds up in a palette whose working colour is pale. */
+.city3d-pin.working,
+.city3d-pin.is-busy,
+.city3d-pin.selected.working,
+.city3d-pin.selected.is-busy{background:var(--city-work);border-color:var(--city-work);color:var(--city-work-ink,#fff);box-shadow:0 0 0 3px rgb(from var(--city-work) r g b / .26)}
+.city3d-pin.working:before,
+.city3d-pin.is-busy:before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:var(--city-work-ink,#fff);box-shadow:0 0 0 0 rgb(from var(--city-work-ink,#fff) r g b / .55);animation:city3d-working 1.6s ease-out infinite;vertical-align:1px}
+@keyframes city3d-working{to{box-shadow:0 0 0 7px rgb(from var(--city-work-ink,#fff) r g b / 0)}}
+@media (prefers-reduced-motion:reduce){
+  .city3d-pin.working:before,
+  .city3d-pin.is-busy:before{animation:none}
+}
+
+/* ---- the pointer changed and nothing else did ----
+   Sixteen building labels and six camera buttons set cursor:pointer with no hover rule anywhere,
+   on the page the product is sold on. */
+.city3d-pin:hover{border-color:var(--city-accent-text);
+  box-shadow:0 0 0 3px rgb(from var(--city-accent) r g b / .22);
+  transform:translate(-50%,calc(-100% - 2px))}
+.city3d-pin{transition:box-shadow .15s ease,border-color .15s ease,transform .15s ease}
+.city3d-pin.working:hover,.city3d-pin.is-busy:hover{
+  box-shadow:0 0 0 4px rgb(from var(--city-work) r g b / .34)}
+.city3d-toolbar button{transition:border-color .15s ease,background .15s ease}
+.city3d-toolbar button:hover{border-color:var(--city-accent-text);
+  background:color-mix(in oklab,var(--city-accent) 12%,var(--city-btn))}
+@media(prefers-reduced-motion:reduce){
+  .city3d-pin,.city3d-toolbar button{transition:none}
+  .city3d-pin:hover{transform:translate(-50%,-100%)}
+}
+
+/* a label standing down because a nearer one is in the same place; the building is still selected
+   by clicking it on the campus */
+.city3d-pin.is-crowded{opacity:0;pointer-events:none}
+
+
+/* Office controls remain reachable on narrow screens; cards leave room to navigate. */
+.city3d-toolbar{flex-wrap:wrap}
+.city3d-toolbar div{flex-wrap:wrap}
+.city3d-pin{max-width:220px;overflow:hidden;text-overflow:ellipsis;font-size:12px;box-shadow:0 3px 12px #0002}
+.city3d-pin:focus-visible,.city3d-toolbar button:focus-visible{outline:3px solid var(--city-accent);outline-offset:3px}
+#city3d-stage{height:clamp(540px,72vh,900px)}
+.city-dossier{max-width:calc(100% - 36px);pointer-events:auto}
+.city-dossier h3{overflow-wrap:anywhere}
+@media(max-width:700px){
+  .city3d-toolbar{padding:12px;gap:10px}
+  .city3d-toolbar div{gap:5px}
+  .city3d-toolbar button{padding:8px;min-height:40px}
+  #city3d-stage{height:620px}
+  .city3d-pin{font-size:11px;max-width:150px}
+  .city-dossier{padding:12px}
+}
+
+/* Agent HQ borrows the app's active palette; the warm default keeps the portrait reference. */
+.city3d-shell{--cp-bg:var(--ink);--cp-panel:color-mix(in srgb,var(--ink-elevated) 94%,transparent);--cp-line:color-mix(in srgb,var(--border) 58%,var(--ink));
+  --cp-accent:var(--accent);--cp-ink:var(--ink-foreground);--cp-sub:var(--ink-muted);
+  --city-work:var(--city3d-work);--city-accent:var(--accent);--city-work-ink:var(--accent-foreground);
+  background:var(--cp-bg);border-color:var(--cp-line);box-shadow:0 30px 80px color-mix(in srgb,var(--ink) 45%,transparent)}
+.city3d-toolbar{background:linear-gradient(color-mix(in srgb,var(--ink-foreground) 10%,var(--cp-bg)),var(--cp-bg));color:var(--cp-sub);border-bottom:1px solid var(--cp-line)}
+.city3d-toolbar span{color:var(--cp-sub)}
+.city3d-toolbar button{background:color-mix(in srgb,var(--ink-foreground) 7%,var(--cp-bg));border-color:var(--cp-line);color:var(--cp-ink);font-family:var(--font-mono)}
+.city3d-toolbar button:hover{border-color:var(--cp-accent);background:color-mix(in srgb,var(--cp-accent) 14%,var(--cp-bg));color:var(--cp-accent)}
+.city3d-pin{background:color-mix(in srgb,var(--cp-bg) 88%,transparent);border:1px solid color-mix(in srgb,var(--cp-accent) 48%,var(--cp-sub));color:var(--cp-ink);font:500 11px var(--font-mono);letter-spacing:.035em;
+  box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 40%,transparent);backdrop-filter:blur(8px)}
+.city3d-pin.selected{background:var(--cp-accent);color:var(--accent-foreground);border-color:var(--cp-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--cp-accent) 18%,transparent)}
+.city3d-pin:active{transform:translate(-50%,-100%) scale(.96)}
+@media(prefers-reduced-motion:reduce){.city3d-pin:active{transform:translate(-50%,-100%)}}
+.city3d-pin:hover{border-color:var(--cp-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--cp-accent) 20%,transparent)}
+.city3d-chat-pop,.city3d-chat-pop:after{background:var(--cp-accent);color:var(--accent-foreground)}
+.city3d-chat-pop{font-family:var(--font-mono);box-shadow:0 6px 22px color-mix(in srgb,var(--ink) 40%,transparent)}
+.city3d-chat-pop:hover,.city3d-chat-pop:hover:after{background:var(--accent-hover,var(--accent))}
+/* the bubble holds two actions, Chat and Watch, split by a hairline; each lights up on its own */
+.city3d-chat-pop[hidden]{display:none}
+.city3d-chat-pop{padding:0;gap:0;cursor:default}
+.city3d-chat-pop:hover,.city3d-chat-pop:hover:after{background:var(--cp-accent)}
+.city3d-chat-pop button{border:0;background:transparent;color:inherit;font:inherit;padding:8px 13px;cursor:pointer;white-space:nowrap}
+.city3d-chat-pop button:first-child{border-radius:999px 0 0 999px}
+.city3d-chat-pop button:last-child{border-radius:0 999px 999px 0;border-left:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+.city3d-chat-pop button:hover{background:color-mix(in srgb,currentColor 14%,transparent)}
+.city3d-chat-pop button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+.city3d-shell :is(.city-dossier,.city-live-feed){background:var(--cp-panel);border-color:var(--cp-line);box-shadow:0 15px 40px color-mix(in srgb,var(--ink) 42%,transparent)}
+.city3d-shell :is(.city-dossier h3,.city-dossier-grid b,.city-handoff b){color:var(--cp-ink)}
+.city3d-shell :is(.city-dossier small,.city-live-feed>small){color:var(--cp-accent)}
+.city3d-shell :is(.city-dossier p,.city-handoff span){color:var(--cp-sub)}
+.city3d-shell .city-dossier-grid div{background:color-mix(in srgb,var(--ink-foreground) 6%,var(--cp-bg));border:1px solid var(--cp-line)}
+.city3d-shell .city-dossier .avatar{border-radius:50%;border:1.5px solid var(--cp-accent);background-color:var(--cp-bg);color:var(--cp-accent)}
+.city3d-shell .city-handoff i{background:var(--cp-accent);color:var(--accent-foreground)}
+.city3d-shell .city-handoff em{color:var(--cp-accent)}
+.alv-page .agent-city{order:0}
+.alv-page .alv-hero{order:1}
+.alv-page .alv-roster{order:2}
+.alv-page .alv-heat{order:3}
+.alv-page .alv-log{order:4}
+.city3d-toolbar button[data-city3d="replay"],.city3d-toolbar button[data-city3d="skip"]{border-color:color-mix(in srgb,var(--cp-accent) 42%,var(--cp-line))}
+.city3d-shell:not([data-stage-phase="interior"]) .city3d-toolbar button[data-city3d="skip"]{background:color-mix(in srgb,var(--cp-accent) 22%,var(--cp-bg));border-color:var(--cp-accent);color:var(--cp-accent)}
+:is(.city3d-shell,#city3d-stage):not([data-stage-phase="interior"]) .city3d-labels{opacity:0;transition:opacity .45s ease}
+:is(.city3d-shell,#city3d-stage)[data-stage-phase="interior"] .city3d-labels{opacity:1;transition:opacity .45s ease}
+:is(.city3d-shell,#city3d-stage):not([data-stage-phase="interior"]) :is(.city-dossier,.city-live-feed){opacity:0;pointer-events:none;transform:translateY(6px);transition:opacity .45s ease,transform .45s ease}
+:is(.city3d-shell,#city3d-stage)[data-stage-phase="interior"] :is(.city-dossier,.city-live-feed){opacity:1;transform:none;transition:opacity .45s ease,transform .45s ease}
+.city3d-arrival-hud{position:absolute;inset:0;z-index:19;pointer-events:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:18px 20px}
+.city3d-skip-bar{pointer-events:auto;display:inline-flex;align-items:center;gap:12px;padding:7px 9px 7px 15px;border-radius:999px;background:color-mix(in srgb,var(--cp-bg) 88%,transparent);border:1px solid color-mix(in srgb,var(--cp-accent) 45%,var(--cp-line));backdrop-filter:blur(12px);box-shadow:0 12px 32px rgba(0,0,0,.48)}
+.city3d-skip-bar[hidden]{display:none!important}
+.city3d-skip-bar span{font:500 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--cp-sub)}
+.city3d-skip-bar button{pointer-events:auto;border:1px solid var(--cp-accent);border-radius:999px;padding:6px 13px;background:var(--cp-accent);color:var(--accent-foreground);font:600 11px/1 var(--font-mono);letter-spacing:.05em;cursor:pointer}
+.city3d-skip-bar button:hover{filter:brightness(1.08)}
+.city3d-status-state{position:absolute;inset:0;z-index:25;display:grid;place-items:center;padding:24px;background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--cp-accent) 14%,var(--cp-bg)),var(--cp-bg));color:var(--cp-ink);text-align:center}
+.city3d-status-card{max-width:420px;padding:24px 28px;border-radius:20px;border:1px solid var(--cp-line);background:var(--cp-panel);box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.city3d-status-card small{display:block;font:600 10px/1.2 var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:var(--cp-accent);margin-bottom:8px}
+.city3d-status-card h4{font:500 1.25rem/1.25 var(--font-display);margin:0 0 8px;color:var(--cp-ink)}
+.city3d-status-card p{font:400 0.8125rem/1.55 var(--font-sans)!important;color:var(--cp-sub);margin:0 0 14px}
+.city3d-status-card button{border:1px solid var(--cp-accent);border-radius:10px;padding:8px 14px;background:var(--cp-accent);color:var(--accent-foreground);font:600 11px/1 var(--font-mono);cursor:pointer}
+@media(max-width:700px){
+  .city3d-arrival-hud{padding:12px}
+  .city3d-skip-bar{margin-bottom:10px;padding:6px 10px;gap:8px}
+  .city3d-skip-bar span{font-size:10px}
+}
+
+
+/* Scylax palette and layout integration. */
+.agent-city {
+  --accent: var(--hud);
+  --accent-hover: var(--hud-glow);
+  --accent-foreground: var(--background);
+  --accent-2: var(--hud-amber);
+  --accent-text: var(--hud-glow);
+  --ink: var(--background);
+  --ink-elevated: color-mix(in oklab, var(--background) 82%, var(--hud) 18%);
+  --ink-foreground: color-mix(in oklab, var(--background) 58%, var(--hud-glow) 42%);
+  --ink-muted: var(--hud-dim);
+  --secondary: color-mix(in oklab, var(--background) 80%, var(--hud) 20%);
+  --secondary-foreground: color-mix(in oklab, var(--background) 46%, var(--hud-glow) 54%);
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --city-campus: color-mix(in oklab, var(--background) 90%, var(--hud) 10%);
+  --city-chrome: color-mix(in oklab, var(--background) 82%, var(--hud) 18%);
+  --city-chrome-border: color-mix(in srgb, var(--hud) 20%, transparent);
+  --city-chrome-ink: var(--hud-dim);
+  --city-btn: color-mix(in oklab, var(--background) 77%, var(--hud) 23%);
+  --city-btn-border: color-mix(in srgb, var(--hud) 22%, transparent);
+  --city-btn-ink: var(--foreground);
+  --city-pin: color-mix(in oklab, var(--background) 88%, var(--hud) 12%);
+  --city-pin-border: color-mix(in srgb, var(--hud) 40%, transparent);
+  --city-pin-ink: var(--foreground);
+  --city-divider: color-mix(in srgb, var(--hud) 16%, transparent);
+  --city-footer-eyebrow: var(--hud);
+  --city-footer-body: var(--hud-dim);
+  --city-footer-head: var(--foreground);
+  --city-footer-value: var(--hud-amber);
+  --city-glass: color-mix(in srgb, var(--background) 92%, transparent);
+  --city-shadow: rgba(0,0,0,.5);
+  --city-glass-ink: var(--foreground);
+  --city-glass-body: var(--hud-dim);
+  --city-badge: color-mix(in oklab, var(--background) 64%, var(--hud) 36%);
+  --city-badge-border: color-mix(in srgb, var(--hud) 28%, transparent);
+  --city-badge-ink: var(--hud-glow);
+  --city-accent: var(--hud);
+  --city-accent-hover: var(--hud-glow);
+  --city-accent-ink: var(--background);
+  --city-accent-text: var(--hud-glow);
+  --city-card: color-mix(in srgb, var(--background) 90%, transparent);
+  --city-card-rule: color-mix(in srgb, var(--hud) 24%, transparent);
+  --city-card-shadow: rgba(0,0,0,.45);
+  --city-dossier-eyebrow: var(--hud);
+  --city-tile: color-mix(in srgb, var(--hud) 8%, transparent);
+  --city-feed: color-mix(in srgb, var(--background) 88%, transparent);
+  --city-feed-rule: color-mix(in srgb, var(--hud) 22%, transparent);
+  --city-feed-eyebrow: var(--hud);
+  --city-feed-sub: var(--hud-dim);
+  --city-feed-em: var(--hud-amber);
+  --city-work: var(--hud);
+  --city-work-ink: var(--background);
+  --city-pop-glow: color-mix(in srgb, var(--hud) 28%, transparent);
+  --cp-accent: var(--hud);
+  --cp-bg: var(--background);
+  --cp-ink: var(--foreground);
+  --cp-line: color-mix(in srgb, var(--hud) 24%, transparent);
+  --cp-panel: color-mix(in oklab, var(--background) 82%, var(--hud) 18%);
+  --cp-sub: var(--hud-dim);
+  --city3d-sky: color-mix(in oklab, var(--background) 80%, var(--hud) 20%);
+  --city3d-sun: var(--hud-amber);
+  --city3d-fill: var(--foreground);
+  --city3d-bounce: var(--hud-dim);
+  --city3d-ground: color-mix(in oklab, var(--background) 76%, var(--hud) 24%);
+  --city3d-building: color-mix(in oklab, var(--background) 66%, var(--hud) 34%);
+  --city3d-roof: color-mix(in oklab, var(--background) 72%, var(--hud) 28%);
+  --city3d-glass: color-mix(in oklab, var(--background) 55%, var(--hud) 45%);
+  --city3d-road: var(--background);
+  --city3d-land: color-mix(in oklab, var(--background) 68%, var(--hud) 32%);
+  --city3d-water: color-mix(in oklab, var(--background) 58%, var(--hud) 42%);
+  --city3d-tree: color-mix(in oklab, var(--background) 52%, var(--hud) 48%);
+  --city3d-trim: color-mix(in oklab, var(--background) 36%, var(--hud) 64%);
+  --city3d-park: color-mix(in oklab, var(--background) 62%, var(--hud) 38%);
+  --city3d-path: color-mix(in oklab, var(--background) 42%, var(--hud) 58%);
+  --city3d-pebble: var(--hud-dim);
+  --city3d-lit: var(--hud-amber);
+  --city3d-lit-glow: var(--hud-amber);
+  --city3d-window: var(--hud-amber);
+  --city3d-window-glow: var(--hud-glow);
+  --city3d-work: var(--hud);
+  --city3d-accent: var(--hud);
+  --city3d-void: var(--background);
+  --city3d-metal: var(--hud-dim);
+  --city3d-amber: var(--hud-amber);
+  line-height: normal;
+}
+.agent-office-head { display:flex; align-items:end; justify-content:space-between; gap:20px; padding:10px 2px 2px; }
+.agent-office-head h2 { margin-top:7px; color:var(--foreground); font:600 clamp(1.25rem,2vw,1.75rem)/1.15 var(--font-display); }
+.agent-office-head p { max-width:360px; margin:0; color:var(--hud-dim); font:400 .82rem/1.5 var(--font-sans); }
+.agent-office-kicker { color:var(--hud); font:500 .625rem/1 var(--font-mono); letter-spacing:.18em; }
+.city-office-live { min-width:0; }
+.city-office-live p { color:var(--city-footer-body); margin:.5em 0 0; }
+.agent-city small { font-size: .5625rem; line-height: 1.42; }
+.agent-city p { font-size: .625rem; line-height: 1.5; }
+.agent-city .city3d-toolbar { flex-wrap: wrap; }
+.agent-city .city3d-footer { color: var(--foreground); }
+.agent-city .city-dossier,.agent-city .city-live-feed { color:var(--foreground); }
+.agent-city .city3d-shell { border-radius: 18px; }
+.agent-city .city3d-toolbar button:focus-visible,
+.agent-city .city3d-pin:focus-visible { outline: 2px solid var(--hud); outline-offset: 3px; }
+
+/* Light mode uses actual surface and text colors, including the Three.js palette probes. */
+html[data-resolved-mode="light"] {
+  --background:#e9eef4; --foreground:#182536; --hud-dim:#4d6277; --hud-grid:#c9d9e5;
+  color-scheme:light;
+}
+html[data-resolved-mode="light"],html[data-resolved-mode="light"] body,
+html[data-resolved-mode="light"] .app {background:#e9eef4;color:var(--foreground)}
+html[data-resolved-mode="light"] .app::before {opacity:.13}
+html[data-resolved-mode="light"] :is(.topbar,.nav-tabs,.nav-tools-menu,.panel,.chip,.stat-card,.page-shell,.chat-log,.chat-agent,.set-panel,.set-owner,.set-swatch,.set-seg,.set-preview-card,.crew-archive-row) {
+  background:#f8fbfe;color:var(--foreground);border-color:#c6d6e3;
+}
+html[data-resolved-mode="light"] :is(.set-panel-head h2,.set-owner-name,.set-rail-item,.set-rail-item.on,.set-row dd,.crew-archive-agent strong,.panel-title,.chat-who,.chat-agent .who,.set-swatch.on,.set-seg-item:hover) {color:var(--foreground)}
+html[data-resolved-mode="light"] :is(.set-lede,.set-panel-sub,.set-rail-note,.set-row small,.set-preview-line,.crew-archive-count,.crew-archive-agent small,.crew-archive-confirm p,.chat-agent .role,.nav-tab) {color:#52677d}
+html[data-resolved-mode="light"] :is(.set-rail-item:hover,.set-rail-item.on,.chat-agent:hover,.chat-agent.active) {background:#e7f1f8}
+html[data-resolved-mode="light"] .set-swatch {color:#34495f}
+html[data-resolved-mode="light"] .set-seg-item {color:#52677d}
+html[data-resolved-mode="light"] .set-seg-item.on {color:#172333}
+html[data-resolved-mode="light"] .set-preview-track {background:#cbd8e2}
+html[data-resolved-mode="light"] .city3d-shell {box-shadow:0 20px 50px #a4b5c688}
+
+/* Neutral light surfaces; reserve the selected hue for interactive accents. */
+html[data-resolved-mode="light"] {
+  --light-accent:color-mix(in srgb,var(--hud) 48%,#1b3047);
+  --light-line:#bdcbd8;
+  --light-ink:#203247;
+  --light-sub:#4b6074;
+}
+html[data-resolved-mode="light"] .app {background:#eef3f7}
+html[data-resolved-mode="light"] .app::before {opacity:.04}
+html[data-resolved-mode="light"] :is(.hud-serif,.brand-name,.brand-sub,.topbar-status,.nav-tab,.nav-tools-toggle) {color:var(--light-ink)}
+html[data-resolved-mode="light"] .brand-sub {color:var(--light-sub)}
+html[data-resolved-mode="light"] .topbar {background:#f9fbfd;border-bottom:1px solid var(--light-line);box-shadow:0 4px 18px #314d6512}
+html[data-resolved-mode="light"] .set-panel {background:#fff;border:1px solid var(--light-line);box-shadow:0 12px 35px #314d6512}
+html[data-resolved-mode="light"] :is(.set-rail-item,.set-panel-head h2,.set-owner-name,.set-preview-line,.set-row dd,.crew-archive-agent strong) {color:var(--light-ink)}
+html[data-resolved-mode="light"] :is(.set-lede,.set-panel-sub,.set-rail-note,.set-owner-role,.set-row small,.crew-archive-agent small) {color:var(--light-sub)}
+html[data-resolved-mode="light"] :is(.set-swatch,.set-seg,.set-preview-card,.set-owner,.crew-archive-row) {background:#f5f8fb;border-color:var(--light-line);color:var(--light-ink)}
+html[data-resolved-mode="light"] .set-seg-item.on {background:var(--light-accent);color:#fff}
+html[data-resolved-mode="light"] .set-swatch.on {border-color:var(--light-accent);background:#edf3f8;color:var(--light-ink)}
+html[data-resolved-mode="light"] .agent-city {
+  --accent:var(--light-accent);--accent-hover:var(--light-accent);--accent-foreground:#fff;
+  --ink:#e8eef3;--ink-elevated:#f6f9fb;--ink-foreground:var(--light-ink);--ink-muted:var(--light-sub);
+  --secondary:#e1e9ef;--secondary-foreground:var(--light-ink);
+  --city-campus:#e8eef3;--city-chrome:#f7fafc;--city-chrome-border:var(--light-line);
+  --city-chrome-ink:var(--light-sub);--city-btn:#edf2f6;--city-btn-border:var(--light-line);--city-btn-ink:var(--light-ink);
+  --city-pin:#fff;--city-pin-border:#8da3b5;--city-pin-ink:var(--light-ink);
+  --city-divider:var(--light-line);--city-footer-eyebrow:var(--light-accent);--city-footer-body:var(--light-sub);
+  --city-footer-head:var(--light-ink);--city-footer-value:var(--light-accent);
+  --city-glass:#fff;--city-glass-ink:var(--light-ink);--city-glass-body:var(--light-sub);
+  --city-badge:#e7eff5;--city-badge-border:var(--light-line);--city-badge-ink:var(--light-ink);
+  --city-accent:var(--light-accent);--city-accent-hover:var(--light-accent);--city-accent-ink:#fff;--city-accent-text:var(--light-accent);
+  --city-card:#fff;--city-card-rule:var(--light-line);--city-card-shadow:#354e651b;
+  --city-dossier-eyebrow:var(--light-accent);--city-tile:#edf2f6;--city-feed:#fff;--city-feed-rule:var(--light-line);
+  --city-feed-eyebrow:var(--light-accent);--city-feed-sub:var(--light-sub);--city-feed-em:var(--light-accent);
+  --city-work:var(--light-accent);--city-work-ink:#fff;--city-pop-glow:#415b7333;
+  --cp-accent:var(--light-accent);--cp-bg:#e8eef3;--cp-ink:var(--light-ink);--cp-line:var(--light-line);
+  --cp-panel:#fff;--cp-sub:var(--light-sub);
+  --city3d-sky:#d8e5ed;--city3d-sun:#f8e9cf;--city3d-fill:#a9c0ce;--city3d-bounce:#9aabb8;
+  --city3d-ground:#c5d2dc;--city3d-building:#b6c6d3;--city3d-roof:#899dad;--city3d-glass:#9ab5c5;
+  --city3d-road:#899ba8;--city3d-land:#bbcbd4;--city3d-water:#a0bfca;--city3d-tree:#6f9792;
+  --city3d-trim:#657e91;--city3d-park:#abc3b7;--city3d-path:#c8c2b7;--city3d-pebble:#647c8c;
+  --city3d-lit:#e4bb80;--city3d-lit-glow:#f0c994;--city3d-window:#e4c79c;--city3d-window-glow:#d8e6ec;
+  --city3d-work:var(--light-accent);--city3d-accent:var(--light-accent);--city3d-void:#536b7d;
+  --city3d-metal:#728998;--city3d-amber:#dfb174;
+}
+html[data-resolved-mode="light"] .agent-city .city3d-shell {--cp-ink:var(--light-ink);--cp-sub:var(--light-sub);--cp-bg:#e8eef3;--cp-panel:#fff;--cp-line:var(--light-line)}
+html[data-resolved-mode="light"] .agent-city :is(.city3d-toolbar button,.city3d-footer,.city-dossier,.city-live-feed,.city3d-pin) {color:var(--light-ink)}
+html[data-resolved-mode="light"] .agent-city :is(.city3d-pin.selected,.city3d-chat-pop) {color:#fff}
+
+html[data-resolved-mode="light"] .chip-detail {
+  background-color: #f8fbfe; color: var(--foreground); border-color: #c6d6e3;
+  box-shadow: 0 18px 40px rgba(49, 77, 101, 0.15);
+}
+html[data-resolved-mode="light"] .cd-title { color: var(--light-ink); }
+html[data-resolved-mode="light"] .cd-note { color: var(--light-sub); }
+html[data-resolved-mode="light"] .chip-detail .home-day-heading { color: var(--hud-dim); }
+html[data-resolved-mode="light"] :is(.cd-row, button.cd-row) { border-top-color: rgba(0, 0, 0, 0.07); color: inherit; }
+html[data-resolved-mode="light"] :is(.cd-row:hover, a.cd-row:hover, button.cd-row:hover) { background: rgba(0, 0, 0, 0.04); }
+html[data-resolved-mode="light"] .cd-when { color: var(--light-sub); }
+html[data-resolved-mode="light"] .cd-what { color: var(--foreground); }
+html[data-resolved-mode="light"] .cd-sub { color: var(--light-sub); }
+html[data-resolved-mode="light"] .agent-city :is(.city3d-toolbar,.city3d-footer,.city-dossier,.city-live-feed) {background:#f7fafc}
+html[data-resolved-mode="light"] .agent-city :is(.city-dossier h3,.city-dossier-grid b,.city-handoff b,.city3d-footer h3) {color:var(--light-ink)}
+html[data-resolved-mode="light"] :is(.page-title,.set-title,.set-field .meter-label,.set-eyebrow,.set-preview-kicker,.set-scope,.set-saved) {color:var(--light-ink)}
+html[data-resolved-mode="light"] :is(.set-eyebrow,.set-preview-kicker,.set-saved) {color:var(--light-accent)}
+html[data-resolved-mode="light"] .set-scope.device {color:var(--light-accent);border-color:var(--light-line)}
+html[data-resolved-mode="light"] .nav-burger {color:var(--light-ink);border-color:var(--light-line);background:#f9fbfd}
+html[data-resolved-mode="light"] .nav-burger span {background:var(--light-ink)}
+html[data-theme-preset="tokyo-night-moon"] {--hud:#82AAFF;--hud-glow:#C099FF;--hud-amber:#FFC777;--hud-dim:#A9B8E8;--background:#222436;--foreground:#C8D3F5}
+html[data-theme-preset="catppuccin-mocha"] {--hud:#89DCEB;--hud-glow:#CBA6F7;--hud-amber:#F9E2AF;--hud-dim:#A6ADC8;--background:#1E1E2E;--foreground:#CDD6F4}
+html[data-theme-preset="scylax-porcelain"] {--hud:#386B91;--hud-glow:#5A83A4;--hud-amber:#A66B35;--hud-dim:#52677D;--background:#EEF3F7;--foreground:#203247}
+html[data-theme-preset="scylax-porcelain"] {--ink:#EEF3F7}
+html[data-theme-preset="tokyo-night-moon"],html[data-theme-preset="tokyo-night-moon"] body,html[data-theme-preset="tokyo-night-moon"] .app {background:#222436}
+html[data-theme-preset="catppuccin-mocha"],html[data-theme-preset="catppuccin-mocha"] body,html[data-theme-preset="catppuccin-mocha"] .app {background:#1E1E2E}
+html[data-theme-preset="scylax-porcelain"],html[data-theme-preset="scylax-porcelain"] body,html[data-theme-preset="scylax-porcelain"] .app {background:#EEF3F7;color:#203247}
+html[data-theme-preset="ember"] {--hud:#FF4A0B;--hud-glow:#FF7540;--hud-amber:#C8864A;--hud-dim:#625B52;--background:#F1EDE4;--foreground:#171512}
+html[data-theme-preset="ember-dark"] {--hud:#FF4A0B;--hud-glow:#FF7540;--hud-amber:#E0A06D;--hud-dim:#B7AEA2;--background:#100F0D;--foreground:#F1EDE4}
+html[data-theme-preset="ember"],html[data-theme-preset="ember"] body,html[data-theme-preset="ember"] .app {background:#F1EDE4;color:#171512}
+html[data-theme-preset="ember-dark"],html[data-theme-preset="ember-dark"] body,html[data-theme-preset="ember-dark"] .app {background:#100F0D;color:#F1EDE4}
+html[data-theme-preset="ember"] .agent-city {--city3d-sky:#ded7c9;--city3d-ground:#d4cabb;--city3d-building:#c7bca9;--city3d-roof:#938675;--city3d-glass:#adbdc0;--city3d-road:#827d76;--city3d-land:#c3c0ae;--city3d-water:#a5b9b6;--city3d-tree:#778c70;--city3d-trim:#635d54;--city3d-park:#a8b19a;--city3d-path:#d8c7ae;--city3d-void:#574e45}
+html[data-theme-preset="ember-dark"] .orbit-dossier,
+html[data-theme-preset="ember-dark"] .hud-panel {
+  background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--hud) 12%,transparent),transparent 52%),linear-gradient(145deg,#201711 0%,#17130f 58%,#100f0d 100%);
+  border-color:color-mix(in srgb,var(--hud) 38%,#100f0d);
+  box-shadow:0 28px 75px #0009,0 0 42px color-mix(in srgb,var(--hud) 12%,transparent),inset 0 1px 0 #f1ede41a;
+}
+html[data-theme-preset] body,html[data-theme-preset] .app {background:var(--background)}
+html[data-theme-preset] .orbit-dossier.hud-panel {
+  background:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--hud) 14%,transparent),transparent 48%),
+    linear-gradient(145deg,color-mix(in srgb,var(--background) 84%,var(--hud) 16%) 0%,var(--background) 100%);
+  border-color:color-mix(in srgb,var(--hud) 32%,transparent);
+  box-shadow:0 26px 75px color-mix(in srgb,var(--background) 72%,#000),0 0 44px color-mix(in srgb,var(--hud) 12%,transparent),inset 0 1px 0 color-mix(in srgb,var(--foreground) 12%,transparent);
+}
+html[data-theme-preset="ember"] .orbit-dossier,
+html[data-theme-preset="ember"] .hud-panel {
+  background:radial-gradient(ellipse at 10% 0%,color-mix(in srgb,var(--hud) 10%,transparent),transparent 52%),linear-gradient(145deg,#fffaf2 0%,#f7f0e6 58%,#eee7dc 100%);
+  border-color:color-mix(in srgb,var(--hud) 35%,#c9bdae);
+  box-shadow:0 20px 58px #40332624,inset 0 1px 0 #fff;
+}
+html[data-theme-preset="ember"] :is(.dos-code,.dos-brief,.dos-fig,.dos-row,.dos-k,.dos-section,.dos-hour-axis,.dos-op,.dos-sess) {color:#312b24}
+html[data-theme-preset="ember"] :is(.dos-code,.dos-k,.dos-hour-axis,.dos-op.muted,.dos-sess-meta,.dos-sess-id) {color:#746a5e}
+html[data-theme-preset="ember-dark"] :is(.dos-code,.dos-brief,.dos-fig,.dos-row,.dos-k,.dos-section,.dos-hour-axis,.dos-op,.dos-sess) {color:#f1ede4}
+html[data-theme-preset="ember-dark"] :is(.dos-code,.dos-k,.dos-hour-axis,.dos-op.muted,.dos-sess-meta,.dos-sess-id) {color:#b7aea2}
+html[data-theme-preset="ember"] .dos-figs>div,html[data-theme-preset="ember-dark"] .dos-figs>div {border-color:color-mix(in srgb,var(--hud) 24%,transparent)}
+@media(max-width:700px) {
+  .agent-office-head { align-items:start; flex-direction:column; }
+  .agent-office-head p { max-width:none; }
+}

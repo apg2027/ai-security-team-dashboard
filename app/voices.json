@@ -1,0 +1,63 @@
+{
+  "_comment": [
+    "The crew's voices and greeting lines. Edit this file to change any of them —",
+    "no code change needed. The server re-reads it at request time and regenerates",
+    "the affected cached clips in the background.",
+    "",
+    "spoken_name is the name as it should be SAID. The display name is upper case",
+    "because that is a screen convention, but a speech engine reads a short all-caps",
+    "token as an initialism: 'DEV' comes out 'D-E-V', spelled letter by letter.",
+    "Caps stay on screen; natural case goes to the speech engine.",
+    "",
+    "Voices are cast for CONTRAST — mixed accents and registers — so two consecutive",
+    "replies are distinguishable without looking at the screen.",
+    "",
+    "loudness: EBU R128 target, so no agent sounds further away than another. This",
+    "levelling needs ffmpeg: where it is missing (stock macOS has none) clips play at",
+    "whatever level they were generated at. tp is the true-peak ceiling in dBTP."
+  ],
+  "loudness": {
+    "i": -16.0,
+    "tp": -1.5,
+    "lra": 11.0
+  },
+  "defaults": {
+    "kokoro": "bm_lewis",
+    "elevenlabs": "onwK4e9ZLuTAKqWW03F9"
+  },
+  "agents": {
+    "default": {
+      "spoken_name": "Scylax",
+      "greeting": "Hey {name}, Scylax here. What do you need?",
+      "kokoro": "bm_daniel",
+      "elevenlabs": "onwK4e9ZLuTAKqWW03F9",
+      "elevenlabs_name": "Daniel — male british, steady, formal"
+    },
+    "dev": {
+      "spoken_name": "Dev",
+      "greeting": "Hey {name}, Dev here. What are we building?",
+      "kokoro": "bm_fable",
+      "elevenlabs": "iP95p4xoKVk53GoZ742B",
+      "elevenlabs_name": "Chris — male american, casual"
+    },
+    "research": {
+      "spoken_name": "Research",
+      "greeting": "Hey {name}, Research here. What do you want to know?",
+      "kokoro": "bm_george",
+      "elevenlabs": "JBFqnCBsd6RMkjVDRZzb",
+      "elevenlabs_name": "George — male british, mature, reads like a briefing"
+    },
+    "assistant": {
+      "spoken_name": "Assistant",
+      "greeting": "Hey {name}, Assistant here. What's on today?",
+      "kokoro": "bf_alice",
+      "elevenlabs": "Xb7hH8MSUJpSbSDYk0k2",
+      "elevenlabs_name": "Alice — female british, professional"
+    }
+  },
+  "scenario_lines": {
+    "1": "Local voice online.",
+    "2": "ElevenLabs voice online.",
+    "3": "ElevenLabs voice online."
+  }
+}

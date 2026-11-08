@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- App icon: the header's waypoints mark (favicon.svg) on the page background.
+       Full-bleed square: Android and iOS apply their own corner mask. -->
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="75%">
+      <stop offset="0%" stop-color="#16233a"/>
+      <stop offset="100%" stop-color="#090C14"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="150" fill="#D5B37B" fill-opacity="0.10" stroke="#D5B37B" stroke-opacity="0.6" stroke-width="8"/>
+  <g transform="translate(155 155) scale(8.4)" fill="none" stroke="#D5B37B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="4.5" cy="19.5" r="2.5"/>
+    <circle cx="12" cy="4.5" r="2.5"/>
+    <circle cx="19.5" cy="19.5" r="2.5"/>
+    <path d="M6.3 17.7 10 8m4 0 3.7 9.7M7 19.5h10"/>
+  </g>
+</svg>

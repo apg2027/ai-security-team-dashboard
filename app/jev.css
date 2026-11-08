@@ -1,0 +1,32 @@
+/* Settings > Jev routing. Built from the existing settings tokens; no new palette. */
+.jev-panel { display: grid; gap: 1rem; min-width: 0; }
+.jev-status { margin: 0; font-size: 0.9rem; color: var(--foreground, #fff); }
+.jev-status:focus, .jev-feedback:focus { outline: none; }
+.jev-feedback { font-size: 0.84rem; line-height: 1.5; color: var(--hud); }
+.jev-feedback.is-error { color: #ff9b9b; }
+.jev-group {
+  display: grid; gap: 0.9rem; min-width: 0; padding: 1.1rem 1.2rem;
+  border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+}
+.jev-group h3 { margin: 0; font-size: 1rem; line-height: 1.4; font-weight: 600; }
+.jev-group p { margin: 0; font-size: 0.88rem; line-height: 1.5; }
+.jev-note { font-size: 0.82rem; line-height: 1.55; color: rgba(255,255,255,0.55); max-width: 64ch; }
+.jev-field { display: grid; gap: 0.45rem; min-width: 0; }
+.jev-field select, .jev-field input { width: 100%; min-width: 0; box-sizing: border-box; }
+.jev-models { display: grid; gap: 0.9rem; }
+@media (min-width: 640px) { .jev-models { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.jev-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.jev-group select:disabled, .jev-group input:disabled { opacity: 0.5; cursor: default; }
+
+.jev-summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  margin-top: 1.5rem; padding: 0.9rem 1rem; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px;
+}
+.jev-summary > div { display: grid; gap: 2px; min-width: 0; }
+.jev-summary small { font-size: 0.78rem; color: rgba(255,255,255,0.5); overflow-wrap: anywhere; }
+
+html[data-resolved-mode="light"] .jev-group,
+html[data-resolved-mode="light"] .jev-summary { border-color: rgba(0,0,0,0.1); }
+html[data-resolved-mode="light"] .jev-note,
+html[data-resolved-mode="light"] .jev-summary small { color: rgba(0,0,0,0.58); }
+html[data-resolved-mode="light"] .jev-feedback.is-error { color: #b42318; }

@@ -1,0 +1,1181 @@
+/* styles/holo.css */
+/* SCYLAX Holo (prefix olv-): the stage your hands reach into. Your crew, missions and docs stand
+   on it as glass and your hands move them; the camera is only ever shown in the small card at the
+   bottom right of the dashboard. Same tokens as the rest of the cockpit. */
+.olv-page{position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 156px);color:var(--ink-foreground);font-family:var(--font-sans)}
+.olv-stage{--olv-pad:clamp(19px,3.2vw,51px);position:relative;flex:1 1 auto;min-height:560px;overflow:hidden;border-radius:var(--radius-4xl);background:var(--ink);border:1px solid color-mix(in oklab,var(--ink) 30%,transparent);box-shadow:var(--shadow-soft);user-select:none;touch-action:none}
+.olv-veil{position:absolute;inset:0;pointer-events:none;background:
+  radial-gradient(ellipse at 50% 45%,transparent 30%,color-mix(in oklab,var(--ink) 70%,transparent) 100%),
+  linear-gradient(to bottom,color-mix(in oklab,var(--ink) 55%,transparent),transparent 30%,transparent 70%,color-mix(in oklab,var(--ink) 70%,transparent))}
+.olv-grid{position:absolute;inset:0;pointer-events:none;opacity:.35;background-image:radial-gradient(color-mix(in oklab,var(--ink-foreground) 22%,transparent) .8px,transparent .9px);background-size:26px 26px}
+.olv-glow{pointer-events:none;position:absolute;top:-180px;right:-120px;width:520px;height:520px;border-radius:50%;opacity:.5;background-image:var(--glow-accent)}
+
+/* ---- the chrome over the stage ---- */
+.olv-top{position:absolute;left:var(--olv-pad);right:var(--olv-pad);top:var(--olv-pad);z-index:5;display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}
+.olv-top>*{pointer-events:auto}
+.olv-eyebrow{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-muted)}
+.olv-title{margin:6px 0 0;font-family:var(--font-display);font-weight:400;font-size:34px;line-height:.95;letter-spacing:-.01em}
+.olv-title em{font-style:italic;color:var(--accent-on-ink)}
+.olv-status{display:inline-flex;align-items:center;gap:8px;margin-top:12px;border-radius:999px;padding:6px 12px;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;background:color-mix(in oklab,var(--ink-foreground) 10%,transparent);color:var(--ink-foreground)}
+.olv-status i{width:8px;height:8px;border-radius:50%;background:var(--ink-muted)}
+.olv-status.is-live i{background:var(--accent);box-shadow:0 0 0 4px color-mix(in oklab,var(--accent) 25%,transparent)}
+.olv-status.is-error i{background:var(--destructive)}
+.olv-tools{display:flex;flex-wrap:wrap;gap:8px}
+.olv-btn{border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);border-radius:999px;background:color-mix(in oklab,var(--ink) 60%,transparent);color:var(--ink-foreground);padding:9px 16px;font:500 13px/18px var(--font-sans);cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:border-color .15s,transform .15s}
+.olv-btn:hover{border-color:var(--accent);transform:translateY(-1px)}
+.olv-btn.is-accent{background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+.olv-btn[aria-pressed="true"]{background:var(--ink-foreground);border-color:var(--ink-foreground);color:var(--ink)}
+
+.olv-coach{margin:14px 0 0;max-width:380px;font-size:15px;line-height:1.45;color:var(--ink-foreground)}
+.olv-coach:empty{display:none}
+.olv-coach b{color:var(--accent-on-ink);font-weight:500}
+
+/* the gesture legend along the bottom */
+.olv-legend{position:absolute;left:var(--olv-pad);right:var(--olv-pad);bottom:var(--olv-pad);z-index:5;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.olv-legend span{border-radius:999px;border:1px solid color-mix(in oklab,var(--ink-foreground) 14%,transparent);background:color-mix(in oklab,var(--ink) 55%,transparent);padding:5px 10px;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-muted);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.olv-legend b{color:var(--ink-foreground);font-weight:500}
+
+/* ---- the deck: everything that floats ---- */
+.olv-deck{position:absolute;inset:0;z-index:2}
+.olv-thing{position:absolute;left:0;top:0;will-change:transform;transform-origin:center;cursor:grab}
+.olv-thing.is-grab{cursor:grabbing;z-index:4}
+.olv-thing.is-hover .olv-glass,.olv-thing.is-hover .olv-disc,.olv-thing.is-hover .olv-orb{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in oklab,var(--accent) 45%,transparent),0 24px 60px rgba(0,0,0,.45)}
+.olv-thing.is-grab .olv-glass,.olv-thing.is-grab .olv-disc,.olv-thing.is-grab .olv-orb{filter:brightness(1.12) saturate(1.1)}
+.olv-thing.is-born{animation:olv-born .5s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes olv-born{from{opacity:0;transform:scale(.3)}}
+.olv-glass{width:300px;box-sizing:border-box;border-radius:20px;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);background:color-mix(in oklab,var(--ink) 58%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 20px 50px rgba(0,0,0,.4);padding:16px 18px;transform:translate(-50%,-50%)}
+.olv-glass .olv-eyebrow{margin-bottom:6px}
+.olv-glass h3{margin:0;font-family:var(--font-display);font-weight:400;font-size:22px;line-height:1.1;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.olv-glass p{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--ink-muted);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.olv-glass .olv-pill{display:inline-flex;align-items:center;gap:6px;margin-top:12px;border-radius:999px;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);padding:4px 10px;font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-muted)}
+.olv-glass .olv-pill.is-accent{border-color:color-mix(in oklab,var(--accent) 50%,transparent);color:var(--accent)}
+.olv-glass .olv-bar{margin-top:12px;height:4px;border-radius:999px;background:color-mix(in oklab,var(--ink-foreground) 12%,transparent);overflow:hidden}
+.olv-glass .olv-bar i{display:block;height:100%;border-radius:999px;background:var(--accent)}
+
+/* an orb: a folder of things */
+.olv-orb{width:132px;height:132px;box-sizing:border-box;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);background:radial-gradient(circle at 35% 30%,color-mix(in oklab,var(--ink-foreground) 22%,transparent),color-mix(in oklab,var(--ink) 70%,transparent) 65%);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 20px 50px rgba(0,0,0,.45),inset 0 0 40px color-mix(in oklab,var(--accent) 10%,transparent);transform:translate(-50%,-50%);text-align:center}
+.olv-orb b{font-family:var(--font-display);font-weight:400;font-size:24px;line-height:1}
+.olv-orb small{font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-muted)}
+.olv-thing.is-open .olv-orb{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in oklab,var(--accent) 45%,transparent),0 0 60px color-mix(in oklab,var(--accent) 25%,transparent)}
+
+/* an agent: a portrait disc with its name */
+.olv-disc{width:104px;height:104px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);background:var(--ink) center/cover no-repeat;box-shadow:0 18px 40px rgba(0,0,0,.45);transform:translate(-50%,-50%);display:grid;place-items:center;font:700 14px var(--font-mono);color:var(--ink-foreground)}
+.olv-disc.is-working{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in oklab,var(--accent) 25%,transparent),0 18px 40px rgba(0,0,0,.45);animation:olv-pulse 1.6s ease-in-out infinite}
+@keyframes olv-pulse{50%{box-shadow:0 0 0 12px color-mix(in oklab,var(--accent) 6%,transparent),0 18px 40px rgba(0,0,0,.45)}}
+.olv-name{position:absolute;left:50%;top:60px;transform:translateX(-50%);white-space:nowrap;border-radius:999px;background:color-mix(in oklab,var(--ink) 75%,transparent);padding:4px 10px;font-size:11px;line-height:14px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.olv-name small{display:block;font-family:var(--font-mono);font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
+
+/* the ring in the middle: SCYLAX itself */
+.olv-ring{width:150px;height:150px;border-radius:50%;transform:translate(-50%,-50%);display:grid;place-items:center;position:relative}
+.olv-ring i{position:absolute;inset:0;border-radius:50%;border:1px solid color-mix(in oklab,var(--accent) 55%,transparent)}
+.olv-ring i.r2{inset:14px;border-style:dashed;opacity:.6;animation:olv-spin 40s linear infinite}
+.olv-ring i.r3{inset:34px;background:radial-gradient(circle,color-mix(in oklab,var(--accent) 40%,transparent),transparent 70%);border:0}
+.olv-ring b{position:relative;font-family:var(--font-display);font-weight:500;font-size:14px;line-height:1;letter-spacing:.16em}
+.olv-ring small{position:absolute;bottom:-22px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted)}
+.olv-thing[data-state="thinking"] .olv-ring i.r2{animation-duration:2.2s;border-style:solid;border-color:var(--accent);border-top-color:transparent}
+.olv-thing[data-state="thinking"] .olv-ring i.r3{animation:olv-breathe 1.4s ease-in-out infinite}
+.olv-thing[data-state="hands"] .olv-ring i.r1{border-color:var(--accent);box-shadow:0 0 30px color-mix(in oklab,var(--accent) 35%,transparent)}
+@keyframes olv-spin{to{transform:rotate(360deg)}}
+@keyframes olv-breathe{50%{transform:scale(1.15);opacity:.7}}
+
+/* ---- cursors: one ring per hand, filled while pinching ---- */
+.olv-cursor{position:absolute;left:0;top:0;z-index:6;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid var(--accent);box-shadow:0 0 18px color-mix(in oklab,var(--accent) 60%,transparent);pointer-events:none;transition:transform .08s,background .12s;display:none}
+.olv-cursor.is-on{display:block}
+.olv-cursor.is-pinch{background:var(--accent);transform:scale(.7)}
+.olv-cursor.is-dwell{border-color:color-mix(in oklab,var(--accent) 35%,transparent);transform:scale(1.5)}
+.olv-cursor.is-dwell:after{content:'';position:absolute;inset:-2px;border-radius:50%;background:conic-gradient(var(--accent) var(--dwell,0deg),transparent 0);-webkit-mask:radial-gradient(circle,transparent 9px,#000 10px);mask:radial-gradient(circle,transparent 9px,#000 10px)}
+
+/* ---- the reader: a card pulled open ---- */
+.olv-reader{position:absolute;inset:0;z-index:7;display:grid;place-items:center;padding:32px;background:color-mix(in oklab,var(--ink) 55%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.olv-reader[hidden]{display:none}
+.olv-reader-card{width:min(720px,100%);max-height:100%;overflow:auto;box-sizing:border-box;border-radius:28px;border:1px solid color-mix(in oklab,var(--ink-foreground) 18%,transparent);background:color-mix(in oklab,var(--ink) 88%,transparent);padding:28px 32px;box-shadow:0 40px 90px rgba(0,0,0,.55);scrollbar-width:thin}
+.olv-reader-card h2{margin:6px 0 0;font-family:var(--font-display);font-weight:400;font-size:34px;line-height:1.05;letter-spacing:-.01em}
+.olv-reader-card .olv-meta{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.olv-reader-card pre{margin:20px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.65 var(--font-sans);color:color-mix(in oklab,var(--ink-foreground) 88%,transparent)}
+.olv-reader-card .olv-actions{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px}
+.olv-reader-hint{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-muted)}
+
+/* the permission / start card */
+.olv-gate{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:24px}
+.olv-gate[hidden]{display:none}
+/* the camera card covers the whole stage, and it covered the top buttons too: Full screen, Reset
+   and Start the camera did nothing until the card was answered. The buttons sit above it. */
+.olv-stage:has(> .olv-gate:not([hidden])) > .olv-top{z-index:9}
+/* On a phone the stage is tall and narrow and the hero sits inside it, so centring this card put
+   it straight over the page's own heading and all three toolbar buttons, Start camera included:
+   the primary action was unreachable and the intro paragraph was sliced through a line of type.
+   It sits at the foot of the stage instead, clear of everything above it. */
+@media(max-width:640px){
+  .olv-gate{place-items:end center;padding:16px 16px 20px}
+  .olv-gate-card{width:100%}
+}
+/* On the smallest phones there is less stage than the heading and the card need between them, so
+   while the camera is still off the stage stops being a fixed box and grows to hold both. There is
+   no ring or video to clip at that point, which is the only reason it was a fixed box. */
+/* On a phone the card sits at the foot of the stage, and while the camera is still off the stage
+   is given enough height for the heading and the card to stand one above the other. Without that
+   the card climbed back over the toolbar on the narrowest screens. The gate comes before the
+   heading in the markup, so it cannot simply be put back into the flow. */
+@media(max-width:640px){
+  .olv-stage:has(> .olv-gate:not([hidden])){min-height:760px}
+  .olv-gate-card{padding:18px 16px;border-radius:22px}
+  .olv-gate-card h2{font-size:23px}
+  .olv-gate-card p{margin-top:9px;font-size:13px;line-height:1.5}
+}
+.olv-gate-card{max-width:460px;text-align:center;border-radius:28px;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);background:color-mix(in oklab,var(--ink) 80%,transparent);padding:32px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.olv-gate-card h2{margin:8px 0 0;font-family:var(--font-display);font-weight:400;font-size:30px;line-height:1.05}
+.olv-gate-card p{margin:12px 0 0;font-size:14px;line-height:1.55;color:var(--ink-muted)}
+.olv-gate-card .olv-actions{margin-top:20px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+
+/* ---- the shock and the effects ---- */
+.olv-fx{position:absolute;inset:0;z-index:3;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.olv-page *{animation:none!important}}
+@media(max-width:760px){.olv-glass{width:240px}.olv-title{font-size:26px}.olv-legend{display:none}}
+
+/* ---- the dashboard on glass ---- */
+.olv-panel{position:absolute;left:24px;right:24px;top:118px;bottom:98px;z-index:5;display:flex;flex-direction:column;border-radius:24px;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);background:color-mix(in oklab,var(--ink) 62%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:hidden;animation:olv-born .35s cubic-bezier(.2,.9,.3,1.1)}
+.olv-panel-head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent)}
+.olv-panel-tabs{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 auto;min-width:0}
+.olv-panel-tab{border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);border-radius:999px;background:transparent;color:var(--ink-muted);padding:7px 12px;font:500 12px/16px var(--font-sans);cursor:pointer}
+.olv-panel-tab:hover{color:var(--ink-foreground)}
+.olv-panel-tab.is-on{background:var(--ink-foreground);border-color:var(--ink-foreground);color:var(--ink)}
+.olv-panel-close{width:34px;height:34px;flex-shrink:0;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);border-radius:50%;background:transparent;color:var(--ink-foreground);font-size:18px;cursor:pointer}
+.olv-panel-close:hover{border-color:var(--accent)}
+.olv-panel-frame{flex:1 1 auto;width:100%;border:0;background:transparent}
+@media(max-width:760px){.olv-panel{left:8px;right:8px;top:150px;bottom:16px}}
+
+/* ---- the ring: the realm after the gate ---- */
+.olv-carousel{position:absolute;inset:0;z-index:4;overflow:hidden}
+.olv-carousel[hidden]{display:none}
+.olv-carousel-scene{position:absolute;left:50%;top:44%;width:0;height:0;perspective:1400px;perspective-origin:50% -160px}
+.olv-stage.is-realm .olv-legend,.olv-stage.is-realm .olv-coach{display:none}
+/* --k is the ring's size, set by the fit loop. Everything inside is laid out at its real size
+   and multiplied by it, so nothing is a small picture blown up: text stays sharp on a big screen. */
+.olv-carousel-plane{--k:1;position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;transform:rotateX(64deg) scaleX(1.36)}
+.olv-carousel-ring{position:absolute;left:calc(-800px * var(--k,1));top:calc(-800px * var(--k,1));width:calc(1600px * var(--k,1));height:calc(1600px * var(--k,1));overflow:visible;transform-origin:50% 50%;filter:drop-shadow(0 0 calc(44px * var(--k,1)) color-mix(in oklab,var(--accent) 35%,transparent))}
+.olv-ring-outer{fill:none;stroke:color-mix(in oklab,var(--accent) 45%,transparent);stroke-width:1;stroke-dasharray:2 7}
+.olv-ring-inner{fill:none;stroke:color-mix(in oklab,var(--accent) 50%,transparent);stroke-width:1.1;stroke-dasharray:14 10;animation:olv-ring-turn 40s linear infinite;transform-origin:400px 400px}
+.olv-ring-core{fill:color-mix(in oklab,var(--accent) 6%,transparent);stroke:color-mix(in oklab,var(--accent) 35%,transparent);stroke-width:1}
+@keyframes olv-ring-turn{to{transform:rotate(-360deg)}}
+.olv-wedge-fill{fill:color-mix(in oklab,var(--ink-foreground) 5%,transparent);stroke:color-mix(in oklab,var(--accent) 55%,transparent);stroke-width:1;transition:fill .35s,stroke .35s}
+.olv-wedge-lip{fill:color-mix(in oklab,var(--accent) 45%,transparent);stroke:none;transition:fill .35s}
+.olv-wedge-tick{stroke:color-mix(in oklab,var(--accent) 70%,transparent);stroke-width:1.2}
+.olv-wedge-label{fill:color-mix(in oklab,var(--ink-foreground) 70%,transparent);font-family:var(--font-mono);font-size:14px;letter-spacing:.32em;font-weight:500;transition:fill .35s}
+.olv-wedge.is-front .olv-wedge-fill{fill:color-mix(in oklab,var(--accent) 19%,transparent);stroke:var(--accent)}
+.olv-wedge.is-front .olv-wedge-lip{fill:var(--accent)}
+.olv-wedge.is-front .olv-wedge-label{fill:var(--ink-foreground)}
+/* the standing cards */
+.olv-anchor{position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none}
+.olv-cards{position:absolute;inset:0;z-index:2;pointer-events:none}
+.olv-cards .olv-card{pointer-events:auto}
+.olv-card{position:absolute;left:0;top:0;width:calc(138px * var(--k,1));height:calc(200px * var(--k,1));transform-origin:50% 50%;cursor:pointer}
+.olv-card-glass{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:calc(4px * var(--k,1));padding:calc(14px * var(--k,1)) calc(11px * var(--k,1)) calc(12px * var(--k,1));border-radius:calc(20px * var(--k,1));border:calc(1px * var(--k,1)) solid color-mix(in oklab,var(--accent) 45%,transparent);background:linear-gradient(170deg,color-mix(in oklab,var(--ink-elevated) 92%,var(--accent)),color-mix(in oklab,var(--ink) 96%,transparent) 55%);-webkit-backdrop-filter:blur(calc(14px * var(--k,1))) saturate(1.2);backdrop-filter:blur(calc(14px * var(--k,1))) saturate(1.2);box-shadow:0 calc(30px * var(--k,1)) calc(60px * var(--k,1)) rgba(0,0,0,.5),inset 0 1px 0 color-mix(in oklab,var(--ink-foreground) 22%,transparent),inset 0 calc(-24px * var(--k,1)) calc(40px * var(--k,1)) color-mix(in oklab,var(--accent) 8%,transparent);color:var(--ink-foreground);text-align:center;transition:border-color .35s,box-shadow .35s}
+.olv-card.is-front .olv-card-glass{border-color:var(--accent);box-shadow:0 0 0 calc(1px * var(--k,1)) color-mix(in oklab,var(--accent) 40%,transparent),0 0 calc(60px * var(--k,1)) color-mix(in oklab,var(--accent) 30%,transparent),0 calc(30px * var(--k,1)) calc(60px * var(--k,1)) rgba(0,0,0,.5),inset 0 1px 0 color-mix(in oklab,var(--ink-foreground) 40%,transparent)}
+.olv-card-icon{width:calc(30px * var(--k,1));height:calc(30px * var(--k,1));color:var(--accent);filter:drop-shadow(0 0 8px color-mix(in oklab,var(--accent) 70%,transparent))}
+.olv-card-pie{width:calc(80px * var(--k,1));height:calc(80px * var(--k,1));margin-top:calc(2px * var(--k,1))}
+.olv-pie{width:100%;height:100%;overflow:visible}
+.olv-pie-track{fill:none;stroke:color-mix(in oklab,var(--ink-foreground) 10%,transparent);stroke-width:6.5}
+.olv-pie-slice{fill:none;stroke-width:6.5;stroke-linecap:butt}
+.olv-pie-slice.s0{stroke:var(--accent);filter:drop-shadow(0 0 6px color-mix(in oklab,var(--accent) 60%,transparent))}
+.olv-pie-slice.s1{stroke:color-mix(in oklab,var(--accent) 55%,var(--ink-foreground))}
+.olv-pie-slice.s2{stroke:color-mix(in oklab,var(--ink-foreground) 45%,transparent)}
+.olv-pie-slice.s3{stroke:color-mix(in oklab,var(--ink-foreground) 22%,transparent)}
+.olv-card-n{position:absolute;top:calc(76px * var(--k,1));left:0;right:0;font-family:var(--font-display);font-weight:400;font-size:calc(28px * var(--k,1));line-height:1;text-align:center}
+.olv-card-unit{position:absolute;top:calc(142px * var(--k,1));left:0;right:0;font-family:var(--font-mono);font-size:calc(8px * var(--k,1));letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted);text-align:center}
+.olv-card-line{margin-top:auto;font-size:calc(11px * var(--k,1));line-height:1.3;color:var(--ink-foreground)}
+.olv-card-beam{position:absolute;left:50%;top:100%;width:calc(2px * var(--k,1));height:calc(96px * var(--k,1));transform:translateX(-50%);background:linear-gradient(to bottom,color-mix(in oklab,var(--accent) 80%,transparent),transparent);pointer-events:none}
+.olv-card.is-front .olv-card-beam{height:calc(110px * var(--k,1))}
+/* spin controls, caption */
+.olv-carousel-nav{position:absolute;top:50%;z-index:5;width:46px;height:46px;transform:translateY(-50%);border-radius:50%;border:1px solid color-mix(in oklab,var(--accent) 45%,transparent);background:color-mix(in oklab,var(--ink) 60%,transparent);color:var(--ink-foreground);font-size:26px;line-height:1;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:border-color .15s,transform .15s}
+.olv-carousel-nav:hover{border-color:var(--accent);transform:translateY(-50%) scale(1.06)}
+.olv-carousel-nav.is-prev{left:var(--olv-pad)}.olv-carousel-nav.is-next{right:var(--olv-pad)}
+.olv-carousel-caption{position:absolute;left:50%;bottom:calc(var(--olv-pad) * .5);z-index:6;transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap}
+.olv-carousel-caption .olv-eyebrow{color:var(--accent)}
+.olv-carousel-title{margin:2px 0 0;font-family:var(--font-display);font-weight:400;font-size:26px;line-height:1;letter-spacing:-.01em}
+.olv-carousel-caption p{margin:4px 0 0;font-size:12px;color:var(--ink-muted)}
+.olv-carousel-hint{display:none}
+/* the N is painted on the floor now, so the old floating mark stays out of the realm */
+.olv-stage.is-realm .olv-deck{display:none}
+@media(max-width:760px){.olv-carousel-scene{top:52%}.olv-carousel-title{font-size:28px}.olv-carousel-caption{left:16px;bottom:16px;max-width:60%}.olv-carousel-nav.is-prev{left:10px}.olv-carousel-nav.is-next{right:10px}}
+@media(prefers-reduced-motion:reduce){.olv-ring-inner{animation:none}}
+
+/* the N painted on the floor of the ring, in the floor's own perspective */
+.olv-carousel-pad{position:absolute;left:calc(-800px * var(--k,1));top:calc(-800px * var(--k,1));width:calc(1600px * var(--k,1));height:calc(1600px * var(--k,1));overflow:visible;pointer-events:none;transform-origin:50% 50%}
+.olv-pad-ring{fill:none;stroke:color-mix(in oklab,var(--accent) 30%,transparent);stroke-width:2}
+.olv-pad-ring.is-inner{stroke:color-mix(in oklab,var(--accent) 22%,transparent);stroke-width:1;stroke-dasharray:5 9}
+.olv-pad-tick{stroke:color-mix(in oklab,var(--accent) 26%,transparent);stroke-width:2}
+/* a plain bold letter, no serifs, painted quietly: it is a marking on the floor, not a logo */
+.olv-pad-letter{fill:color-mix(in oklab,var(--accent) 34%,transparent);font-family:var(--font-sans);font-weight:700;font-size:46px;letter-spacing:.14em}
+
+/* a card foot that is an action, not a statistic */
+.olv-card-line.is-action{margin-top:auto;align-self:center;border:calc(1px * var(--k,1)) solid color-mix(in oklab,var(--accent) 45%,transparent);border-radius:999px;padding:calc(5px * var(--k,1)) calc(10px * var(--k,1));font-size:calc(10.5px * var(--k,1));line-height:1.2;color:var(--accent);white-space:nowrap}
+.olv-card.is-front .olv-card-line.is-action{background:color-mix(in oklab,var(--accent) 14%,transparent);border-color:var(--accent);color:var(--ink-foreground)}
+
+/* ---- the crew orbit: what Talk to the crew opens ---- */
+.olv-orbit{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:stretch;padding:var(--olv-pad)}
+.olv-orbit[hidden]{display:none}
+.olv-orbit-head{position:relative;flex:none;z-index:2;display:flex;align-items:flex-start;gap:16px;width:100%}
+.olv-orbit-back{flex-shrink:0;border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);border-radius:999px;background:color-mix(in oklab,var(--ink) 55%,transparent);color:var(--ink-foreground);padding:9px 16px;font:500 13px/18px var(--font-sans);cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.olv-orbit-back:hover{border-color:var(--accent);color:var(--accent)}
+.olv-orbit-title{min-width:0;flex:1 1 auto}
+.olv-orbit-title .olv-eyebrow{color:var(--accent)}
+.olv-orbit-title h2{margin:4px 0 0;font-family:var(--font-display);font-weight:400;font-size:30px;line-height:1;letter-spacing:-.01em}
+.olv-orbit-title p{margin:6px 0 0;font-size:13px;color:var(--ink-muted)}
+/* the wheel and, while a line is open, the conversation beside it */
+.olv-orbit-body{position:relative;flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:0;transition:grid-template-columns .45s cubic-bezier(.4,0,.2,1)}
+.olv-orbit.has-convo .olv-orbit-body{grid-template-columns:minmax(0,1fr) min(430px,34%);gap:clamp(14px,2vw,30px)}
+.olv-orbit-scene{position:relative;flex:1 1 auto;width:100%;min-width:0;min-height:0;display:grid;place-items:center}
+.olv-orbit-convo{display:none;min-height:0;flex-direction:column;
+  border:1px solid color-mix(in oklab,var(--ink-foreground) 12%,transparent);border-radius:3px;
+  background:color-mix(in oklab,var(--ink) 72%,transparent);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);overflow:hidden}
+.olv-orbit.has-convo .olv-orbit-convo{display:flex;animation:olv-convo-in .35s ease-out}
+@keyframes olv-convo-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.olv-orbit-convo-head{flex:none;display:grid;grid-template-columns:1fr auto;align-items:center;row-gap:2px;
+  padding:14px 16px;border-bottom:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent)}
+.olv-orbit-convo-head .olv-eyebrow{grid-column:1;color:var(--accent)}
+.olv-orbit-convo-head b{grid-column:1;font:400 20px/1.1 var(--font-display);letter-spacing:-.01em}
+.olv-orbit-identity{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:178px;padding:14px 12px 10px;text-align:center;border-bottom:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent)}
+.olv-orbit-portrait{display:grid;place-items:center;width:118px;height:118px;border:2px solid color-mix(in oklab,var(--accent) 55%,transparent);border-radius:50%;background:var(--ink) center/cover no-repeat;font:700 16px var(--font-mono);color:var(--ink-foreground);box-shadow:0 0 38px color-mix(in oklab,var(--accent) 16%,transparent);transition:box-shadow .25s,border-color .25s}
+.olv-orbit-identity b{font:400 19px/1.1 var(--font-display)}
+.olv-orbit-identity small{font:500 10px/1.3 var(--font-mono);letter-spacing:.08em;color:var(--ink-muted)}
+.olv-orbit-identity[data-voice="speaking"] .olv-orbit-portrait,.olv-orbit-identity[data-voice="listening"] .olv-orbit-portrait{border-color:var(--accent);box-shadow:0 0 0 5px color-mix(in oklab,var(--accent) 16%,transparent),0 0 42px color-mix(in oklab,var(--accent) 28%,transparent)}
+.olv-orbit-flight{position:fixed!important;z-index:10000!important;margin:0!important;pointer-events:none!important;display:grid;place-items:center;border:2px solid color-mix(in oklab,var(--accent) 55%,transparent);border-radius:50%;background-color:var(--ink);transform-origin:0 0!important}
+.olv-orbit-engine{grid-column:1;font:500 9px/1 var(--font-mono);letter-spacing:.16em;text-transform:uppercase;
+  color:var(--cool,#5fc9d9);font-style:normal;margin-top:5px}
+.olv-orbit-engine[hidden]{display:none}
+/* the two local engines, so one agent can be judged on the same question twice */
+.olv-orbit-pick{grid-column:1/-1;display:flex;gap:4px;margin-top:9px;padding:3px;border-radius:999px;
+  background:color-mix(in oklab,var(--ink-foreground) 7%,transparent);width:max-content}
+.olv-orbit-pick[hidden]{display:none}
+.olv-orbit-pick button{border:0;border-radius:999px;background:transparent;color:color-mix(in oklab,var(--ink-foreground) 58%,transparent);
+  padding:5px 13px;font:500 11px/1 var(--font-sans);cursor:pointer;transition:background .2s,color .2s}
+.olv-orbit-pick button:hover{color:var(--ink-foreground)}
+.olv-orbit-pick button.is-on{background:var(--accent);color:var(--accent-foreground,#1a120c)}
+.olv-turn-time{display:block;margin-top:6px;font:500 10px/1.3 var(--font-mono);letter-spacing:.05em;
+  color:color-mix(in oklab,var(--ink-foreground) 42%,transparent)}
+.olv-orbit-acts{grid-column:2;grid-row:1/3;align-self:center;display:flex;gap:6px}
+.olv-orbit-hang,.olv-orbit-fresh{height:32px;padding:0 13px;border-radius:999px;
+  border:1px solid color-mix(in oklab,var(--ink-foreground) 20%,transparent);background:transparent;
+  color:var(--ink-foreground);font:500 12px/1 var(--font-sans);cursor:pointer;white-space:nowrap}
+.olv-orbit-hang:hover,.olv-orbit-fresh:hover{border-color:var(--accent);color:var(--accent)}
+.olv-orbit-turns{flex:1 1 auto;min-height:0;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+.olv-turn b{display:block;font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-foreground) 46%,transparent)}
+.olv-turn p{margin:5px 0 0;font-size:14px;line-height:1.55;color:var(--ink-foreground);overflow-wrap:anywhere}
+.olv-turn.is-you{padding-left:12px;border-left:2px solid color-mix(in oklab,var(--ink-foreground) 26%,transparent)}
+.olv-turn.is-them{padding-left:12px;border-left:2px solid var(--accent)}
+.olv-turn.is-them b{color:var(--accent)}
+.olv-turn.is-note p{font-size:12.5px;color:color-mix(in oklab,var(--ink-foreground) 58%,transparent)}
+.olv-turn.is-draft p{color:color-mix(in oklab,var(--ink-foreground) 62%,transparent);font-style:italic}
+/* the clock: the one number anyone actually feels, counting while it is happening */
+.olv-orbit-clock{flex:none;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;
+  padding:12px 16px 10px;border-top:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent)}
+.olv-orbit-clock[hidden]{display:none}
+.olv-orbit-clock b{font:400 clamp(30px,3.4vw,44px)/1 var(--font-display);letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;color:var(--ink-foreground)}
+.olv-orbit-clock span{font:400 15px/1 var(--font-display);color:color-mix(in oklab,var(--ink-foreground) 55%,transparent)}
+.olv-orbit-clock small{flex:1 1 100%;margin-top:4px;font:500 10px/1.35 var(--font-mono);letter-spacing:.1em;
+  text-transform:uppercase;color:color-mix(in oklab,var(--ink-foreground) 48%,transparent)}
+.olv-orbit-clock.is-running b{color:var(--accent)}
+.olv-orbit-clock.is-running small{color:color-mix(in oklab,var(--accent) 70%,transparent)}
+/* what each engine has cost across every run, so the comparison adds itself up */
+.olv-orbit-runs{flex:none;padding:12px 16px;border-top:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent);
+  display:flex;flex-direction:column;gap:8px}
+.olv-orbit-runs[hidden]{display:none}
+.olv-orbit-runs .olv-eyebrow{color:color-mix(in oklab,var(--ink-foreground) 45%,transparent)}
+.olv-run{display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;gap:8px}
+.olv-run b{font:500 12px/1 var(--font-sans);text-transform:capitalize}
+.olv-run span{font:400 20px/1 var(--font-display);font-variant-numeric:tabular-nums;color:var(--accent)}
+.olv-run small{font:500 10px/1.3 var(--font-mono);letter-spacing:.04em;color:color-mix(in oklab,var(--ink-foreground) 45%,transparent)}
+.olv-orbit-clear{align-self:flex-start;margin-top:2px;border:0;background:transparent;padding:0;
+  font:500 10px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;
+  color:color-mix(in oklab,var(--ink-foreground) 38%,transparent);cursor:pointer}
+.olv-orbit-clear:hover{color:var(--accent)}
+.olv-orbit-convo-foot{flex:none;margin:0;padding:11px 16px;border-top:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent);
+  font:500 11px/1.4 var(--font-mono);letter-spacing:.06em;color:color-mix(in oklab,var(--ink-foreground) 52%,transparent)}
+/* the single line under the wheel is the conversation's echo: it steps aside once the panel is up */
+.olv-orbit.has-convo .olv-orbit-line{display:none}
+@media(max-width:1100px){
+  .olv-orbit.has-convo .olv-orbit-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(120px,32%);gap:12px}
+  .olv-orbit-identity{min-height:0;flex-direction:row;justify-content:flex-start;text-align:left;padding:8px 12px;gap:10px}
+  .olv-orbit-portrait{width:52px;height:52px;flex:none}
+  .olv-orbit-identity b{font-size:16px}
+  .olv-orbit-identity small{margin-left:auto;text-align:right}
+}
+.olv-orbit-rays{position:absolute;left:50%;top:50%;width:min(100%,92vh);height:min(100%,92vh);transform-origin:50% 50%;translate:-50% -50%;overflow:visible;filter:drop-shadow(0 0 20px color-mix(in oklab,var(--accent) 22%,transparent))}
+.olv-orbit-hub{fill:color-mix(in oklab,var(--accent) 3%,transparent);stroke:color-mix(in oklab,var(--accent) 20%,transparent);stroke-width:1}
+.olv-orbit-edge{fill:none;stroke:color-mix(in oklab,var(--accent) 22%,transparent);stroke-width:1;stroke-dasharray:2 8}
+.olv-orbit-petal-fill{fill:color-mix(in oklab,var(--ink-foreground) 2.5%,transparent);stroke:color-mix(in oklab,var(--accent) 30%,transparent);stroke-width:1;transition:fill .3s,stroke .3s}
+.olv-orbit-petal-lip{fill:color-mix(in oklab,var(--accent) 26%,transparent);transition:fill .3s}
+.olv-orbit-petal.is-working .olv-orbit-petal-fill{fill:color-mix(in oklab,var(--accent) 7%,transparent)}
+.olv-orbit-petal.is-selected .olv-orbit-petal-fill{fill:color-mix(in oklab,var(--accent) 12%,transparent);stroke:var(--accent)}
+.olv-orbit-petal.is-selected .olv-orbit-petal-lip{fill:var(--accent)}
+.olv-orbit-nodes{position:absolute;left:50%;top:50%;width:0;height:0}
+.olv-orbit-node{position:absolute;left:0;top:0;margin:-46px 0 0 -46px;width:92px;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;color:var(--ink-foreground);cursor:pointer;padding:0}
+.olv-orbit-node .olv-orbit-face{width:62px;height:62px;border-radius:50%;border:2px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);background:color-mix(in oklab,var(--ink) 55%,transparent) center/cover no-repeat;display:grid;place-items:center;font:700 12px var(--font-mono);transition:border-color .25s,transform .25s,box-shadow .25s}
+.olv-orbit-node:hover .olv-orbit-face,.olv-orbit-node.is-hover .olv-orbit-face{transform:scale(1.07);border-color:var(--accent)}
+/* the whole wedge answers the pointer, not only the face on it */
+.olv-orbit-petal{cursor:pointer}
+.olv-orbit-petal.is-hover .olv-orbit-petal-fill{fill:color-mix(in oklab,var(--accent) 9%,transparent);stroke:color-mix(in oklab,var(--accent) 75%,transparent)}
+.olv-orbit-petal.is-hover .olv-orbit-petal-lip{fill:var(--accent)}
+.olv-orbit-petal.is-hover{filter:drop-shadow(0 0 16px color-mix(in oklab,var(--accent) 40%,transparent))}
+.olv-orbit-node b{font-size:11px;font-weight:500;line-height:1.1;text-align:center;white-space:nowrap}
+.olv-orbit-node .olv-orbit-dot{width:6px;height:6px;border-radius:50%;background:color-mix(in oklab,var(--ink-foreground) 28%,transparent)}
+.olv-orbit-node.is-working .olv-orbit-dot{background:var(--accent);box-shadow:0 0 0 4px color-mix(in oklab,var(--accent) 22%,transparent);animation:olv-orbit-beat 1.6s ease-in-out infinite}
+.olv-orbit-node.is-selected .olv-orbit-face{border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in oklab,var(--accent) 22%,transparent)}
+@keyframes olv-orbit-beat{50%{box-shadow:0 0 0 9px color-mix(in oklab,var(--accent) 6%,transparent)}}
+/* the middle: whoever you are talking to */
+.olv-orbit-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:214px;height:214px;border:0;background:none;cursor:pointer;display:grid;place-items:center;color:var(--ink-foreground);padding:0}
+.olv-orbit-core-ring{position:absolute;inset:0;border-radius:50%;border:1px solid color-mix(in oklab,var(--accent) 40%,transparent)}
+.olv-orbit-core-ring.is-two{inset:18px;border-style:dashed;opacity:.6;animation:olv-spin 34s linear infinite}
+.olv-orbit-core .olv-orbit-face{width:138px;height:138px;border-radius:50%;border:2px solid color-mix(in oklab,var(--accent) 55%,transparent);background:var(--ink) center/cover no-repeat;display:grid;place-items:center;font:700 18px var(--font-mono);box-shadow:0 0 50px color-mix(in oklab,var(--accent) 22%,transparent)}
+.olv-orbit-core.is-working .olv-orbit-face,.olv-orbit-core.is-live .olv-orbit-face{border-color:var(--accent);animation:olv-orbit-pulse 1.8s ease-in-out infinite}
+@keyframes olv-orbit-pulse{50%{box-shadow:0 0 70px color-mix(in oklab,var(--accent) 45%,transparent)}}
+.olv-orbit-core-copy{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);text-align:center;white-space:nowrap}
+.olv-orbit-core-copy b{display:block;font-size:14px;font-weight:500}
+.olv-orbit-core-copy small{display:block;margin-top:2px;font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted)}
+.olv-orbit-core.is-live .olv-orbit-core-copy small{color:var(--accent)}
+.olv-orbit-foot{position:relative;z-index:2;padding-top:6px}
+.olv-orbit-hint{font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-muted) 75%,transparent)}
+@media(max-width:760px){.olv-orbit-title h2{font-size:22px}.olv-orbit-node{width:74px;margin:-37px 0 0 -37px}.olv-orbit-node .olv-orbit-face{width:48px;height:48px}.olv-orbit-core{width:150px;height:150px}.olv-orbit-core .olv-orbit-face{width:96px;height:96px}}
+
+/* what was said, under the wheel */
+.olv-orbit-line{max-width:min(760px,90%);margin:0 auto 6px;text-align:center}
+.olv-orbit-line[hidden]{display:none}
+.olv-orbit-line b{display:block;font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent)}
+.olv-orbit-line p{margin:4px 0 0;font-size:14px;line-height:1.5;color:var(--ink-foreground);max-height:64px;overflow:hidden}
+.olv-orbit-core[data-voice="listening"] .olv-orbit-core-ring{border-color:var(--accent);animation:olv-orbit-listen 1.4s ease-in-out infinite}
+.olv-orbit-core[data-voice="thinking"] .olv-orbit-core-ring.is-two{animation-duration:2.4s;border-style:solid;border-top-color:transparent}
+@keyframes olv-orbit-listen{50%{box-shadow:0 0 0 14px color-mix(in oklab,var(--accent) 8%,transparent)}}
+
+/* ---- the mission engine: what the Missions card opens ----
+   Left, what is waiting on you, wired into the core. Middle, the engine.
+   Right, the stages the crew moves a mission through, and who is on each. */
+.olv-fb{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;padding:var(--olv-pad);--cool:#5fc9d9}   /* the cool half: no palette here carries one, and the stage is always dark */
+.olv-fb[hidden]{display:none}
+.olv-fb-head{position:relative;flex:none;z-index:3;display:flex;align-items:flex-start;gap:16px;width:100%;flex-wrap:wrap}
+.olv-fb-back,.olv-fb-launch{flex-shrink:0;border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);border-radius:999px;background:color-mix(in oklab,var(--ink) 55%,transparent);color:var(--ink-foreground);padding:9px 16px;font:500 13px/18px var(--font-sans);cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.olv-fb-back:hover,.olv-fb-launch:hover{border-color:var(--accent);color:var(--accent)}
+.olv-fb-launch{margin-left:auto;background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+.olv-fb-launch:hover{filter:brightness(.94);color:var(--accent-foreground)}
+.olv-fb-title{min-width:0;flex:1 1 auto}
+.olv-fb-title .olv-eyebrow{color:var(--accent)}
+.olv-fb-title h2{margin:4px 0 0;font-family:var(--font-display);font-weight:400;font-size:30px;line-height:1;letter-spacing:-.01em}
+.olv-fb-title p{margin:6px 0 0;font-size:13px;color:var(--ink-muted)}
+
+.olv-fb-scene{position:relative;flex:1 1 auto;min-height:0;margin-top:6px;transform-origin:left center;transition:transform .45s cubic-bezier(.2,.7,.3,1)}
+.olv-fb.is-sheet .olv-fb-scene{transform:translateX(calc(-1 * var(--shift,0px))) scale(var(--scale,1))}
+.olv-eng-wire{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+
+/* the circuitry */
+.olv-w-trace{fill:none;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;stroke:color-mix(in oklab,var(--cool) 48%,transparent)}
+.olv-w-trace.is-out{stroke:color-mix(in oklab,var(--accent) 30%,transparent)}
+.olv-w-trace.is-live{stroke-dasharray:5 9;animation:olv-w-run 1.5s linear infinite}
+.olv-w-trace.is-hot{stroke:var(--cool);stroke-width:1.6}
+.olv-w-trace.is-out.is-hot{stroke:var(--accent)}
+@keyframes olv-w-run{to{stroke-dashoffset:-28}}
+.olv-w-dot{fill:color-mix(in oklab,var(--cool) 50%,transparent)}
+.olv-w-dot.is-out{fill:color-mix(in oklab,var(--accent) 45%,transparent)}
+.olv-w-arrow{fill:color-mix(in oklab,var(--cool) 70%,transparent)}
+.olv-w-arrow.is-out{fill:color-mix(in oklab,var(--accent) 65%,transparent)}
+
+/* the engine in the middle */
+.olv-w-tooth{stroke:color-mix(in oklab,var(--cool) 42%,transparent);stroke-width:2.2;stroke-linecap:round}
+.olv-w-ring{fill:none;stroke:color-mix(in oklab,var(--cool) 26%,transparent);stroke-width:1}
+.olv-w-ring.is-dash{stroke-dasharray:2 7;stroke:color-mix(in oklab,var(--cool) 30%,transparent);animation:olv-w-turn 60s linear infinite;transform-origin:var(--ox) var(--oy)}
+.olv-w-ring.is-turn{stroke-dasharray:38 22;stroke:color-mix(in oklab,var(--accent) 34%,transparent);animation:olv-w-turn 24s linear infinite reverse;transform-origin:var(--ox) var(--oy)}
+@keyframes olv-w-turn{to{transform:rotate(360deg)}}
+.olv-w-core{fill:color-mix(in oklab,var(--ink) 92%,transparent);stroke:color-mix(in oklab,var(--accent) 55%,transparent);stroke-width:1.2}
+.olv-fb-core{position:absolute;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+.olv-fb-core b{display:block;font-family:var(--font-display);font-weight:400;font-size:calc(38px * var(--ek,1));line-height:1}
+.olv-fb-core small{display:block;margin-top:2px;font-family:var(--font-mono);font-size:calc(9px * var(--ek,1));letter-spacing:.18em;text-transform:uppercase;color:var(--ink-muted)}
+
+/* the action arc */
+.olv-w-seg{fill:color-mix(in oklab,var(--accent) 12%,transparent);stroke:color-mix(in oklab,var(--accent) 34%,transparent);stroke-width:1;cursor:pointer;transition:fill .25s,stroke .25s}
+.olv-w-seg:hover{fill:color-mix(in oklab,var(--accent) 24%,transparent)}
+.olv-w-seg.is-on{fill:color-mix(in oklab,var(--accent) 42%,transparent);stroke:var(--accent)}
+.olv-w-seg.is-empty{fill:color-mix(in oklab,var(--ink-foreground) 5%,transparent);stroke:color-mix(in oklab,var(--ink-foreground) 14%,transparent)}
+.olv-w-seg.is-bad{fill:color-mix(in oklab,var(--destructive) 20%,transparent);stroke:color-mix(in oklab,var(--destructive) 45%,transparent)}
+.olv-w-seg.is-bad.is-on{fill:color-mix(in oklab,var(--destructive) 40%,transparent);stroke:var(--destructive)}
+.olv-w-seglabel{fill:var(--ink-foreground);font-family:var(--font-mono);font-size:calc(var(--fs,12) * 1px);letter-spacing:.22em;pointer-events:none}
+.olv-w-segn{fill:color-mix(in oklab,var(--ink-foreground) 70%,transparent);font-family:var(--font-display);font-size:calc(var(--fn,20) * 1px);pointer-events:none}
+
+/* what is waiting on you, on the left */
+.olv-fb-out[hidden]{display:none}
+.olv-fb-in,.olv-fb-out{position:absolute;display:flex;flex-direction:column;gap:10px}
+.olv-fb-in{align-items:flex-start}
+.olv-fb-out{align-items:flex-start}
+.olv-fb-lbl{font-family:var(--font-mono);font-size:calc(9px * var(--ek,1));letter-spacing:.22em;text-transform:uppercase;color:var(--ink-muted)}
+.olv-fb-in .olv-fb-lbl{color:color-mix(in oklab,var(--cool) 85%,var(--ink-muted))}
+.olv-fb-chip{display:flex;align-items:center;gap:calc(9px * var(--ek,1));max-width:calc(270px * var(--ek,1));padding:calc(8px * var(--ek,1)) calc(14px * var(--ek,1)) calc(8px * var(--ek,1)) calc(10px * var(--ek,1));border:1px solid color-mix(in oklab,var(--cool) 40%,transparent);border-radius:calc(14px * var(--ek,1));background:color-mix(in oklab,var(--ink) 74%,transparent);color:var(--ink-foreground);text-align:left;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:border-color .2s,background .2s,transform .2s}
+.olv-fb-chip:hover,.olv-fb-chip.is-hot{border-color:var(--cool);background:color-mix(in oklab,var(--cool) 16%,transparent);transform:translateX(3px)}
+.olv-fb-chip.is-open{border-color:var(--cool);background:color-mix(in oklab,var(--cool) 24%,transparent)}
+.olv-fb-chip .olv-fb-ic{flex:none;width:calc(24px * var(--ek,1));height:calc(24px * var(--ek,1));display:grid;place-items:center;border-radius:calc(8px * var(--ek,1));border:1px solid color-mix(in oklab,var(--cool) 40%,transparent);color:var(--cool)}
+.olv-fb-chip svg{width:calc(13px * var(--ek,1));height:calc(13px * var(--ek,1));fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.olv-fb-txt{min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.olv-fb-txt b{font-family:var(--font-mono);font-size:calc(10px * var(--ek,1));letter-spacing:.08em;color:color-mix(in oklab,var(--cool) 90%,var(--ink-foreground))}
+.olv-fb-txt span{font-size:calc(12.5px * var(--ek,1));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.olv-fb-txt small{font-size:calc(10.5px * var(--ek,1));color:var(--ink-muted)}
+.olv-fb-quiet{padding:calc(10px * var(--ek,1)) calc(14px * var(--ek,1));border:1px dashed color-mix(in oklab,var(--ink-foreground) 16%,transparent);border-radius:calc(14px * var(--ek,1));font-size:calc(12.5px * var(--ek,1));color:var(--ink-muted)}
+
+/* the missions inside the stage you picked, on the right */
+.olv-fb-out .olv-fb-chip{border-color:color-mix(in oklab,var(--accent) 34%,transparent)}
+.olv-fb-out .olv-fb-chip:hover,.olv-fb-out .olv-fb-chip.is-hot{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 16%,transparent);transform:translateX(-3px)}
+.olv-fb-out .olv-fb-chip.is-open{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 24%,transparent)}
+.olv-fb-out .olv-fb-ic{border-color:color-mix(in oklab,var(--accent) 40%,transparent);color:var(--accent)}
+.olv-fb-out .olv-fb-txt b{color:var(--accent)}
+.olv-fb-out .olv-fb-lbl{color:color-mix(in oklab,var(--accent) 80%,var(--ink-muted))}
+
+/* the mission you opened */
+.olv-fb-sheet{position:absolute;right:16px;top:96px;max-height:calc(100% - 116px);z-index:4;width:min(400px,calc(100% - 32px));overflow:auto;border-radius:22px;border:1px solid color-mix(in oklab,var(--accent) 30%,transparent);background:color-mix(in oklab,var(--ink) 92%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:18px 20px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.olv-fb-sheet[hidden]{display:none}
+.olv-fb-sheet-top{position:relative;padding-right:30px}
+.olv-fb-sheet-top .olv-eyebrow{color:var(--accent)}
+.olv-fb-sheet-top h3{margin:6px 0 0;font-family:var(--font-display);font-weight:400;font-size:24px;line-height:1.1}
+.olv-fb-sheet-close{position:absolute;right:-4px;top:-4px;width:28px;height:28px;border:1px solid color-mix(in oklab,var(--ink-foreground) 18%,transparent);border-radius:50%;background:transparent;color:var(--ink-foreground);font-size:16px;cursor:pointer}
+.olv-fb-obj{margin:14px 0 0;font-size:14px;line-height:1.55;color:var(--ink-foreground)}
+.olv-fb-bar{margin-top:16px;height:4px;border-radius:999px;background:color-mix(in oklab,var(--ink-foreground) 12%,transparent);overflow:hidden}
+.olv-fb-bar i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.olv-fb-meta{display:block;margin-top:8px;font-family:var(--font-mono);font-size:10px;color:var(--ink-muted)}
+.olv-fb-h{display:block;margin-top:20px;color:var(--ink-muted)}
+.olv-fb-team{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.olv-fb-team-row{border:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent);border-radius:14px;padding:8px 10px}
+.olv-fb-team-row b{display:block;font-size:12px}
+.olv-fb-team-row span{display:block;margin-top:2px;font-size:11px;line-height:1.4;color:var(--ink-muted)}
+.olv-fb-steps{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.olv-fb-step{display:flex;gap:10px;align-items:flex-start}
+.olv-fb-step i{display:grid;place-items:center;width:22px;height:22px;flex:none;border-radius:8px;font:10px/1 var(--font-mono);font-style:normal;border:1px solid color-mix(in oklab,var(--ink-foreground) 18%,transparent);color:var(--ink-muted)}
+.olv-fb-step.is-done i,.olv-fb-step.is-completed i{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 18%,transparent);color:var(--accent)}
+.olv-fb-step.is-running i{border-color:var(--accent);color:var(--accent)}
+.olv-fb-step p{margin:0;font-size:13px;line-height:1.35}
+.olv-fb-step small{font-size:10px;color:var(--ink-muted)}
+.olv-fb-result{margin:8px 0 0;white-space:pre-wrap;font:13px/1.6 var(--font-sans);color:color-mix(in oklab,var(--ink-foreground) 85%,transparent);max-height:220px;overflow:auto;border-left:2px solid color-mix(in oklab,var(--accent) 45%,transparent);padding-left:12px}
+.olv-fb-acts{margin-top:20px;display:flex;flex-wrap:wrap;gap:8px}
+.olv-fb-act{border:1px solid color-mix(in oklab,var(--ink-foreground) 20%,transparent);border-radius:999px;background:transparent;color:var(--ink-foreground);padding:9px 15px;font:500 13px/18px var(--font-sans);cursor:pointer}
+.olv-fb-act:hover{border-color:var(--accent);color:var(--accent)}
+.olv-fb-act.is-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+.olv-fb-act:disabled{opacity:.6;cursor:default}
+
+/* stacked, for a phone */
+.olv-fb.is-narrow .olv-eng-wire{display:none}
+.olv-fb.is-narrow .olv-fb-scene{overflow:auto;transform:none}
+.olv-fb.is-narrow{--ek:1}
+.olv-fb.is-narrow .olv-fb-in,.olv-fb.is-narrow .olv-fb-out{position:static;width:100%}
+.olv-fb.is-narrow .olv-fb-chip{max-width:none;width:100%}
+.olv-fb-stack{display:contents}
+.olv-fb.is-narrow .olv-fb-stack{display:flex;flex-direction:column;gap:14px;padding:4px 0 10px}
+.olv-fb.is-narrow .olv-fb-core{position:static;transform:none;display:flex;align-items:baseline;gap:8px;text-align:left}
+.olv-fb.is-narrow .olv-fb-core b{font-size:26px}
+.olv-fb.is-narrow .olv-fb-core small{margin:0}
+.olv-fb-tabs{display:none;flex-wrap:wrap;gap:6px}
+.olv-fb.is-narrow .olv-fb-tabs{display:flex}
+.olv-fb-tab{border:1px solid color-mix(in oklab,var(--accent) 30%,transparent);border-radius:999px;background:transparent;color:var(--ink-foreground);padding:7px 12px;font:500 12px/16px var(--font-sans);cursor:pointer}
+.olv-fb-tab.is-on{background:color-mix(in oklab,var(--accent) 30%,transparent);border-color:var(--accent)}
+.olv-fb-tab.is-empty{opacity:.45}
+@media(max-width:700px){
+  .olv-fb-title{order:3;flex:1 0 100%}
+  .olv-fb-title h2{font-size:20px}
+  .olv-fb-title p{font-size:12px}
+  .olv-fb-back,.olv-fb-launch{padding:7px 12px;font-size:12px}
+  .olv-fb-sheet{left:12px;right:12px;width:auto;top:auto;bottom:12px;max-height:60%}
+}
+.olv-stage.is-fb>.olv-top{display:none!important}
+
+/* ---- the shelf: what the Docs card opens ----
+   Every document is a sheet of paper in one long hand you slide through. Open one and the hand
+   folds into a column on the left while the document takes the rest of the frame. */
+.olv-dk{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;padding:var(--olv-pad);--ek:1}
+.olv-dk[hidden]{display:none}
+.olv-dk-head{position:relative;flex:none;z-index:3;display:flex;align-items:flex-start;gap:16px;width:100%;flex-wrap:wrap}
+.olv-dk-back,.olv-dk-go{flex-shrink:0;border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);border-radius:999px;background:color-mix(in oklab,var(--ink) 55%,transparent);color:var(--ink-foreground);padding:9px 16px;font:500 13px/18px var(--font-sans);cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.olv-dk-back:hover,.olv-dk-go:hover{border-color:var(--accent);color:var(--accent)}
+.olv-dk-go{margin-left:auto;background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+.olv-dk-go:hover{filter:brightness(.94);color:var(--accent-foreground)}
+.olv-dk-title{min-width:0;flex:1 1 auto}
+.olv-dk-title .olv-eyebrow{color:var(--accent)}
+.olv-dk-title h2{margin:4px 0 0;font-family:var(--font-display);font-weight:400;font-size:30px;line-height:1;letter-spacing:-.01em}
+.olv-dk-title p{margin:6px 0 0;font-size:13px;color:var(--ink-muted)}
+.olv-dk-bar{position:relative;flex:none;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.olv-dk-filters{display:flex;flex-wrap:wrap;gap:6px}
+.olv-dk-pill{border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);border-radius:999px;background:transparent;color:var(--ink-foreground);padding:6px 12px;font:500 12px/16px var(--font-sans);cursor:pointer;transition:border-color .2s,background .2s}
+.olv-dk-pill:hover{border-color:var(--accent)}
+.olv-dk-pill.is-on{background:color-mix(in oklab,var(--accent) 24%,transparent);border-color:var(--accent)}
+.olv-dk-pill.is-empty{opacity:.45}
+.olv-dk-search{margin-left:auto;width:min(260px,100%);border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);border-radius:999px;background:color-mix(in oklab,var(--ink) 60%,transparent);color:var(--ink-foreground);padding:7px 14px;font:13px/18px var(--font-sans);outline:none}
+.olv-dk-search::placeholder{color:var(--ink-muted)}
+.olv-dk-search:focus{border-color:var(--accent)}
+
+/* the wall */
+.olv-dk-main{position:relative;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;margin-top:10px;--hud:var(--accent)}
+.olv-dk-scene{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:color-mix(in oklab,var(--hud) 30%,transparent) transparent;padding:6px 6px 14px 2px}
+.olv-dk-hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(280px * var(--ek,1)),1fr));gap:calc(16px * var(--ek,1));align-items:start}
+.olv-dk-quiet{max-width:380px;margin:40px auto;text-align:center;padding:14px 18px;border:1px dashed color-mix(in oklab,var(--ink-foreground) 16%,transparent);border-radius:14px;font-size:13px;line-height:1.5;color:var(--ink-muted)}
+.olv-dk-scrub{display:flex;justify-content:flex-end;padding:6px 8px 0;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-muted)}
+.olv-dk-scrub[hidden]{display:none}
+.olv-dk-scrub-track{display:none}
+
+/* a glass panel: brackets at the corners, a hairline frame, a dial, the text as texture */
+.olv-dk-sheet{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:calc(8px * var(--ek,1));padding:calc(18px * var(--ek,1)) calc(20px * var(--ek,1)) calc(16px * var(--ek,1));text-align:left;cursor:pointer;color:var(--ink-foreground);border-radius:3px;
+  background:linear-gradient(160deg,color-mix(in oklab,var(--ink-elevated) 88%,var(--accent)),color-mix(in oklab,var(--ink) 92%,transparent) 60%);
+  border:1px solid color-mix(in oklab,var(--hud) 26%,transparent);
+  box-shadow:inset 0 0 40px color-mix(in oklab,var(--hud) 4%,transparent),0 16px 40px rgba(0,0,0,.35);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  transition:border-color .25s,box-shadow .25s,background .25s}
+.olv-dk-sheet::before,.olv-dk-sheet::after{content:"";position:absolute;width:calc(14px * var(--ek,1));height:calc(14px * var(--ek,1));border:1.5px solid var(--hud);pointer-events:none;opacity:.75}
+.olv-dk-sheet::before{left:-1px;top:-1px;border-right:0;border-bottom:0}
+.olv-dk-sheet::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+.olv-dk-sheet:hover{border-color:color-mix(in oklab,var(--hud) 70%,transparent);box-shadow:inset 0 0 50px color-mix(in oklab,var(--hud) 9%,transparent),0 0 34px color-mix(in oklab,var(--hud) 18%,transparent),0 16px 40px rgba(0,0,0,.35)}
+.olv-dk-sheet.is-open{border-color:var(--accent);box-shadow:inset 0 0 50px color-mix(in oklab,var(--accent) 10%,transparent),0 0 40px color-mix(in oklab,var(--accent) 22%,transparent)}
+.olv-dk-sheet.is-open::before,.olv-dk-sheet.is-open::after{border-color:var(--accent)}
+.olv-dk-p-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:calc(10px * var(--ek,1));border-bottom:1px solid color-mix(in oklab,var(--hud) 22%,transparent)}
+.olv-dk-name{margin:0;font-family:var(--font-sans);font-weight:700;font-size:calc(14px * var(--ek,1));line-height:1.25;letter-spacing:.06em;text-transform:uppercase;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.olv-dk-stamp{flex:none;font-family:var(--font-mono);font-size:calc(8.5px * var(--ek,1));letter-spacing:.16em;text-transform:uppercase;color:var(--hud);border:1px solid color-mix(in oklab,var(--hud) 45%,transparent);padding:3px 7px;border-radius:2px}
+.olv-dk-sheet.is-delivered .olv-dk-stamp{color:var(--accent);border-color:color-mix(in oklab,var(--accent) 55%,transparent)}
+.olv-dk-sheet.is-in-review .olv-dk-stamp{color:color-mix(in oklab,var(--accent) 60%,var(--ink-foreground))}
+.olv-dk-sheet.is-saved .olv-dk-stamp,.olv-dk-sheet.is-from-chat .olv-dk-stamp{color:var(--ink-muted);border-color:color-mix(in oklab,var(--ink-foreground) 22%,transparent)}
+.olv-dk-by{font-family:var(--font-mono);font-size:calc(9.5px * var(--ek,1));letter-spacing:.08em;color:color-mix(in oklab,var(--accent) 55%,var(--ink-muted))}
+.olv-dk-excerpt{margin:0;font-size:calc(12px * var(--ek,1));line-height:1.55;color:color-mix(in oklab,var(--ink-foreground) 72%,transparent);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.olv-dk-foot{margin-top:auto;display:flex;align-items:center;gap:calc(12px * var(--ek,1));padding-top:calc(10px * var(--ek,1));border-top:1px solid color-mix(in oklab,var(--hud) 16%,transparent)}
+.olv-dk-dial{flex:none;width:calc(40px * var(--ek,1));height:calc(40px * var(--ek,1))}
+.olv-dk-dial-track{fill:none;stroke:color-mix(in oklab,var(--hud) 22%,transparent);stroke-width:2.5}
+.olv-dk-dial-arc{fill:none;stroke:color-mix(in oklab,var(--accent) 60%,var(--ink-foreground));stroke-width:2.5;stroke-linecap:butt}
+.olv-dk-sheet.is-delivered .olv-dk-dial-arc{stroke:var(--accent)}
+.olv-dk-dial-core{fill:color-mix(in oklab,var(--hud) 22%,transparent)}
+.olv-dk-sheet.is-delivered .olv-dk-dial-core{fill:color-mix(in oklab,var(--accent) 30%,transparent)}
+.olv-dk-dial-tick{stroke:color-mix(in oklab,var(--hud) 55%,transparent);stroke-width:.8}
+.olv-dk-meta{display:flex;flex-direction:column;line-height:1.05}
+.olv-dk-meta b{font-family:var(--font-display);font-weight:400;font-size:calc(20px * var(--ek,1))}
+.olv-dk-meta small{font-family:var(--font-mono);font-size:calc(8px * var(--ek,1));letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted)}
+.olv-dk-bars{margin-left:auto;display:flex;align-items:flex-end;gap:3px;height:calc(26px * var(--ek,1))}
+.olv-dk-bars i{display:block;width:calc(4px * var(--ek,1));background:color-mix(in oklab,var(--ink-foreground) 22%,transparent);border-radius:1px}
+.olv-dk-bars i:nth-child(3n){background:color-mix(in oklab,var(--accent) 70%,transparent)}
+
+/* reading: the hand folds into a column on the left, the document takes the rest */
+.olv-dk.is-reading .olv-dk-main{display:grid;grid-template-columns:minmax(230px,29%) 1fr;grid-template-rows:1fr auto;column-gap:18px}
+.olv-dk.is-reading .olv-dk-scene{grid-row:1;grid-column:1;overflow-x:hidden;overflow-y:auto;padding-right:6px}
+.olv-dk.is-reading .olv-dk-scrub{grid-row:2;grid-column:1}
+.olv-dk.is-reading .olv-dk-hand{grid-template-columns:1fr;gap:8px;padding:2px 2px 12px}
+.olv-dk.is-reading .olv-dk-sheet{min-height:0;padding:12px 14px;box-shadow:none;gap:5px}
+.olv-dk.is-reading .olv-dk-foot{display:none}
+.olv-dk.is-reading .olv-dk-p-head{padding-bottom:6px}
+.olv-dk.is-reading .olv-dk-sheet + .olv-dk-sheet{margin-left:0}
+.olv-dk.is-reading .olv-dk-name{font-size:11.5px;-webkit-line-clamp:1}
+.olv-dk.is-reading .olv-dk-excerpt{display:none}
+.olv-dk.is-reading .olv-dk-by{font-size:10.5px}
+.olv-dk.is-reading .olv-dk-foot{margin-top:4px;font-size:9px}
+.olv-dk.is-reading .olv-dk-stamp{font-size:7.5px;padding:2px 5px}
+.olv-dk-reader{position:relative;grid-row:1 / span 2;grid-column:2;width:auto;max-height:none;min-height:0;overflow:auto;border-radius:3px;border:1px solid color-mix(in oklab,var(--accent) 45%,transparent);background:color-mix(in oklab,var(--ink) 93%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:28px 36px 30px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.olv-dk-reader[hidden]{display:none}
+.olv-dk-r-top{position:relative;padding-right:30px;max-width:72ch}
+.olv-dk-r-top .olv-eyebrow{color:var(--accent)}
+.olv-dk-r-top h3{margin:6px 0 0;font-family:var(--font-display);font-weight:400;font-size:calc(30px * var(--ek,1));line-height:1.1}
+.olv-dk-r-close{position:absolute;right:-4px;top:-4px;width:30px;height:30px;border:1px solid color-mix(in oklab,var(--ink-foreground) 18%,transparent);border-radius:50%;background:transparent;color:var(--ink-foreground);font-size:16px;cursor:pointer}
+.olv-dk-r-meta{display:block;margin-top:10px;font-family:var(--font-mono);font-size:10px;color:var(--ink-muted)}
+.olv-dk-r-body{margin-top:20px;max-width:74ch;font-size:calc(15px * var(--ek,1));line-height:1.7;color:color-mix(in oklab,var(--ink-foreground) 90%,transparent)}
+.olv-dk-r-body p{margin:0 0 14px}
+.olv-dk-r-h{margin:18px 0 6px;font-family:var(--font-sans);font-weight:600;font-size:calc(13.5px * var(--ek,1));letter-spacing:.02em;color:var(--ink-foreground)}
+.olv-dk-r-list{margin:0 0 14px;padding-left:20px}
+.olv-dk-r-list li{margin:0 0 6px}
+.olv-dk-r-acts{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px}
+.olv-dk-act{display:inline-block;border:1px solid color-mix(in oklab,var(--ink-foreground) 20%,transparent);border-radius:999px;background:transparent;color:var(--ink-foreground);padding:9px 15px;font:500 13px/18px var(--font-sans);cursor:pointer;text-decoration:none}
+.olv-dk-act:hover{border-color:var(--accent);color:var(--accent)}
+.olv-dk-act.is-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+
+/* stacked, for a phone */
+.olv-dk.is-narrow .olv-dk-main{display:block;overflow:auto}
+.olv-dk.is-narrow .olv-dk-scene{overflow:visible}
+.olv-dk.is-narrow .olv-dk-hand{padding:8px 0 12px}
+.olv-dk.is-narrow .olv-dk-sheet{min-height:0}
+.olv-dk.is-narrow .olv-dk-scrub{display:none}
+.olv-dk.is-narrow .olv-dk-quiet{max-width:none}
+.olv-dk.is-narrow.is-reading .olv-dk-scene{display:none}
+.olv-dk.is-narrow.is-reading .olv-dk-reader{padding:20px 18px;width:auto;max-height:none;inset:auto}
+@media(max-width:700px){
+  .olv-dk-title{order:3;flex:1 0 100%}
+  .olv-dk-title h2{font-size:20px}
+  .olv-dk-title p{font-size:12px}
+  .olv-dk-back,.olv-dk-go{padding:7px 12px;font-size:12px}
+  .olv-dk-search{margin-left:0;width:100%}
+}
+
+/* three sizes on the board: the longest documents and the newest get the big panels */
+.olv-dk-sheet.is-l .olv-dk-name{font-family:var(--font-display);font-weight:400;font-size:calc(30px * var(--ek,1));line-height:1.05;letter-spacing:-.01em;text-transform:none;-webkit-line-clamp:3}
+.olv-dk-sheet.is-l{padding:calc(24px * var(--ek,1)) calc(24px * var(--ek,1)) calc(18px * var(--ek,1))}
+.olv-dk-sheet.is-l .olv-dk-excerpt{font-size:calc(13px * var(--ek,1));-webkit-line-clamp:7}
+.olv-dk-sheet.is-l .olv-dk-meta b{font-size:calc(26px * var(--ek,1))}
+.olv-dk-sheet.is-m .olv-dk-name{font-family:var(--font-display);font-weight:400;font-size:calc(21px * var(--ek,1));line-height:1.1;letter-spacing:-.01em;text-transform:none;-webkit-line-clamp:2}
+.olv-dk-sheet.is-m .olv-dk-excerpt{-webkit-line-clamp:5}
+.olv-dk-sheet.is-s .olv-dk-excerpt{-webkit-line-clamp:3;font-size:calc(11.5px * var(--ek,1))}
+.olv-dk-sheet.is-s .olv-dk-dial{width:calc(32px * var(--ek,1));height:calc(32px * var(--ek,1))}
+.olv-dk.is-reading .olv-dk-sheet.is-l,.olv-dk.is-reading .olv-dk-sheet.is-m{min-height:0;padding:12px 14px}
+.olv-dk.is-reading .olv-dk-sheet.is-l .olv-dk-name,.olv-dk.is-reading .olv-dk-sheet.is-m .olv-dk-name{font-family:var(--font-sans);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;-webkit-line-clamp:1}
+.olv-dk.is-narrow .olv-dk-hand{grid-template-columns:1fr}
+
+/* ---- the crew archive: the Docs the reference design card ----
+   the reference design designed this layout; the colour is entirely ours. */
+/* The type scale for this view, declared once. Everything below reads these, so a panel is the
+   same size on the open wall as it is beside a document, and one line changes all of them. */
+.hdl{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;padding:var(--olv-pad);overflow:hidden;
+  --ek:1;
+  --f-index:calc(11px * var(--ek));
+  --f-status:calc(9.5px * var(--ek));
+  --f-kicker:calc(10px * var(--ek));
+  --f-title:calc(21px * var(--ek));
+  --f-title-lead:calc(40px * var(--ek));
+  --f-excerpt:calc(12.5px * var(--ek));
+  --f-meta:calc(10.5px * var(--ek));
+  --pad-panel:calc(18px * var(--ek))}
+.hdl[hidden]{display:none}
+.hdl-amb{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.hdl-amb i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.5}
+.hdl-amb i:nth-child(1){width:46%;height:52%;left:-8%;top:-14%;background:radial-gradient(circle,color-mix(in oklab,var(--accent) 16%,transparent),transparent 70%)}
+.hdl-amb i:nth-child(2){width:38%;height:46%;right:-6%;bottom:-16%;background:radial-gradient(circle,color-mix(in oklab,var(--accent) 12%,transparent),transparent 70%)}
+.hdl-amb span{position:absolute;inset:0;background:linear-gradient(to bottom,transparent,color-mix(in oklab,var(--ink) 55%,transparent))}
+.hdl-eyebrow{font-family:var(--font-mono);font-size:calc(9px * var(--ek));letter-spacing:.24em;text-transform:uppercase;color:color-mix(in oklab,var(--accent) 80%,var(--ink-muted))}
+
+/* masthead */
+.hdl-head{position:relative;flex:none;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:16px}
+.hdl-back,.hdl-new{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 16px;font:500 13px/18px var(--font-sans);cursor:pointer;border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);background:color-mix(in oklab,var(--ink) 55%,transparent);color:var(--ink-foreground);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.hdl-back{justify-self:start}
+.hdl-back svg,.hdl-new svg{width:16px;height:16px;flex:none}
+.hdl-back:hover{border-color:var(--accent);color:var(--accent)}
+.hdl-new{justify-self:end;background:var(--accent);border-color:var(--accent);color:var(--accent-foreground);box-shadow:0 0 30px color-mix(in oklab,var(--accent) 35%,transparent)}
+.hdl-new:hover{filter:brightness(.95)}
+.hdl-masthead{text-align:center;min-width:0}
+.hdl-masthead :is(h1,h2){margin:6px 0 0;font-family:var(--font-display);font-weight:400;font-size:calc(46px * var(--ek));line-height:1;letter-spacing:-.015em}
+.hdl-masthead p{margin:8px 0 0;display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:calc(9px * var(--ek));letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted)}
+.hdl-masthead p i{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+
+/* control bar */
+.hdl-controls{position:relative;flex:none;z-index:2;display:flex;align-items:center;gap:14px;margin-top:20px;padding:6px 0 14px;border-bottom:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent)}
+.hdl-find{flex:1 1 auto;display:flex;align-items:center;gap:10px;min-width:0;border:1px solid color-mix(in oklab,var(--ink-foreground) 14%,transparent);border-radius:10px;background:color-mix(in oklab,var(--ink) 62%,transparent);padding:9px 14px}
+.hdl-find:focus-within{border-color:color-mix(in oklab,var(--accent) 55%,transparent)}
+.hdl-find svg{width:15px;height:15px;flex:none;color:var(--ink-muted)}
+.hdl-find input{flex:1 1 auto;min-width:0;background:none;border:0;outline:none;color:var(--ink-foreground);font:13.5px/18px var(--font-sans)}
+.hdl-find input::placeholder{color:var(--ink-muted)}
+.hdl-find>span{flex:none;font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;color:var(--ink-muted);border:1px solid color-mix(in oklab,var(--ink-foreground) 14%,transparent);border-radius:4px;padding:2px 6px}
+.hdl-chans{display:flex;flex-wrap:wrap;gap:4px}
+.hdl-chan{display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;border-radius:8px;background:none;color:var(--ink-muted);padding:8px 12px;font:500 12.5px/16px var(--font-sans);cursor:pointer;transition:color .2s,background .2s,border-color .2s}
+.hdl-chan b{font-family:var(--font-mono);font-size:9.5px;font-weight:400;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);border-radius:999px;padding:1px 6px}
+.hdl-chan:hover{color:var(--ink-foreground)}
+.hdl-chan.is-on{color:var(--ink-foreground);background:color-mix(in oklab,var(--accent) 16%,transparent);border-color:color-mix(in oklab,var(--accent) 45%,transparent)}
+.hdl-chan.is-on b{border-color:color-mix(in oklab,var(--accent) 55%,transparent);color:var(--accent)}
+.hdl-readout{flex:none;text-align:right;line-height:1}
+.hdl-readout span{display:block;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted)}
+.hdl-readout b{display:block;margin-top:2px;font-family:var(--font-display);font-weight:400;font-size:calc(26px * var(--ek))}
+
+/* the wall */
+.hdl-work{position:relative;z-index:2;flex:1 1 auto;min-height:0;display:flex;gap:18px;margin-top:14px}
+.hdl-wall{flex:1 1 auto;min-width:0;overflow-y:auto;overflow-x:hidden;padding-right:6px;scrollbar-width:thin;scrollbar-color:color-mix(in oklab,var(--accent) 30%,transparent) transparent}
+.hdl-collection{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding:6px 2px 18px}
+.hdl-collection h2{margin:6px 0 0;font-family:var(--font-display);font-weight:400;font-size:calc(52px * var(--ek));line-height:.95;letter-spacing:-.02em}
+.hdl-collection p{margin:0;display:flex;align-items:center;gap:10px;font-family:var(--font-mono);font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted)}
+.hdl-collection p i{display:block;width:70px;height:1px;background:linear-gradient(to right,var(--accent),transparent)}
+.hdl-masonry{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(270px * var(--ek)),1fr));grid-auto-rows:calc(230px * var(--ek));gap:calc(16px * var(--ek));padding-bottom:18px}
+
+/* a panel */
+.hdl-panel{position:relative;display:flex;flex-direction:column;gap:10px;padding:var(--pad-panel) calc(var(--pad-panel) * 1.1);text-align:left;cursor:pointer;color:var(--ink-foreground);border-radius:2px;overflow:hidden;
+  background:linear-gradient(158deg,color-mix(in oklab,var(--ink-elevated) 92%,var(--accent)),color-mix(in oklab,var(--ink) 94%,transparent) 62%);
+  border:1px solid color-mix(in oklab,var(--ink-foreground) 12%,transparent);
+  box-shadow:0 18px 44px rgba(0,0,0,.4);transition:border-color .25s,box-shadow .25s,transform .25s,background .25s}
+.hdl-panel:hover{transform:translateY(-3px);border-color:color-mix(in oklab,var(--accent) 55%,transparent);box-shadow:0 26px 60px rgba(0,0,0,.5),0 0 40px color-mix(in oklab,var(--accent) 14%,transparent)}
+.hdl-panel.is-open{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in oklab,var(--accent) 40%,transparent),0 26px 60px rgba(0,0,0,.5)}
+.hdl-panel.is-featured{grid-row:span 2;background:linear-gradient(150deg,color-mix(in oklab,var(--accent) 12%,var(--ink-elevated)),color-mix(in oklab,var(--ink) 92%,transparent) 58%);border-color:color-mix(in oklab,var(--accent) 45%,transparent)}
+.hdl-corners{position:absolute;inset:0;pointer-events:none}
+.hdl-corners i{position:absolute;width:12px;height:12px;border:1px solid color-mix(in oklab,var(--accent) 60%,transparent)}
+.hdl-corners i:nth-child(1){left:6px;top:6px;border-right:0;border-bottom:0}
+.hdl-corners i:nth-child(2){right:6px;top:6px;border-left:0;border-bottom:0}
+.hdl-corners i:nth-child(3){left:6px;bottom:6px;border-right:0;border-top:0}
+.hdl-corners i:nth-child(4){right:6px;bottom:6px;border-left:0;border-top:0}
+.hdl-top{display:flex;align-items:center;gap:10px}
+.hdl-index{font-family:var(--font-mono);font-size:var(--f-index);letter-spacing:.14em;color:var(--ink-muted)}
+.hdl-status{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:var(--f-status);letter-spacing:.16em;padding:2px 7px;border-radius:3px;border:1px solid color-mix(in oklab,var(--ink-foreground) 18%,transparent);color:var(--ink-muted)}
+.hdl-status i{width:5px;height:5px;border-radius:50%;background:currentColor}
+.hdl-status.is-delivered{color:var(--accent);border-color:color-mix(in oklab,var(--accent) 50%,transparent)}
+.hdl-status.is-in-review{color:color-mix(in oklab,var(--accent) 70%,var(--ink-foreground));border-color:color-mix(in oklab,var(--accent) 32%,transparent)}
+.hdl-dial{margin-left:auto;position:relative;width:calc(26px * var(--ek));height:calc(26px * var(--ek));border-radius:50%;background:conic-gradient(var(--accent) var(--turn,200deg),color-mix(in oklab,var(--ink-foreground) 12%,transparent) 0)}
+.hdl-dial i{position:absolute;inset:3px;border-radius:50%;background:var(--ink-elevated)}
+.hdl-copy{min-height:0;display:flex;flex-direction:column;gap:6px}
+.hdl-kicker{font-family:var(--font-mono);font-size:var(--f-kicker);letter-spacing:.18em;text-transform:uppercase;color:color-mix(in oklab,var(--accent) 85%,var(--ink-muted))}
+.hdl-copy h3{margin:2px 0 0;font-family:var(--font-display);font-weight:400;font-size:var(--f-title);line-height:1.1;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hdl-panel.is-featured .hdl-copy h3{font-size:var(--f-title-lead);-webkit-line-clamp:4}
+.hdl-copy p{margin:0;font-size:var(--f-excerpt);line-height:1.6;color:color-mix(in oklab,var(--ink-foreground) 72%,transparent);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.hdl-panel.is-featured .hdl-copy p{-webkit-line-clamp:5;font-style:italic}
+.hdl-panel-foot{margin-top:auto;display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent);font-family:var(--font-mono);font-size:var(--f-meta);letter-spacing:.1em;color:var(--ink-muted)}
+.hdl-author{display:inline-flex;align-items:center;gap:8px;margin-right:auto;min-width:0}
+.hdl-author i{display:grid;place-items:center;width:calc(var(--f-meta) * 2.1);height:calc(var(--f-meta) * 2.1);border-radius:50%;border:1px solid color-mix(in oklab,var(--accent) 40%,transparent);font-style:normal;font-size:calc(var(--f-meta) * .85);color:var(--accent)}
+.hdl-author b{font-weight:400;color:color-mix(in oklab,var(--ink-foreground) 80%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdl-open{position:absolute;right:14px;bottom:52px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent);opacity:0;transform:translateY(4px);transition:opacity .25s,transform .25s}
+.hdl-panel:hover .hdl-open{opacity:1;transform:none}
+.hdl-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:60px 0;text-align:center;color:var(--ink-muted)}
+.hdl-empty h2{margin:6px 0 0;font-family:var(--font-display);font-weight:400;font-size:26px;color:var(--ink-foreground)}
+.hdl-empty p{margin:0;font-size:13px}
+
+/* the reader */
+.hdl-reader{position:relative;flex:0 1 min(60%,1180px);min-width:0;display:flex;flex-direction:column;border-radius:3px;border:1px solid color-mix(in oklab,var(--accent) 38%,transparent);background:color-mix(in oklab,var(--ink) 94%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 40px 90px rgba(0,0,0,.55)}
+.hdl-reader[hidden]{display:none}
+.hdl.has-reader .hdl-wall{flex:1 1 auto;min-width:min(260px,100%)}
+.hdl.has-reader .hdl-masonry{grid-template-columns:repeat(auto-fill,minmax(calc(230px * var(--ek)),1fr));grid-auto-rows:auto}
+.hdl.has-reader{--f-title-lead:var(--f-title)}   /* the lead panel reads like the rest once a document is open */
+.hdl.has-reader .hdl-panel.is-featured{grid-row:auto}
+.hdl.has-reader .hdl-panel.is-featured .hdl-copy h3{-webkit-line-clamp:2}
+.hdl.has-reader .hdl-copy p,.hdl.has-reader .hdl-open,.hdl.has-reader .hdl-dial{display:none}
+.hdl.has-reader .hdl-collection h2{font-size:28px}
+.hdl-r-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 26px 14px;border-bottom:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent)}
+.hdl-r-head p{margin:6px 0 0;font-size:12.5px;color:var(--ink-muted)}
+.hdl-r-acts{display:flex;align-items:center;gap:8px}
+.hdl-act{display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in oklab,var(--ink-foreground) 20%,transparent);border-radius:999px;background:transparent;color:var(--ink-foreground);padding:8px 14px;font:500 12.5px/16px var(--font-sans);cursor:pointer;text-decoration:none}
+.hdl-act:hover{border-color:var(--accent);color:var(--accent)}
+.hdl-act.is-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+.hdl-x{width:30px;height:30px;flex:none;border:1px solid color-mix(in oklab,var(--ink-foreground) 18%,transparent);border-radius:50%;background:transparent;color:var(--ink-foreground);font-size:16px;line-height:1;cursor:pointer}
+.hdl-x:hover{border-color:var(--accent);color:var(--accent)}
+.hdl-r-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:26px 36px 30px;display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,290px);gap:36px;align-items:start}
+.hdl-r-scroll article{min-width:0;max-width:74ch;justify-self:center;width:100%}
+@media(max-width:1500px){.hdl-r-scroll{grid-template-columns:minmax(0,1fr) minmax(220px,270px);gap:28px;padding:24px 28px 28px}}
+/* the rail beside the text */
+.hdl-r-side{position:sticky;top:0;display:flex;flex-direction:column;gap:14px}
+.hdl-card{position:relative;border:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent);border-radius:3px;background:color-mix(in oklab,var(--ink-elevated) 55%,transparent);padding:14px 16px 16px}
+.hdl-card[hidden]{display:none}
+.hdl-card-h{display:block;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;color:color-mix(in oklab,var(--accent) 80%,var(--ink-muted));margin-bottom:10px}
+.hdl-toc nav{display:flex;flex-direction:column;gap:2px;border-left:1px solid color-mix(in oklab,var(--ink-foreground) 12%,transparent)}
+.hdl-toc a{padding:5px 0 5px 12px;margin-left:-1px;border-left:1px solid transparent;font-size:12.5px;line-height:1.35;color:var(--ink-muted);text-decoration:none;transition:color .2s,border-color .2s}
+.hdl-toc a:hover{color:var(--ink-foreground);border-left-color:var(--accent)}
+.hdl-toc a.is-sub{padding-left:22px;font-size:11.5px}
+.hdl-rows{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:12px}
+.hdl-rows dt{font-family:var(--font-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-muted);align-self:center}
+.hdl-rows dd{margin:0;color:color-mix(in oklab,var(--ink-foreground) 88%,transparent);text-align:right}
+.hdl-near{display:flex;flex-direction:column;gap:8px}
+.hdl-near button{display:flex;flex-direction:column;gap:3px;text-align:left;border:1px solid transparent;border-left:1px solid color-mix(in oklab,var(--accent) 35%,transparent);border-radius:0 3px 3px 0;background:none;color:var(--ink-foreground);padding:6px 8px;cursor:pointer;transition:background .2s,border-color .2s}
+.hdl-near button:hover{background:color-mix(in oklab,var(--accent) 10%,transparent);border-left-color:var(--accent)}
+.hdl-near b{font-weight:400;font-size:12.5px;line-height:1.25}
+.hdl-near span{font-family:var(--font-mono);font-size:9px;letter-spacing:.1em;color:var(--ink-muted)}
+.hdl-r-meta{display:flex;flex-wrap:wrap;gap:18px;font-family:var(--font-mono);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted)}
+.hdl-r-scroll :is(h1,h2){margin:14px 0 0;font-family:var(--font-display);font-weight:400;font-size:calc(42px * var(--ek));line-height:1.05;letter-spacing:-.02em}
+.hdl-r-rule{margin:18px 0 22px;height:1px;background:color-mix(in oklab,var(--ink-foreground) 12%,transparent);position:relative}
+.hdl-r-rule i{position:absolute;left:0;top:-1px;width:90px;height:3px;background:var(--accent);box-shadow:0 0 16px color-mix(in oklab,var(--accent) 60%,transparent)}
+.hdl-md{font-size:calc(15px * var(--ek));line-height:1.75;color:color-mix(in oklab,var(--ink-foreground) 90%,transparent);text-align:justify;text-justify:inter-word;-webkit-hyphens:auto;hyphens:auto}
+.hdl-md p{margin:0 0 15px}
+.hdl-md h2{margin:26px 0 8px;font-family:var(--font-display);font-weight:400;font-size:calc(26px * var(--ek));line-height:1.15}
+.hdl-md h3{margin:22px 0 6px;font-family:var(--font-sans);font-weight:600;font-size:calc(14px * var(--ek));letter-spacing:.04em;text-transform:uppercase;color:color-mix(in oklab,var(--accent) 80%,var(--ink-foreground))}
+.hdl-md ul,.hdl-md ol{margin:0 0 15px;padding-left:22px}
+.hdl-md li{margin:0 0 7px}
+.hdl-md h2,.hdl-md h3{text-align:left;-webkit-hyphens:manual;hyphens:manual}
+.hdl-r-end{display:flex;align-items:center;gap:12px;margin-top:34px;padding-top:16px;border-top:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent);font-family:var(--font-mono);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted)}
+.hdl-r-end i{flex:1 1 auto;height:1px;background:color-mix(in oklab,var(--ink-foreground) 12%,transparent)}
+.hdl-r-end b{font-weight:400;color:var(--accent)}
+
+/* the footer strip */
+.hdl-foot{position:relative;z-index:2;display:flex;align-items:center;gap:14px;padding:10px 2px 0;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-muted) 80%,transparent)}
+.hdl-foot i{width:4px;height:4px;border-radius:50%;background:color-mix(in oklab,var(--accent) 60%,transparent)}
+
+/* the composer */
+.hdl-modal{position:absolute;inset:0;z-index:12;display:grid;place-items:center;padding:24px}
+.hdl-modal[hidden]{display:none}
+.hdl-dismiss{position:absolute;inset:0;border:0;background:color-mix(in oklab,var(--ink) 72%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer}
+.hdl-composer{position:relative;width:min(680px,100%);max-height:100%;overflow:auto;border-radius:3px;border:1px solid color-mix(in oklab,var(--accent) 40%,transparent);background:var(--ink-elevated);padding:24px 26px 22px;box-shadow:0 40px 90px rgba(0,0,0,.6)}
+.hdl-composer header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.hdl-composer h2{margin:6px 0 0;font-family:var(--font-display);font-weight:400;font-size:28px;line-height:1.1}
+.hdl-fields{margin-top:18px;display:flex;flex-direction:column;gap:6px}
+.hdl-fields label{font-family:var(--font-mono);font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--ink-muted);margin-top:10px}
+.hdl-fields input,.hdl-fields textarea{width:100%;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);border-radius:8px;background:color-mix(in oklab,var(--ink) 60%,transparent);color:var(--ink-foreground);padding:10px 14px;font:14px/1.6 var(--font-sans);outline:none;resize:vertical}
+.hdl-fields textarea{font-family:var(--font-mono);font-size:12.5px}
+.hdl-fields input:focus,.hdl-fields textarea:focus{border-color:var(--accent)}
+.hdl-fields-foot{margin-top:16px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.hdl-fields-foot span{font-family:var(--font-mono);font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-muted)}
+
+/* phone */
+.hdl.is-narrow{overflow:auto}
+.hdl.is-narrow .hdl-head{grid-template-columns:auto 1fr;gap:10px}
+.hdl.is-narrow .hdl-masthead{grid-column:1/-1;text-align:left;order:3}
+.hdl.is-narrow .hdl-masthead :is(h1,h2){font-size:30px}
+.hdl.is-narrow .hdl-controls{flex-wrap:wrap}
+.hdl.is-narrow .hdl-find{flex:1 0 100%;order:1}
+.hdl.is-narrow .hdl-chans{order:2;overflow-x:auto;flex-wrap:nowrap;max-width:100%}
+.hdl.is-narrow .hdl-readout{display:none}
+.hdl.is-narrow .hdl-work{flex-direction:column}
+.hdl.is-narrow .hdl-collection h2{font-size:30px}
+.hdl.is-narrow .hdl-masonry{grid-template-columns:1fr;grid-auto-rows:auto}
+.hdl.is-narrow .hdl-panel.is-featured{grid-row:auto}
+.hdl.is-narrow{--f-title-lead:calc(26px * var(--ek))}
+.hdl.is-narrow .hdl-reader{position:absolute;inset:8px;flex:1 1 auto;z-index:11}
+.hdl.is-narrow .hdl-r-scroll{padding:18px 18px 22px;grid-template-columns:1fr;gap:20px}
+.hdl.is-narrow .hdl-r-side{position:static}
+.hdl.is-narrow .hdl-foot{display:none}
+/* the wall beside an open document: the panels are smaller, so their type is not */
+.hdl.has-reader .hdl-masonry{grid-template-columns:repeat(auto-fill,minmax(calc(278px * var(--ek)),1fr));gap:calc(14px * var(--ek))}
+.hdl.is-narrow.has-reader{--f-title-lead:var(--f-title)}
+
+/* ---- Back to the ring sits in one place, in every view ----
+   Crew, missions, docs and the archive all pin it to the same corner of the stage and give it the
+   same shape, so it is always the same button in the same spot. */
+/* it is the last button on the right, in every view */
+.olv-orbit-back,.olv-fb-back,.olv-dk-back,.hdl-back,.hvt-back,.olv-gm-back,.olv-br-back,.olv-tk-back{
+  position:absolute;right:0;top:0;z-index:21;
+  display:inline-flex;align-items:center;gap:8px;
+  height:38px;padding:0 18px;border-radius:999px;
+  border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);
+  background:color-mix(in oklab,var(--ink) 62%,transparent);color:var(--ink-foreground);
+  font:500 13px/1 var(--font-sans);cursor:pointer;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  transition:border-color .2s,color .2s,background .2s}
+.olv-orbit-back:hover,.olv-fb-back:hover,.olv-dk-back:hover,.hdl-back:hover,.hvt-back:hover,.olv-gm-back:hover,.olv-br-back:hover,.olv-tk-back:hover{border-color:var(--accent);color:var(--accent);background:color-mix(in oklab,var(--accent) 12%,transparent)}
+/* anything else on the right sits before it, and the heads keep clear of both */
+.olv-fb-launch,.olv-dk-go,.hdl-new,.hvt-go,.olv-gm-how,.olv-tk-go{position:absolute;right:162px;top:0;z-index:20;margin:0;height:38px;padding:0 18px;line-height:1;display:inline-flex;align-items:center;gap:8px}
+.olv-orbit-head,.olv-fb-head,.olv-dk-head{padding-right:360px;min-height:38px}
+.hdl-head{padding-left:360px;padding-right:360px;grid-template-columns:1fr}
+@media(max-width:760px){
+  .olv-orbit-back,.olv-fb-back,.olv-dk-back,.hdl-back,.hvt-back,.olv-gm-back,.olv-br-back,.olv-tk-back{height:32px;padding:0 12px;font-size:12px}
+  .olv-orbit-head,.olv-fb-head,.olv-dk-head{padding-right:0;padding-top:46px}
+  .hdl-head{padding-left:0;padding-right:0;padding-top:46px}
+  .olv-fb-launch,.olv-dk-go,.hdl-new,.hvt-go,.olv-gm-how,.olv-tk-go{right:auto;left:0;top:0;height:32px;padding:0 12px;font-size:12px}
+}
+
+/* ---- the vitals board: what the Health card opens ---- */
+.hvt{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;gap:16px;padding:var(--olv-pad);overflow:hidden;--hk:1}
+.hvt[hidden]{display:none}
+.hvt-eyebrow{font-family:var(--font-mono);font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:color-mix(in oklab,var(--accent) 80%,var(--ink-muted))}
+.hvt-head{position:relative;flex:none;display:flex;align-items:flex-start;gap:16px;padding-right:360px;min-height:38px}
+.hvt-title{min-width:0}
+.hvt-title :is(h1,h2){margin:5px 0 0;font-family:var(--font-display);font-weight:400;font-size:calc(34px * var(--hk));line-height:1;letter-spacing:-.015em}
+.hvt-title p{margin:7px 0 0;font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;color:var(--ink-muted)}
+.hvt-corners{position:absolute;inset:0;pointer-events:none}
+.hvt-corners i{position:absolute;width:11px;height:11px;border:1px solid color-mix(in oklab,var(--accent) 45%,transparent)}
+.hvt-corners i:nth-child(1){left:5px;top:5px;border-right:0;border-bottom:0}
+.hvt-corners i:nth-child(2){right:5px;top:5px;border-left:0;border-bottom:0}
+.hvt-corners i:nth-child(3){left:5px;bottom:5px;border-right:0;border-top:0}
+.hvt-corners i:nth-child(4){right:5px;bottom:5px;border-left:0;border-top:0}
+.hvt-vitals{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.hvt-vital{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 16px 14px;border-radius:3px;cursor:pointer;color:var(--ink-foreground);
+  background:linear-gradient(158deg,color-mix(in oklab,var(--ink-elevated) 92%,var(--accent)),color-mix(in oklab,var(--ink) 94%,transparent) 62%);
+  border:1px solid color-mix(in oklab,var(--ink-foreground) 12%,transparent);transition:border-color .25s,box-shadow .25s,transform .25s}
+.hvt-vital:hover{transform:translateY(-2px);border-color:color-mix(in oklab,var(--accent) 50%,transparent)}
+.hvt-vital.is-on{border-color:var(--accent);box-shadow:0 0 0 1px color-mix(in oklab,var(--accent) 35%,transparent),0 20px 50px rgba(0,0,0,.4)}
+.hvt-gauge-wrap{position:relative;width:calc(128px * var(--hk));height:calc(128px * var(--hk));display:grid;place-items:center}
+.hvt-gauge{position:absolute;inset:0;width:100%;height:100%}
+.hvt-gauge-track{fill:none;stroke:color-mix(in oklab,var(--ink-foreground) 10%,transparent);stroke-width:6;stroke-linecap:round}
+.hvt-gauge-arc{fill:none;stroke:var(--accent);stroke-width:6;stroke-linecap:round;transition:stroke-dasharray .6s cubic-bezier(.2,.7,.3,1)}
+.hvt-vital.is-hot .hvt-gauge-arc{stroke:var(--destructive)}
+.hvt-gauge-tick{stroke:color-mix(in oklab,var(--ink-foreground) 22%,transparent);stroke-width:1}
+.hvt-val{display:flex;align-items:baseline;gap:2px;line-height:1}
+.hvt-val b{font-family:var(--font-display);font-weight:400;font-size:calc(40px * var(--hk))}
+.hvt-val small{font-family:var(--font-mono);font-size:calc(11px * var(--hk));color:var(--ink-muted)}
+.hvt-vital-label{font-family:var(--font-mono);font-size:calc(10px * var(--hk));letter-spacing:.2em;text-transform:uppercase;color:color-mix(in oklab,var(--accent) 85%,var(--ink-muted))}
+.hvt-vital-line{font-size:calc(12px * var(--hk));color:var(--ink-muted);text-align:center}
+.hvt-trace-wrap{width:100%;height:calc(30px * var(--hk));margin-top:4px}
+.hvt-trace{width:100%;height:100%;display:block}
+.hvt-trace-line{fill:none;stroke:color-mix(in oklab,var(--accent) 70%,transparent);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.hvt-trace-fill{fill:color-mix(in oklab,var(--accent) 12%,transparent);stroke:none}
+.hvt-detail{position:relative;flex:none;display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2fr);gap:22px;align-items:start;padding:18px 20px;border-radius:3px;border:1px solid color-mix(in oklab,var(--accent) 34%,transparent);background:color-mix(in oklab,var(--ink-elevated) 60%,transparent)}
+.hvt-detail[hidden]{display:none}
+.hvt-detail-top{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.hvt-card-h{font-family:var(--font-mono);font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:color-mix(in oklab,var(--accent) 80%,var(--ink-muted))}
+.hvt-x{width:26px;height:26px;border:1px solid color-mix(in oklab,var(--ink-foreground) 18%,transparent);border-radius:50%;background:none;color:var(--ink-foreground);font-size:15px;line-height:1;cursor:pointer}
+.hvt-x:hover{border-color:var(--accent);color:var(--accent)}
+.hvt-chart{position:relative;height:calc(120px * var(--hk));padding-right:46px}
+.hvt-chart .hvt-trace{height:100%}
+.hvt-chart-scale{position:absolute;right:0;top:0;bottom:0;align-items:flex-end;display:flex;flex-direction:column;justify-content:space-between;font-family:var(--font-mono);font-size:9px;color:var(--ink-muted)}
+.hvt-chart-scale b{font-weight:400}
+.hvt-detail-body{display:flex;flex-direction:column;gap:8px;min-width:0}
+.hvt-bar,.hvt-vol{display:grid;grid-template-columns:minmax(120px,1.1fr) minmax(90px,2fr) auto;align-items:center;gap:14px}
+.hvt-bar-k{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;color:var(--ink-muted)}
+.hvt-vol-k b{display:block;font-weight:400;font-size:12.5px}
+.hvt-vol-k span{display:block;font-size:10.5px;color:var(--ink-muted)}
+.hvt-bar-t{position:relative;height:6px;border-radius:999px;background:color-mix(in oklab,var(--ink-foreground) 10%,transparent);overflow:hidden}
+.hvt-bar-t i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .5s cubic-bezier(.2,.7,.3,1)}
+.hvt-bar-v{font-family:var(--font-mono);font-size:10.5px;color:color-mix(in oklab,var(--ink-foreground) 85%,transparent);text-align:right;white-space:nowrap}
+.hvt-stat{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid color-mix(in oklab,var(--ink-foreground) 8%,transparent)}
+.hvt-stat span{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-muted)}
+.hvt-stat b{font-family:var(--font-display);font-weight:400;font-size:calc(20px * var(--hk))}
+.hvt-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+.hvt-card{position:relative;min-height:0;display:flex;flex-direction:column;gap:10px;padding:16px 18px;border-radius:3px;border:1px solid color-mix(in oklab,var(--ink-foreground) 12%,transparent);background:color-mix(in oklab,var(--ink-elevated) 55%,transparent);overflow:hidden}
+.hvt-procs{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.hvt-proc{display:grid;grid-template-columns:minmax(120px,1.4fr) minmax(120px,1fr) auto;align-items:center;gap:16px;padding:9px 8px;border-radius:2px;border-left:1px solid transparent}
+.hvt-proc:nth-child(odd){background:color-mix(in oklab,var(--ink-foreground) 3%,transparent)}
+.hvt-proc.is-agent{border-left-color:var(--accent)}
+.hvt-proc-name b{display:block;font-weight:400;font-size:13px}
+.hvt-proc-name span{display:block;font-size:10.5px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hvt-proc-meter{display:flex;align-items:center;gap:10px}
+.hvt-dots{display:flex;align-items:center;gap:3px}
+.hvt-dots i{width:5px;height:5px;border-radius:50%;background:color-mix(in oklab,var(--ink-foreground) 14%,transparent)}
+.hvt-dots i.is-on{background:var(--accent);box-shadow:0 0 6px color-mix(in oklab,var(--accent) 60%,transparent)}
+.hvt-proc-cpu{font-family:var(--font-mono);font-size:10.5px;color:color-mix(in oklab,var(--ink-foreground) 85%,transparent);min-width:44px}
+.hvt-proc-side{display:flex;align-items:center;gap:14px;font-family:var(--font-mono);font-size:10px;color:var(--ink-muted);white-space:nowrap}
+.hvt-state{border:1px solid color-mix(in oklab,var(--ink-foreground) 14%,transparent);border-radius:2px;padding:2px 7px;letter-spacing:.1em;text-transform:uppercase;font-size:8.5px}
+.hvt-diag-top{display:flex;align-items:baseline;gap:10px}
+.hvt-diag-top b{font-family:var(--font-display);font-weight:400;font-size:calc(42px * var(--hk));line-height:1}
+.hvt-diag-top span{font-size:12px;color:var(--ink-muted)}
+.hvt-diag-top em{margin-left:auto;font-style:normal;font-family:var(--font-mono);font-size:9px;letter-spacing:.18em;text-transform:uppercase;border:1px solid color-mix(in oklab,var(--accent) 45%,transparent);border-radius:2px;padding:3px 8px;color:var(--accent)}
+.hvt-diag-top em.is-degraded,.hvt-diag-top em.is-critical{color:var(--destructive);border-color:color-mix(in oklab,var(--destructive) 55%,transparent)}
+.hvt-checks{flex:1 1 auto;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr;gap:1px}
+.hvt-check{display:grid;grid-template-columns:auto minmax(90px,auto) 1fr;align-items:baseline;gap:10px;padding:6px 6px;font-size:12px}
+.hvt-check:nth-child(odd){background:color-mix(in oklab,var(--ink-foreground) 3%,transparent)}
+.hvt-check i{font-style:normal;color:var(--accent);font-size:11px}
+.hvt-check.is-bad i{color:var(--destructive)}
+.hvt-check b{font-weight:400}
+.hvt-check span{font-family:var(--font-mono);font-size:10px;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hvt-foot{flex:none;display:flex;align-items:center;gap:14px;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-muted) 80%,transparent)}
+.hvt-foot i{width:4px;height:4px;border-radius:50%;background:color-mix(in oklab,var(--accent) 60%,transparent)}
+@media(max-width:1200px){.hvt-grid{grid-template-columns:1fr}.hvt-detail{grid-template-columns:1fr}}
+@media(max-width:900px){
+  .hvt{overflow:auto;gap:12px}
+  .hvt-head{padding-right:0;padding-top:46px;flex-wrap:wrap}
+  .hvt-title :is(h1,h2){font-size:24px}
+  .hvt-vitals{grid-template-columns:repeat(2,1fr);gap:10px}
+  .hvt-gauge-wrap{width:96px;height:96px}
+  .hvt-val b{font-size:28px}
+  .hvt-proc{grid-template-columns:1fr;gap:6px}
+  .hvt-proc-side{flex-wrap:wrap}
+  .hvt-foot{display:none}
+}
+.hvt-go,.olv-gm-how,.olv-tk-go{border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);border-radius:999px;background:color-mix(in oklab,var(--ink) 62%,transparent);color:var(--ink-foreground);font:500 13px/1 var(--font-sans);cursor:pointer;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.hvt-go:hover,.olv-gm-how:hover,.olv-tk-go:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ---- scrollbars in the stage wear the theme, not the browser's ---- */
+.olv-stage *{scrollbar-width:thin;scrollbar-color:color-mix(in oklab,var(--accent) 55%,transparent) transparent}
+.olv-stage *::-webkit-scrollbar{width:9px;height:9px}
+.olv-stage *::-webkit-scrollbar-track{background:color-mix(in oklab,var(--ink-foreground) 5%,transparent);border-radius:999px}
+.olv-stage *::-webkit-scrollbar-thumb{background:color-mix(in oklab,var(--accent) 45%,transparent);border-radius:999px;border:2px solid transparent;background-clip:padding-box}
+.olv-stage *::-webkit-scrollbar-thumb:hover{background:color-mix(in oklab,var(--accent) 75%,transparent);background-clip:padding-box}
+.olv-stage *::-webkit-scrollbar-corner{background:transparent}
+
+/* ---- the corner cuts read deeper ---- */
+.hvt-corners i{width:20px;height:20px;border-width:1.5px;border-color:color-mix(in oklab,var(--accent) 60%,transparent)}
+.hvt-corners i:nth-child(1){left:4px;top:4px}
+.hvt-corners i:nth-child(2){right:4px;top:4px}
+.hvt-corners i:nth-child(3){left:4px;bottom:4px}
+.hvt-corners i:nth-child(4){right:4px;bottom:4px}
+.hvt-vital .hvt-corners i{width:24px;height:24px}
+.hdl-corners i{width:20px;height:20px;border-width:1.5px;border-color:color-mix(in oklab,var(--accent) 60%,transparent)}
+.hdl-corners i:nth-child(1){left:4px;top:4px}
+.hdl-corners i:nth-child(2){right:4px;top:4px}
+.hdl-corners i:nth-child(3){left:4px;bottom:4px}
+.hdl-corners i:nth-child(4){right:4px;bottom:4px}
+.hdl-panel.is-featured .hdl-corners i{width:28px;height:28px}
+.olv-dk-sheet::before,.olv-dk-sheet::after{width:calc(20px * var(--ek,1));height:calc(20px * var(--ek,1));border-width:1.5px;border-color:color-mix(in oklab,var(--accent) 60%,transparent)}
+
+/* ---- Slipstream: what the Game card opens ----
+   The canvas is the stage, edge to edge. Over it: the two buttons in the shared corner, the wheel
+   at the top centre, the speed bottom left, the run bottom right, and the message in the middle. */
+.olv-gm{position:absolute;inset:0;z-index:8;overflow:hidden;border-radius:inherit;--cool:#5fc9d9;font-family:var(--font-sans);color:var(--ink-foreground)}
+.olv-gm[hidden]{display:none}
+.olv-gm-head{position:absolute;left:var(--olv-pad);right:var(--olv-pad);top:var(--olv-pad);z-index:22;display:flex;justify-content:flex-end;pointer-events:none;min-height:38px}
+.olv-gm-head>*{pointer-events:auto}
+.olv-gm-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+.olv-gm.has-overlay .olv-gm-canvas{cursor:default}
+.olv-gm-hud{position:absolute;inset:var(--olv-pad);z-index:12;pointer-events:none}
+.olv-gm-hud .olv-eyebrow{display:block}
+/* the wheel you are holding */
+.olv-gm-wheel{position:absolute;left:50%;top:0;transform:translateX(-50%);width:180px;text-align:center;--turn:0deg}
+.olv-gm-wheel svg{width:96px;height:96px;display:block;margin:0 auto;transform:rotate(var(--turn));transition:transform .08s linear;overflow:visible}
+.olv-gm-rim{fill:none;stroke:color-mix(in oklab,var(--ink-foreground) 40%,transparent);stroke-width:2.2}
+.olv-gm-rim-glow{fill:none;stroke:var(--accent);stroke-width:3;opacity:0;transition:opacity .2s;filter:drop-shadow(0 0 6px var(--accent))}
+.olv-gm-spokes{fill:none;stroke:color-mix(in oklab,var(--ink-foreground) 30%,transparent);stroke-width:2;stroke-linecap:round}
+.olv-gm-hub{fill:color-mix(in oklab,var(--ink-foreground) 55%,transparent)}
+.olv-gm-grip{fill:var(--cool);opacity:.35;transition:opacity .2s,fill .2s}
+.olv-gm-wheel.is-grip .olv-gm-grip,.olv-gm[data-input="wheel"] .olv-gm-grip{opacity:1}
+.olv-gm-wheel.is-boost .olv-gm-grip{fill:var(--accent)}
+.olv-gm-wheel.is-boost .olv-gm-rim-glow{opacity:1}
+.olv-gm-wheel.is-one .olv-gm-grip.is-l{opacity:.15}
+.olv-gm-wheel small{display:block;margin-top:6px;white-space:nowrap;font:500 10px/1.2 var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-foreground) 55%,transparent)}
+/* the dial */
+.olv-gm-speed{position:absolute;left:0;bottom:0;display:flex;flex-direction:column;align-items:flex-start;line-height:1}
+.olv-gm-speed b{display:block;margin-top:6px;font:400 clamp(56px,7.4vw,112px)/.9 var(--font-display);letter-spacing:-.03em;color:var(--ink-foreground);font-variant-numeric:tabular-nums;text-shadow:0 0 28px color-mix(in oklab,var(--accent) 35%,transparent)}
+.olv-gm.is-boost .olv-gm-speed b{color:var(--accent)}
+.olv-gm-speed small{margin-top:6px;font:500 11px/1 var(--font-mono);letter-spacing:.18em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-foreground) 55%,transparent)}
+/* the run */
+.olv-gm-stats{position:absolute;right:0;bottom:0;display:flex;gap:clamp(16px,2.4vw,36px);text-align:right}
+.olv-gm-stats>div{display:flex;flex-direction:column;align-items:flex-end}
+.olv-gm-stats b{font:400 clamp(26px,2.6vw,40px)/1 var(--font-display);letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink-foreground)}
+.olv-gm-stats small{margin-top:7px;font:500 10px/1 var(--font-mono);letter-spacing:.16em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-foreground) 50%,transparent)}
+.olv-gm.is-last [data-gm-time]{color:var(--accent)}
+/* the message in the middle */
+.olv-gm-msg{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);font:400 clamp(36px,4.6vw,72px)/1 var(--font-display);letter-spacing:-.02em;color:var(--ink-foreground);text-shadow:0 0 30px color-mix(in oklab,var(--accent) 45%,transparent);white-space:nowrap;opacity:0}
+.olv-gm-msg[hidden]{display:none}
+.olv-gm-msg.is-in{animation:olv-gm-say .9s ease-out forwards}
+@keyframes olv-gm-say{0%{opacity:0;transform:translate(-50%,-50%) scale(.86)}18%{opacity:1;transform:translate(-50%,-50%) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-56%) scale(1.02)}}
+/* the card before and after a run */
+.olv-gm-overlay{position:absolute;inset:0;z-index:16;display:grid;place-items:center;padding:var(--olv-pad);background:color-mix(in oklab,var(--ink) 45%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);--grip:0}
+.olv-gm-overlay[hidden]{display:none}
+.olv-gm-card{position:relative;width:min(560px,100%);padding:clamp(22px,2.6vw,36px) clamp(22px,2.8vw,40px);border-radius:3px;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);background:color-mix(in oklab,var(--ink) 88%,transparent);box-shadow:0 40px 90px rgba(0,0,0,.5)}
+.olv-gm-card::before,.olv-gm-card::after{content:"";position:absolute;width:20px;height:20px;border:1.5px solid color-mix(in oklab,var(--accent) 60%,transparent)}
+.olv-gm-card::before{left:4px;top:4px;border-right:0;border-bottom:0}
+.olv-gm-card::after{right:4px;bottom:4px;border-left:0;border-top:0}
+.olv-gm-card h2{margin:8px 0 10px;font:400 clamp(40px,4.4vw,64px)/.95 var(--font-display);letter-spacing:-.025em;color:var(--ink-foreground)}
+.olv-gm-card.is-results h2{font-variant-numeric:tabular-nums}
+.olv-gm-lead{margin:0 0 18px;font-size:15px;line-height:1.5;color:color-mix(in oklab,var(--ink-foreground) 75%,transparent)}
+.olv-gm-controls{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.olv-gm-controls li{display:grid;grid-template-columns:34px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;padding:10px 12px;border-radius:3px;background:color-mix(in oklab,var(--ink-foreground) 4%,transparent);border:1px solid color-mix(in oklab,var(--ink-foreground) 8%,transparent)}
+.olv-gm-controls svg{grid-row:1/3;width:26px;height:26px;color:var(--cool)}
+.olv-gm-controls b{font:500 14px/1.25 var(--font-sans);color:var(--ink-foreground)}
+.olv-gm-controls span{font-size:12.5px;line-height:1.4;color:color-mix(in oklab,var(--ink-foreground) 62%,transparent)}
+.olv-gm-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 4px}
+.olv-gm-grid>div{padding:12px 10px;border-radius:3px;background:color-mix(in oklab,var(--ink-foreground) 4%,transparent);border:1px solid color-mix(in oklab,var(--ink-foreground) 8%,transparent);display:flex;flex-direction:column;gap:6px}
+.olv-gm-grid b{font:400 28px/1 var(--font-display);letter-spacing:-.02em;color:var(--ink-foreground);font-variant-numeric:tabular-nums}
+.olv-gm-grid small{font:500 10px/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-foreground) 50%,transparent)}
+.olv-gm-actions{display:flex;align-items:center;gap:14px;margin-top:20px;flex-wrap:wrap}
+.olv-gm-start{position:relative;overflow:hidden;height:44px;padding:0 22px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-foreground,#1a120c);font:600 14px/1 var(--font-sans);cursor:pointer;transition:filter .2s}
+.olv-gm-start:hover{filter:brightness(1.08)}
+.olv-gm-start::after{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(var(--grip) * 100%);background:color-mix(in oklab,var(--ink) 35%,transparent);pointer-events:none}
+.olv-gm-or{font-size:12.5px;color:color-mix(in oklab,var(--ink-foreground) 55%,transparent)}
+.olv-gm-best{margin-top:16px;padding-top:14px;border-top:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent);font:500 11px/1 var(--font-mono);letter-spacing:.14em;text-transform:uppercase;color:color-mix(in oklab,var(--ink-foreground) 50%,transparent)}
+.olv-gm-best b{color:var(--accent);font-weight:600}
+@media(max-width:900px){
+  .olv-gm-grid{grid-template-columns:repeat(2,1fr)}
+  .olv-gm-stats{gap:14px}
+  .olv-gm-stats>div:nth-child(4){display:none}
+  .olv-gm-wheel{top:46px;width:72px}
+  .olv-gm-wheel svg{width:72px;height:72px}
+}
+
+/* ---- Relaxation: what the Relaxation card opens ----
+   The globe is the instrument and the only thing moving. Everything else sits still underneath it
+   in one column, so the eye has one place to rest. */
+.olv-br{position:absolute;inset:0;z-index:8;overflow:hidden;border-radius:inherit;--cool:#5fc9d9;
+  display:flex;flex-direction:column;font-family:var(--font-sans);color:var(--ink-foreground)}
+.olv-br[hidden]{display:none}
+.olv-br-head{position:absolute;left:var(--olv-pad);right:var(--olv-pad);top:var(--olv-pad);z-index:22;display:flex;justify-content:flex-end;pointer-events:none;min-height:38px}
+.olv-br-head>*{pointer-events:auto}
+.olv-br-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.olv-br-copy{position:absolute;left:var(--olv-pad);right:var(--olv-pad);bottom:var(--olv-pad);z-index:12;
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;pointer-events:none}
+.olv-br-copy>*{pointer-events:auto}
+.olv-br-copy .olv-eyebrow{display:block}
+.olv-br-copy h2{margin:2px 0 0;font:400 clamp(30px,3.4vw,50px)/1 var(--font-display);letter-spacing:-.02em;
+  transition:opacity .4s}
+.olv-br-copy p{margin:0;max-width:44ch;font-size:13.5px;line-height:1.5;color:color-mix(in oklab,var(--ink-foreground) 66%,transparent)}
+/* the rounds, as marks that fill */
+.olv-br-rounds{display:flex;gap:8px;margin-top:10px;min-height:7px}
+.olv-br-rounds i{width:26px;height:3px;border-radius:999px;background:color-mix(in oklab,var(--ink-foreground) 16%,transparent);transition:background .5s,box-shadow .5s}
+.olv-br-rounds i.is-done{background:var(--accent)}
+.olv-br-rounds i.is-now{background:var(--cool);box-shadow:0 0 12px color-mix(in oklab,var(--cool) 70%,transparent)}
+.olv-br-actions{display:flex;flex-direction:column;align-items:center;gap:9px;margin-top:14px}
+.olv-br-go{height:44px;padding:0 26px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);
+  color:var(--accent-foreground,#1a120c);font:600 14px/1 var(--font-sans);cursor:pointer;transition:filter .2s,background .2s,color .2s}
+.olv-br-go:hover{filter:brightness(1.08)}
+.olv-br.is-running .olv-br-go{background:transparent;color:var(--ink-foreground);border-color:color-mix(in oklab,var(--ink-foreground) 26%,transparent)}
+.olv-br.is-running .olv-br-go:hover{border-color:var(--accent);color:var(--accent)}
+.olv-br-or{font-size:12.5px;color:color-mix(in oklab,var(--ink-foreground) 52%,transparent)}
+/* while it runs the instruction is the loudest thing on the screen, and the rest steps back */
+.olv-br.is-running .olv-br-copy p{color:color-mix(in oklab,var(--ink-foreground) 48%,transparent)}
+.olv-br.is-running .olv-br-or{display:none}
+@media(max-width:900px){
+  .olv-br-copy p{display:none}
+  .olv-br-rounds i{width:18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .olv-br-copy h2{transition:none}
+}
+
+/* ---- the line to the crew: what the Chat card opens ---- */
+.olv-tk{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;padding:var(--olv-pad);
+  font-family:var(--font-sans);color:var(--ink-foreground);overflow:hidden;border-radius:inherit}
+.olv-tk[hidden]{display:none}
+.olv-tk-head{position:relative;flex:none;padding-right:360px;min-height:38px}
+.olv-tk-title :is(h1,h2){margin:4px 0 0;font:400 clamp(26px,2.8vw,38px)/1 var(--font-display);letter-spacing:-.02em}
+.olv-tk-title p{margin:6px 0 0;font-size:13px;color:color-mix(in oklab,var(--ink-foreground) 58%,transparent)}
+.olv-tk-title .olv-eyebrow{color:var(--accent)}
+.olv-tk-empty{margin:auto;padding:24px;text-align:center;font-size:13px;color:color-mix(in oklab,var(--ink-foreground) 52%,transparent)}
+
+/* ---- the line to the crew: what the Chat card opens ---- */
+.olv-tk-body{flex:1 1 auto;min-height:0;margin-top:clamp(14px,2vh,26px);
+  display:grid;grid-template-columns:min(280px,28%) minmax(0,1fr);gap:clamp(12px,1.6vw,22px)}
+.olv-tk-crew{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px}
+.olv-tk-person{display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:3px;text-align:left;
+  border:1px solid transparent;background:color-mix(in oklab,var(--ink-foreground) 4%,transparent);color:inherit;cursor:pointer;
+  transition:border-color .2s,background .2s}
+.olv-tk-person:hover{border-color:color-mix(in oklab,var(--accent) 45%,transparent)}
+.olv-tk-person.is-on{border-color:var(--accent);background:color-mix(in oklab,var(--accent) 12%,transparent)}
+.olv-tk-face{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent) center/cover no-repeat;color:var(--accent-foreground,#1a120c);font:700 10px var(--font-mono)}
+.olv-tk-face.is-photo{color:transparent}
+.olv-tk-person-copy{min-width:0;flex:1 1 auto}
+.olv-tk-person-copy b{display:block;font:500 13.5px/1.2 var(--font-sans);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.olv-tk-person-copy small{display:block;margin-top:2px;font-size:11px;color:color-mix(in oklab,var(--ink-foreground) 50%,transparent);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.olv-tk-unread{flex:none;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--accent);
+  color:var(--accent-foreground,#1a120c);font:600 11px/19px var(--font-sans);text-align:center}
+.olv-tk-live{flex:none;width:7px;height:7px;border-radius:50%;background:var(--accent);
+  box-shadow:0 0 0 3px color-mix(in oklab,var(--accent) 25%,transparent)}
+.olv-tk-thread{min-height:0;display:flex;flex-direction:column;border-radius:3px;
+  border:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent);background:color-mix(in oklab,var(--ink) 55%,transparent);overflow:hidden}
+.olv-tk-thread-head{flex:none;display:flex;align-items:center;gap:12px;padding:13px 16px;
+  border-bottom:1px solid color-mix(in oklab,var(--ink-foreground) 9%,transparent)}
+.olv-tk-thread-head b{display:block;font:400 19px/1.1 var(--font-display)}
+.olv-tk-thread-head small{display:block;margin-top:3px;font-size:11.5px;color:color-mix(in oklab,var(--ink-foreground) 52%,transparent)}
+.olv-tk-log{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.olv-tk-msg{max-width:76%;padding:10px 13px;border-radius:14px;font-size:13.5px;line-height:1.55}
+.olv-tk-msg p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.olv-tk-msg.is-you{align-self:flex-end;background:var(--accent);color:var(--accent-foreground,#1a120c)}
+.olv-tk-msg.is-them{align-self:flex-start;background:color-mix(in oklab,var(--ink-foreground) 8%,transparent)}
+.olv-tk-msg.is-waiting p{opacity:.6;font-style:italic}
+.olv-tk-say{flex:none;display:flex;gap:8px;padding:12px 14px;border-top:1px solid color-mix(in oklab,var(--ink-foreground) 9%,transparent)}
+.olv-tk-say input{flex:1 1 auto;min-width:0;height:38px;padding:0 14px;border-radius:999px;
+  border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);background:color-mix(in oklab,var(--ink) 72%,transparent);
+  color:var(--ink-foreground);font:400 13.5px/1 var(--font-sans)}
+.olv-tk-say input:disabled{opacity:.5}
+.olv-tk-send{flex:none;height:38px;padding:0 20px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);
+  color:var(--accent-foreground,#1a120c);font:600 13px/1 var(--font-sans);cursor:pointer}
+.olv-tk-send:disabled{opacity:.45;cursor:default}
+@media(max-width:900px){
+  .olv-tk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .olv-tk-crew{flex-direction:row;overflow-x:auto;max-height:76px}
+  .olv-tk-person{flex:0 0 auto}
+  .olv-tk-head{padding-right:0;padding-top:46px}
+}
+
+/* the board on glass uses the same way out as every other card */
+.olv-panel-back{margin-left:auto;width:auto;height:38px;padding:0 18px;border-radius:999px;
+  border:1px solid color-mix(in oklab,var(--ink-foreground) 22%,transparent);
+  background:color-mix(in oklab,var(--ink) 62%,transparent);color:var(--ink-foreground);
+  font:500 13px/1 var(--font-sans);cursor:pointer;white-space:nowrap;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);transition:border-color .2s,color .2s}
+.olv-panel-back:hover{border-color:var(--accent);color:var(--accent)}
+@media(max-width:760px){.olv-panel-back{height:32px;padding:0 12px;font-size:12px}}
+
+/* The board's own "Full screen": the whole page goes full screen and the stage is laid over
+   everything (scripts/holo.js stageFullscreen). The camera card (z 150) and the hand pointer (z 200)
+   stay above it, where hand tracking can see and draw them. */
+html.olv-stage-fs{overflow:hidden;scrollbar-gutter:auto}
+html.olv-stage-fs .olv-stage{position:fixed;inset:0;z-index:120;width:100vw;height:100vh;height:100dvh;min-height:0;border-radius:0;border:0;box-shadow:none}
+
+/* the caption under the ring ran off the left edge of a phone stage (x -68) */
+@media(max-width:640px){.olv-stage .olv-carousel-caption,.olv-carousel-caption{left:50% !important;right:auto !important;transform:translateX(-50%) !important;max-width:calc(100vw - 48px);width:max-content;box-sizing:border-box;text-align:center}}
+/* with the camera card up, that centred line ran under it on a phone: the card is fixed at
+   the bottom right and already pushes the chat dock aside, so the caption steps aside too */
+@media(max-width:640px){html.has-hands-hud .olv-stage .olv-carousel-caption,html.has-hands-hud .olv-carousel-caption{left:16px !important;right:calc(var(--hands-w) + 28px) !important;transform:none !important;width:auto;max-width:none;text-align:left;white-space:normal}}
+
+/* Talk to the crew: the typed line under the conversation (scripts/holo-orbit.js) */
+.olv-orbit-type{flex:none;display:flex;gap:8px;padding:10px 12px 12px;border-top:1px solid color-mix(in oklab,var(--ink-foreground) 10%,transparent)}
+.olv-orbit-type input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in oklab,var(--ink-foreground) 16%,transparent);background:color-mix(in oklab,var(--ink-foreground) 6%,transparent);color:var(--ink-foreground);font:400 14px/1.3 var(--font-sans)}
+.olv-orbit-type input::placeholder{color:color-mix(in oklab,var(--ink-foreground) 45%,transparent)}
+.olv-orbit-type input:focus{outline:none;border-color:var(--accent)}
+.olv-orbit-type button{flex:none;padding:0 16px;border:0;border-radius:12px;background:var(--accent);color:var(--accent-foreground);font:600 13px var(--font-sans);cursor:pointer}
+
+/* The mission sheet in Hand mode was 400px wide, pinned to the top right, with 10 to 14px text, while
+   most of the stage stood empty. It takes up to 680px (under half the stage; the board beside it
+   slides and scales to the rest, scripts/holo-missions.js), sits centred top to bottom, and reads at
+   a size you can read across a room. */
+@media (min-width:761px){
+  /* 104px clear above and below: the Launch and Back buttons sit in the top band */
+  .olv-fb-sheet{top:50%;right:24px;transform:translateY(-50%);width:min(680px,45%,calc(100% - 48px));max-height:calc(100% - 208px);padding:28px 30px}
+}
+.olv-fb-sheet-top h3{font-size:2.1rem;line-height:1.1}
+.olv-fb-sheet-top .olv-eyebrow{font-size:.75rem}
+.olv-fb-sheet-close{width:34px;height:34px;font-size:1.1rem}
+.olv-fb-obj{margin-top:16px;font-size:1.0625rem;line-height:1.6}
+.olv-fb-meta{margin-top:10px;font-size:.78rem}
+.olv-fb-sheet .olv-fb-h{font-size:.72rem;margin-top:22px}
+.olv-fb-team-row b{font-size:.98rem}
+.olv-fb-team-row span{font-size:.9rem;line-height:1.5}
+.olv-fb-step i{width:28px;height:28px;font-size:.78rem}
+.olv-fb-step p{font-size:1.02rem;line-height:1.4}
+.olv-fb-step small{font-size:.8rem}
+.olv-fb-result{font-size:.98rem;line-height:1.65;max-height:320px}
+.olv-fb-act{padding:11px 20px;font-size:.95rem;line-height:1.3}
+/* Hand mode chat: yours on the right in the accent, theirs on the left, each with its time */
+.olv-tk-msg{font-size:.9375rem}
+.olv-tk-msg.is-you{border-bottom-right-radius:5px}
+.olv-tk-msg.is-them{border-bottom-left-radius:5px}
+.olv-tk-at{display:block;margin-top:5px;font-size:.6875rem;line-height:1;opacity:.62}
+.olv-tk-msg.is-you .olv-tk-at{text-align:right}
+

@@ -1,0 +1,182 @@
+"""Scoped connector actions and a durable, one-use owner review queue."""
+import hashlib
+import json
+import sqlite3
+import time
+import uuid
+from pathlib import Path
+import connections as c
+
+DATABASE=c.context.ROOT/'data'/'connection-actions.db'
+
+class ClosingConnection(sqlite3.Connection):
+    def __exit__(self,*args):
+        try:return super().__exit__(*args)
+        finally:self.close()
+
+def db():
+    DATABASE.parent.mkdir(parents=True,exist_ok=True)
+    conn=sqlite3.connect(DATABASE,timeout=15,factory=ClosingConnection)
+    conn.row_factory=sqlite3.Row
+    conn.execute('CREATE TABLE IF NOT EXISTS actions (id TEXT PRIMARY KEY, created REAL, expires REAL, status TEXT, provider TEXT, profile TEXT, slug TEXT, payload TEXT, fingerprint TEXT, summary TEXT, result TEXT)')
+    conn.execute("UPDATE actions SET status='expired' WHERE status='pending' AND expires<?",(time.time(),));conn.commit()
+    DATABASE.chmod(0o600)
+    return conn
+
+def connection(provider,profile=None):
+    if provider not in c.providers():raise c.ConnectionError('Unknown connection.')
+    row=c.load().get(provider,{})
+    if not row or row.get('paused') or row.get('removed'):raise c.ConnectionError('Connection is not available.')
+    if profile is not None:
+        if profile not in row.get('agents',[]):raise c.ConnectionError('This agent is not assigned to this connection.')
+        if provider in ('gmail','googlecalendar') and profile not in ('default','assistant'):raise c.ConnectionError('Mail and calendar are limited to Scylax and Assistant.')
+    if provider!='obsidian':
+        account=c.selected(provider,c.load(),c.accounts(True))
+        if not account or account['status']!='ACTIVE' or account['id']!=row.get('account'):raise c.ConnectionError('Selected account is unavailable. Refresh and save the connection.')
+    elif not row.get('vault'):raise c.ConnectionError('Select a vault first.')
+    return row
+
+def fingerprint(row):
+    return hashlib.sha256(json.dumps(row,sort_keys=True).encode()).hexdigest()
+
+def slug_for(provider,slug):
+    if provider=='obsidian':
+        if slug not in ('OBSIDIAN_WRITE_NOTE','OBSIDIAN_DELETE_NOTE'):raise c.ConnectionError('Unsupported vault action.')
+    elif not isinstance(slug,str) or not __import__('re').fullmatch(provider.upper()+r'_[A-Z0-9_]{1,160}',slug):raise c.ConnectionError('Choose an action belonging to this connection.')
+    return slug
+
+def search(body,profile=None):
+    provider=body.get('provider');connection(provider,profile)
+    query=body.get('query','')
+    if not isinstance(query,str) or not 1<=len(query.strip())<=1000:raise c.ConnectionError('Enter a search of 1–1000 characters.')
+    if provider=='obsidian':return {'tools':[{'slug':'OBSIDIAN_WRITE_NOTE','description':'Create or update a note'},{'slug':'OBSIDIAN_DELETE_NOTE','description':'Archive a note'}]}
+    raw=c.run(['search',query,'--toolkits',provider])
+    slugs=[]
+    def collect(value):
+        if isinstance(value,dict):
+            for key,item in value.items():
+                if key in ('primary_tool_slugs','related_tool_slugs') and isinstance(item,list):
+                    for slug in item:
+                        if isinstance(slug,str) and slug.startswith(provider.upper()+'_') and slug not in slugs:slugs.append(slug)
+                elif key in ('slug','tool_slug') and isinstance(item,str) and item.startswith(provider.upper()+'_') and item not in slugs:slugs.append(item)
+                elif isinstance(item,(dict,list)):collect(item)
+        elif isinstance(value,list):
+            for item in value:collect(item)
+    collect(raw)
+    return {'tools':[{'slug':slug,'description':slug[len(provider)+1:].replace('_',' ').title()} for slug in slugs[:30]]}
+
+
+def schema(body,profile=None):
+    provider=body.get('provider');connection(provider,profile);slug=slug_for(provider,body.get('slug'))
+    if provider=='obsidian':return {'slug':slug,'inputSchema':{'type':'object','properties':{'path':{'type':'string'},'text':{'type':'string'},'version':{'type':['string','null']}},'required':['path','version']+(['text'] if slug.endswith('WRITE_NOTE') else []),'additionalProperties':False}}
+    result=c.run(['execute',slug,'--get-schema','--account',connection(provider,profile)['account']])
+    if not isinstance(result,dict) or not isinstance(result.get('inputSchema'),dict):raise c.ConnectionError('Action schema was not returned.')
+    return {'slug':slug,'inputSchema':result['inputSchema']}
+
+def execute_read(body,profile=None):
+    """Use Alfred's read-action allowlist, with this connection's exact account."""
+    provider=body.get('provider');row=connection(provider,profile)
+    slug=slug_for(provider,body.get('slug'))
+    action=slug[len(provider)+1:]
+    if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
+        raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
+    payload=body.get('arguments',{})
+    if not isinstance(payload,dict) or len(json.dumps(payload).encode())>100000:
+        raise c.ConnectionError('Read arguments must be an object under 100 KB.')
+    definition=schema({'provider':provider,'slug':slug},profile)['inputSchema']
+    if any(key not in payload for key in definition.get('required',[])):
+        raise c.ConnectionError('Fill in the required read fields.')
+    result=c.run(['execute',slug,'--account',row['account'],'-d',json.dumps(payload)],timeout=60)
+    return {'provider':provider,'data':result}
+
+def validate(body,profile=None):
+    if not isinstance(body,dict):raise c.ConnectionError('Action must be an object.')
+    provider=body.get('provider');row=connection(provider,profile)
+    if row.get('access','read_only')=='read_only':raise c.ConnectionError('This connection is read only. Change its access level before requesting actions.')
+    slug=slug_for(provider,body.get('slug'));payload=body.get('arguments',{})
+    if not isinstance(payload,dict) or len(json.dumps(payload,sort_keys=True).encode())>100000:raise c.ConnectionError('Action arguments must be an object under 100 KB.')
+    summary=body.get('summary') or slug.replace('_',' ').title()
+    if not isinstance(summary,str) or len(summary)>500:raise c.ConnectionError('Action description must be under 500 characters.')
+    # CLI also validates the complete tool schema immediately before remote execution.
+    definition=schema({'provider':provider,'slug':slug},profile)['inputSchema']
+    missing=[key for key in definition.get('required',[]) if key not in payload]
+    if missing:raise c.ConnectionError('Missing action fields: '+', '.join(missing))
+    if provider=='obsidian':note_path(row,payload.get('path'))
+    return provider,row,slug,payload,summary
+
+def stage(body,profile=None):
+    provider,row,slug,payload,summary=validate(body,profile)
+    key=uuid.uuid4().hex;now=time.time()
+    with db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        existing=conn.execute("SELECT id,status FROM actions WHERE provider=? AND profile=? AND slug=? AND payload=? AND fingerprint=? AND created>? AND status NOT IN ('rejected','expired') ORDER BY created DESC LIMIT 1",(provider,profile or 'operator',slug,json.dumps(payload,sort_keys=True),fingerprint(row),now-3600)).fetchone()
+        if existing:return {'id':existing['id'],'status':existing['status'],'message':'This exact request already exists. Check its status instead of repeating it.'}
+        if conn.execute("SELECT COUNT(*) FROM actions WHERE status='pending'").fetchone()[0]>=100:raise c.ConnectionError('Review existing requests before adding more.')
+        conn.execute('INSERT INTO actions VALUES (?,?,?,?,?,?,?,?,?,?,?)',(key,now,now+3600,'pending',provider,profile or 'operator',slug,json.dumps(payload,sort_keys=True),fingerprint(row),summary,None))
+    c.context.audit(profile or 'operator','connection.action_requested',{'provider':provider,'id':key,'slug':slug})
+    if profile is not None and row.get('access')=='full':return decide({'id':key},'approve',profile=profile)
+    return {'id':key,'status':'pending','message':'Ready for review in the Home dashboard popup.'}
+
+def list_actions():
+    with db() as conn:
+        pending=conn.execute("SELECT * FROM actions WHERE status='pending' ORDER BY created DESC").fetchall()
+        recent=conn.execute("SELECT * FROM actions WHERE status!='pending' ORDER BY created DESC LIMIT 20").fetchall()
+        rows=[*pending,*recent]
+    return [{'id':r['id'],'provider':r['provider'],'profile':r['profile'],'slug':r['slug'],'summary':r['summary'],'status':r['status'],'created':r['created'],'arguments':json.loads(r['payload']),'result':r['result']} for r in rows]
+
+def decide(body,decision,profile=None):
+    if decision not in ('approve','reject'):raise c.ConnectionError('Choose approve or reject.')
+    key=body.get('id')
+    if not isinstance(key,str):raise c.ConnectionError('Choose a request.')
+    conn=db()
+    try:
+        conn.execute('BEGIN IMMEDIATE')
+        action=conn.execute('SELECT * FROM actions WHERE id=?',(key,)).fetchone()
+        if not action or action['status']!='pending':raise c.ConnectionError('This request is already handled or expired. It will not run again.')
+        if decision=='reject':
+            conn.execute("UPDATE actions SET status='rejected' WHERE id=?",(key,));conn.commit();return {'id':key,'status':'rejected'}
+        requester=None if action['profile']=='operator' else action['profile']
+        if profile is not None and (requester!=profile or connection(action['provider'],profile).get('access')!='full'):raise c.ConnectionError('Owner approval is required.')
+        row=connection(action['provider'],requester)
+        if fingerprint(row)!=action['fingerprint'] or row.get('access','read_only')=='read_only':raise c.ConnectionError('Connection access changed. Reject this request and prepare a new one.')
+        conn.execute("UPDATE actions SET status='executing' WHERE id=?",(key,));conn.commit()
+    except Exception:
+        conn.rollback();raise
+    finally:conn.close()
+    # A request is committed as executing BEFORE invoking the CLI, across all MCP/server processes.
+    status='succeeded'
+    try:
+        payload=json.loads(action['payload'])
+        if action['provider']=='obsidian':result=write_note(row,action['slug'],payload)
+        else:
+            result=c.run(['execute',action['slug'],'--account',row['account'],'-d',json.dumps(payload,sort_keys=True)],timeout=90)
+            if isinstance(result,dict) and (result.get('successful') is False or result.get('error')):status='failed'
+        output=json.dumps(result,ensure_ascii=False)
+    except Exception:
+        status='uncertain';output='The action did not return a confirmed result. Check the service before preparing another request. This request will not be retried.'
+    with db() as conn:conn.execute('UPDATE actions SET status=?,result=? WHERE id=?',(status,output[:150000],key))
+    c.context.audit('operator' if profile is None else profile,'connection.action_'+status,{'provider':action['provider'],'id':key,'slug':action['slug']})
+    return {'id':key,'status':status,'result':output}
+
+def note_path(row,rel):
+    if not isinstance(rel,str) or not rel or '\\' in rel:raise c.ConnectionError('Choose a Markdown note path.')
+    path=Path(rel);root=Path(row['vault'])
+    if root.is_symlink() or not (root/'.obsidian').is_dir():raise c.ConnectionError('Vault is unavailable.')
+    if path.is_absolute() or any(p.startswith('.') for p in path.parts) or path.suffix.lower()!='.md':raise c.ConnectionError('Choose a relative Markdown note path.')
+    resolved=(root/path).resolve()
+    if root.resolve() not in resolved.parents:raise c.ConnectionError('Note must stay inside the vault.')
+    return resolved
+
+def write_note(row,slug,payload):
+    path=note_path(row,payload['path'])
+    version=hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+    if version!=payload.get('version'):raise c.ConnectionError('Note changed since it was opened; prepare a fresh request.')
+    if slug=='OBSIDIAN_WRITE_NOTE':
+        text=payload.get('text')
+        if not isinstance(text,str):raise c.ConnectionError('Note text is required.')
+        c.write_with_backup(path,text)
+    else:
+        if not path.exists():raise c.ConnectionError('Note no longer exists.')
+        archive=c.context.ROOT/'data'/'archived-notes'/uuid.uuid4().hex/path.name
+        c.write_with_backup(archive,path.read_text());path.unlink()
+    return {'path':payload['path'],'saved':slug=='OBSIDIAN_WRITE_NOTE','archived':slug=='OBSIDIAN_DELETE_NOTE'}

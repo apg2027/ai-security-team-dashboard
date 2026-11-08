@@ -1,0 +1,9 @@
+# Written by the running dashboard, not source.
+data/
+logs/
+backups/
+greetings/
+*.db
+__pycache__/
+.pytest_cache/
+.DS_Store

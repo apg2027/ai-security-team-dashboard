@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.komputermechanic.my-personal-assistant</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PYTHON__</string>
+        <string>__PROJECT__/server.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__PROJECT__</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>JMC_PORT</key>
+        <string>8898</string>
+        <key>JMC_VOICE_PORT</key>
+        <string>8768</string>
+        <key>HERMES_HOME</key>
+        <string>__HERMES_HOME__</string>
+        <key>JMC_NO_TELEGRAM</key>
+        <string>1</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>__PROJECT__/logs/dashboard.log</string>
+    <key>StandardErrorPath</key>
+    <string>__PROJECT__/logs/dashboard.err</string>
+</dict>
+</plist>

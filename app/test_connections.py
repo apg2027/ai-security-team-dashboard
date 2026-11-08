@@ -1,0 +1,137 @@
+"""Run with python3 -m unittest test_connections; no live accounts are changed."""
+import json
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+import connections as c
+import resource_files
+import wingman_connection
+
+class ConnectionsTest(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.root=Path(self.temp.name);self.home=self.root/'agent';self.home.mkdir()
+        self.config=self.home/'config.yaml';self.config.write_text('model: original\nmcp_servers:\n  existing:\n    command: existing\n')
+        self.vault=self.root/'vault';self.vault.mkdir();(self.vault/'.obsidian').mkdir();(self.vault/'note.md').write_text('# Test\nKnowledge.')
+        catalog={'github':[{'id':'ca_test','status':'ACTIVE'}]}
+        pairing=patch.object(wingman_connection,'pairing_status',return_value={'paired':False,'connection_state':'not_connected'})
+        pairing.start();self.addCleanup(pairing.stop)
+        patches=[patch.object(wingman_connection,'status',return_value={'installed':True,'status':'not_configured'}),patch.object(c,'CONFIG',self.root/'connections.json'),patch.object(resource_files,'BACKUPS',self.root/'backups'),patch.object(c.context,'_home',lambda p:self.home),patch.object(c.context,'roster',lambda:{'agents':[{'profile':'default','name':'Scylax'}]}),patch.object(c.context,'audit',lambda *a:None),patch.object(c,'accounts',lambda fresh=False:catalog)]
+        for item in patches:item.start();self.addCleanup(item.stop)
+    def assign(self):
+        return c.configure({'provider':'obsidian','action':'save','vault':str(self.vault),'agents':['default']})
+    def test_assigned_vault_and_existing_mcp(self):
+        self.assign()
+        result=c.read({'provider':'obsidian','operation':'note','query':'note.md'},profile='default')
+        self.assertIn('Knowledge',result['data']['text']);self.assertIn('existing:',self.config.read_text());self.assertIn('scylax-connections:',self.config.read_text())
+        self.assertTrue(list((self.root/'backups').glob('config.yaml.*')))
+    def test_pause_rechecks_access_and_remove_unassigns(self):
+        self.assign();c.configure({'provider':'obsidian','action':'pause'})
+        with self.assertRaises(c.ConnectionError):c.read({'provider':'obsidian','operation':'notes'},profile='default')
+        self.assertNotIn('scylax-connections:',self.config.read_text())
+        c.configure({'provider':'obsidian','action':'resume'})
+        self.assertIn('scylax-connections:',self.config.read_text())
+        c.configure({'provider':'obsidian','action':'remove'})
+        self.assertNotIn('scylax-connections:',self.config.read_text());self.assertIn('existing:',self.config.read_text())
+    def test_cloud_vault_replaces_chosen_folder(self):
+        cloud=self.root/'cloud';cloud.mkdir();(cloud/'.obsidian').mkdir();(cloud/'wiki.md').write_text('# Wiki\nCloud copy.')
+        with patch.dict(os.environ,{'OBSIDIAN_VAULT_PATH':str(cloud),'OBSIDIAN_VAULT_NAME':'LLMWiki'}):
+            self.assertEqual(c.load(),{'obsidian':{'vault':str(cloud.resolve())}})
+            c.configure({'provider':'obsidian','action':'save','vault':'/not/used','agents':['default']})
+            result=c.read({'provider':'obsidian','operation':'note','query':'wiki.md'},profile='default')
+            self.assertIn('Cloud copy',result['data']['text'])
+            snap=c.snapshot();row=next(x for x in snap['connections'] if x['id']=='obsidian')
+            self.assertEqual(snap['cloud_vault'],str(cloud.resolve()));self.assertEqual(snap['vaults'],[])
+            self.assertEqual(row['vault_name'],'LLMWiki');self.assertEqual(row['status'],'connected')
+        with patch.dict(os.environ,{'OBSIDIAN_VAULT_PATH':'relative/path'}):
+            self.assertEqual(c.cloud_vault(),'')
+    def test_unassigned_agent_denied(self):
+        self.assign()
+        with self.assertRaises(c.ConnectionError):c.read({'provider':'obsidian','operation':'notes'},profile='dev')
+    def test_path_traversal_hidden_files_and_symlink_escape(self):
+        self.assign();outside=self.root/'secret.md';outside.write_text('secret');(self.vault/'escape.md').symlink_to(outside)
+        for query in ('../secret.md','escape.md','/etc/passwd','.obsidian/config.md'):
+            with self.subTest(query=query),self.assertRaises(c.ConnectionError):c.read({'provider':'obsidian','operation':'note','query':query},profile='default')
+    def test_unknown_accounts_and_agents(self):
+        for body in ({'account':'arbitrary','agents':[]},{'account':'ca_test','agents':['unknown']}):
+            with self.assertRaises(c.ConnectionError):c.configure({'provider':'github','action':'save',**body})
+    def test_no_generic_write_or_url_passthrough(self):
+        for body in ({'provider':'github','operation':'create_issue'},{'provider':'github','operation':'issues','query':'https://attacker.invalid'}):
+            with self.assertRaises(c.ConnectionError):c.read(body)
+    def test_oauth_links_are_https_composio_only(self):
+        self.assertEqual(c.authorization_url({'data':{'redirect_url':'https://connect.composio.dev/test'}}),'https://connect.composio.dev/test')
+        for url in ('javascript:alert(1)','http://composio.dev/test','https://composio.dev.attacker.invalid/test'):
+            self.assertIsNone(c.authorization_url({'url':url}))
+    def test_additional_account_label_required(self):
+        with patch.object(c,'run') as run:
+            with self.assertRaises(c.ConnectionError):c.connect({'provider':'github'})
+            run.assert_not_called()
+    def test_rollback_profile_failure(self):
+        original=self.config.read_text()
+        with patch.object(c,'sync_profiles',side_effect=RuntimeError('failure')):
+            with self.assertRaises(RuntimeError):self.assign()
+        self.assertEqual(self.config.read_text(),original);self.assertFalse(c.CONFIG.exists())
+    def test_mail_calendar_restriction_is_preserved(self):
+        c.CONFIG.write_text(json.dumps({'gmail':{'agents':['dev']}}))
+        with self.assertRaises(c.ConnectionError):c.read({'provider':'gmail','operation':'messages'},profile='dev')
+        with patch.object(c.context,'roster',lambda:{'agents':[{'profile':'dev','name':'Dev'}]}):
+            with self.assertRaises(c.ConnectionError):c.configure({'provider':'googlecalendar','action':'save','agents':['dev']})
+
+    def test_login_idempotent_and_pending_retention(self):
+        from unittest.mock import MagicMock
+        mock_proc = MagicMock()
+        mock_proc.poll.return_value = None
+        mock_proc.wait.side_effect = lambda timeout=None: time.sleep(0.5)
+        with patch.object(c, 'run', return_value={'url': 'https://dashboard.composio.dev/?cliKey=test-123'}), \
+             patch('subprocess.Popen', return_value=mock_proc):
+            c.login({'reset': True})
+            r1 = c.login()
+            self.assertEqual(r1['url'], 'https://dashboard.composio.dev/?cliKey=test-123')
+            self.assertTrue(c.LOGIN['pending'])
+            r2 = c.login()
+            self.assertEqual(r2['url'], 'https://dashboard.composio.dev/?cliKey=test-123')
+            self.assertTrue(r2.get('pending'))
+            snap = c.snapshot()
+            self.assertTrue(snap['signing_in'])
+            self.assertEqual(snap['signin_url'], 'https://dashboard.composio.dev/?cliKey=test-123')
+            c.login({'reset': True})
+
+    def test_github_repo_normalization_with_orgs_prefix(self):
+        with patch('server.start_github_refresh'):
+            result = c.save_github_repos({'repos': [
+                'https://github.com/orgs/AISWFACTORY/jarvis-source',
+                'http://github.com/organizations/Latestinc/scylax.ai.git',
+                'Mobz22/my-repo/'
+            ]})
+            self.assertEqual(result['picked'], [
+                'AISWFACTORY/jarvis-source',
+                'Latestinc/scylax.ai',
+                'Mobz22/my-repo'
+            ])
+        self.assign()
+        with patch.object(c, 'proxy', return_value={'issues': []}) as mock_proxy:
+            c.read({'provider': 'github', 'operation': 'issues', 'query': 'https://github.com/orgs/AISWFACTORY/jarvis-source'})
+            mock_proxy.assert_called_once()
+            called_url = mock_proxy.call_args[0][2]
+            self.assertEqual(called_url, 'https://api.github.com/repos/AISWFACTORY/jarvis-source/issues?state=open&per_page=30')
+
+    def test_pollers_find_composio_resolution(self):
+        import importlib.util
+        gh_spec = importlib.util.spec_from_file_location('gh_poll', str(Path(__file__).resolve().parent.parent / 'personal' / 'github-poll.py'))
+        gh = importlib.util.module_from_spec(gh_spec)
+        gh_spec.loader.exec_module(gh)
+        self.assertTrue(callable(gh.find_composio))
+        resolved = gh.find_composio()
+        self.assertIsInstance(resolved, Path)
+
+    def test_cross_origin_mutations_are_blocked(self):
+        class Request:
+            headers={'Host':'127.0.0.1:8900','Origin':'https://attacker.invalid'}
+            def _send(self,status,data):self.status=status
+            def _read_body(self):raise AssertionError('Body should not be read')
+        request=Request();c.handle(request,'POST','/api/connections/configure');self.assertEqual(request.status,403)
+
+if __name__=='__main__':unittest.main()

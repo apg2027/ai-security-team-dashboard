@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.komputermechanic.my-personal-assistant-voice</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>__VOICE__/.venv/bin/python</string>
+        <string>__VOICE__/voice-server.py</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>__VOICE__</string>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>JMC_VOICE_PORT</key><string>8768</string>
+        <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>OMP_NUM_THREADS</key>
+        <string>4</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <dict>
+        <key>SuccessfulExit</key>
+        <false/>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>__VOICE__/logs/voice.log</string>
+    <key>StandardErrorPath</key>
+    <string>__VOICE__/logs/voice.err</string>
+</dict>
+</plist>

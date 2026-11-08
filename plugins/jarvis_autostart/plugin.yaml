@@ -1,0 +1,3 @@
+name: jarvis_autostart
+version: 1.0.0
+description: Starts the SCYLAX Mission Control dashboard alongside the Hermes gateway (container mode).

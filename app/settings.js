@@ -1,0 +1,344 @@
+/* Settings view: the section rail, Appearance (this device only), Workspace details and reset.
+   Agent models, Voice, Integrations and Motion are rendered by script.js into the same ids they
+   always used; this file only decides which section is on screen.
+
+   Appearance is stored in localStorage under "scylax-appearance" as the RESOLVED values
+   ({accent, hud, glow, amber, size}), so the inline pre-paint script in index.html can apply
+   them before first paint without carrying its own copy of the palette table. */
+(function () {
+  "use strict";
+
+  var KEY = "scylax-appearance";
+  var SECTION_KEY = "scylax-settings-section";
+
+  var ACCENTS = [
+    { id: "cyan",    label: "Cyan and gold",   hud: "#72D7FF", glow: "#A6ECFF", amber: "#D5B37B" },
+    { id: "emerald", label: "Emerald",         hud: "#5EE3B2", glow: "#A8F5D8", amber: "#C9C27A" },
+    { id: "violet",  label: "Violet",          hud: "#A99BFF", glow: "#D2CBFF", amber: "#E0B4D8" },
+    { id: "rose",    label: "Rose",            hud: "#FF8FB1", glow: "#FFC6D7", amber: "#E8B27D" },
+    { id: "ember",   label: "Ember",           hud: "#FFB36B", glow: "#FFD8AE", amber: "#F0C987" },
+  ];
+  var THEMES = [
+    { id:"scylax-midnight", label:"Scylax Midnight", note:"Navy · cyan · warm gold", hud:"#72D7FF", glow:"#A6ECFF", amber:"#D5B37B", bg:"#090C14", fg:"#FFFFFF", dim:"#9EB4C9", mode:"dark" },
+    { id:"tokyo-night-moon", label:"Tokyo Night Moon", note:"Indigo · blue · violet", hud:"#82AAFF", glow:"#C099FF", amber:"#FFC777", bg:"#222436", fg:"#C8D3F5", dim:"#A9B8E8", mode:"dark" },
+    { id:"catppuccin-mocha", label:"Catppuccin Mocha", note:"Mocha · teal · mauve", hud:"#89DCEB", glow:"#CBA6F7", amber:"#F9E2AF", bg:"#1E1E2E", fg:"#CDD6F4", dim:"#A6ADC8", mode:"dark" },
+    { id:"scylax-porcelain", label:"Scylax Porcelain", note:"Cool white · slate · blue", hud:"#386B91", glow:"#5A83A4", amber:"#A66B35", bg:"#EEF3F7", fg:"#203247", dim:"#52677D", mode:"light" },
+    { id:"ember", label:"Ember", note:"Warm cream · vivid orange · charcoal", hud:"#FF4A0B", glow:"#FF7540", amber:"#C8864A", bg:"#F1EDE4", fg:"#171512", dim:"#625B52", mode:"light" },
+    { id:"ember-dark", label:"Ember Dark", note:"Near black · vivid orange · cream", hud:"#FF4A0B", glow:"#FF7540", amber:"#E0A06D", bg:"#100F0D", fg:"#F1EDE4", dim:"#B7AEA2", mode:"dark" }
+  ];
+  var SIZES = [90, 100, 110, 120];
+  var DEFAULT = { accent: "cyan", size: 100, mode: "dark", theme:"scylax-midnight" };
+  var MODES = [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: "System" }];
+
+  function $(id) { return document.getElementById(id); }
+
+  function load() {
+    try {
+      var a = JSON.parse(localStorage.getItem(KEY) || "{}");
+      return { accent: a.accent || DEFAULT.accent, size: SIZES.indexOf(a.size) >= 0 ? a.size : DEFAULT.size,
+        mode: MODES.some(function (m) { return m.id === a.mode; }) ? a.mode : DEFAULT.mode,
+        theme: THEMES.some(function (t) { return t.id === a.theme; }) ? a.theme : DEFAULT.theme };
+    } catch (e) { return { accent: DEFAULT.accent, size: DEFAULT.size, mode: DEFAULT.mode, theme: DEFAULT.theme }; }
+  }
+
+  function accentOf(id) {
+    for (var i = 0; i < ACCENTS.length; i++) if (ACCENTS[i].id === id) return ACCENTS[i];
+    return ACCENTS[0];
+  }
+
+  function apply(a) {
+    var root = document.documentElement.style;
+    document.documentElement.dataset.mode = a.mode;
+    document.documentElement.dataset.resolvedMode = a.mode === "system" && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : a.mode === "light" ? "light" : "dark";
+    var t = THEMES.filter(function (item) { return item.id === a.theme; })[0] || THEMES[0];
+    document.documentElement.dataset.themePreset = t.id;
+    root.setProperty("--hud", t.hud); root.setProperty("--hud-glow", t.glow);
+    root.setProperty("--hud-amber", t.amber); root.setProperty("--hud-dim", t.dim);
+    root.setProperty("--background", t.bg); root.setProperty("--foreground", t.fg);
+    root.setProperty("--text-zoom", String(a.size / 100));
+  }
+
+  window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", function () {
+    var a = load();
+    if (a.mode === "system") { apply(a); document.dispatchEvent(new Event("scylax:theme")); }
+  });
+
+  function save(a, themeChanged) {
+    var t = THEMES.filter(function (item) { return item.id === a.theme; })[0] || THEMES[0];
+    try {
+      localStorage.setItem(KEY, JSON.stringify({ accent: a.accent, size: a.size, mode: a.mode, theme:t.id }));
+    } catch (e) { /* private mode: still applied for this visit */ }
+    apply(a);
+    if (themeChanged) document.dispatchEvent(new Event("scylax:theme"));
+    flash("Saved on this device");
+  }
+
+  var flashTimer = null;
+  function flash(text) {
+    var el = $("set-saved");
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add("on");
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(function () { el.classList.remove("on"); }, 1800);
+  }
+
+  /* ---------- Crew archive: live workspace data and recoverable profile actions ---------- */
+  var archiveState = { agents: [], archived: [], selected: {}, pending: [], loading: false, busy: false, error: "", loaded: false };
+  function archiveEsc(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function renderCrewArchive() {
+    var host = $("crew-archive-root");
+    if (!host) return;
+    var s = archiveState;
+    if (s.loading) { host.innerHTML = '<p class="set-panel-sub">Loading crew…</p>'; return; }
+    if (s.error && !s.loaded) {
+      host.innerHTML = '<p class="crew-archive-error" role="alert">' + archiveEsc(s.error) +
+        ' <button type="button" class="model-refresh" data-crew-archive-refresh>Retry</button></p>';
+      return;
+    }
+    var count = Object.keys(s.selected).filter(function (key) { return s.selected[key]; }).length;
+    var pendingNames = s.pending.map(function (key) {
+      var agent = s.agents.find(function (item) { return item.key === key; });
+      return agent ? agent.name : key;
+    });
+    var active = s.agents.length ? s.agents.map(function (agent) {
+      var key = archiveEsc(agent.key);
+      return '<div class="crew-archive-row">' +
+        '<input type="checkbox" data-crew-select="' + key + '" aria-label="Select ' + archiveEsc(agent.name) + ' for archive" ' + (s.selected[agent.key] ? "checked" : "") + (s.busy ? " disabled" : "") + '>' +
+        '<span class="crew-archive-agent"><strong>' + archiveEsc(agent.name) + '</strong><small>' + archiveEsc(agent.key) + '</small></span>' +
+        '<button type="button" class="model-refresh set-danger" data-crew-archive-one="' + key + '" ' + (s.busy ? "disabled" : "") + '>Disable and archive</button>' +
+        '</div>';
+    }).join("") : '<p class="crew-archive-empty">There are no active specialist profiles to archive.</p>';
+    var archived = s.archived.length ? s.archived.map(function (agent) {
+      var expiry = new Date(Number(agent.purge_at) * 1000);
+      var days = Math.max(0, Math.ceil((expiry.getTime() - Date.now()) / 86400000));
+      return '<div class="crew-archive-row"><span class="crew-archive-agent"><strong>' + archiveEsc(agent.name) +
+        '</strong><small>Permanent deletion in ' + days + ' days · ' + archiveEsc(expiry.toLocaleDateString()) +
+        '</small></span><button type="button" class="model-refresh" data-crew-restore="' + archiveEsc(agent.id) + '" ' +
+        (s.busy ? "disabled" : "") + '>Restore</button></div>';
+    }).join("") : '<p class="crew-archive-empty">No agents are archived.</p>';
+    host.innerHTML = '<div class="crew-archive">' +
+      '<div class="crew-archive-toolbar"><button type="button" class="model-refresh" data-crew-select-all ' + (!s.agents.length || s.busy ? "disabled" : "") + '>Select all</button>' +
+      '<button type="button" class="model-refresh" data-crew-clear ' + (!count || s.busy ? "disabled" : "") + '>Clear selection</button>' +
+      '<span class="crew-archive-count" aria-live="polite">' + count + ' selected</span>' +
+      '<button type="button" class="model-refresh crew-archive-danger" data-crew-archive-selected ' + (!count || s.busy ? "disabled" : "") + '>Archive selected (' + count + ')</button></div>' +
+      (s.error ? '<p class="crew-archive-error" role="alert">' + archiveEsc(s.error) + '</p>' : '') +
+      (pendingNames.length ? '<div class="crew-archive-confirm" role="group" aria-label="Confirm archive"><p>Archive ' + pendingNames.length +
+        (pendingNames.length === 1 ? ' agent' : ' agents') + ': <strong>' + pendingNames.map(archiveEsc).join(", ") +
+        '</strong>? They can be restored for 30 days.</p><button type="button" class="model-refresh crew-archive-danger" data-crew-archive-confirm ' +
+        (s.busy ? "disabled" : "") + '>Confirm archive</button><button type="button" class="model-refresh" data-crew-archive-cancel ' +
+        (s.busy ? "disabled" : "") + '>Cancel</button></div>' : '') +
+      '<section><div class="meter-label">Active agents</div><div class="crew-archive-list">' + active + '</div></section>' +
+      '<section><div class="meter-label">Archived agents</div><div class="crew-archive-list">' + archived + '</div></section>' +
+      '<p class="set-panel-sub">Credential files are not included in archives. A restored agent may need its provider sign-in configured again.</p></div>';
+  }
+  function loadCrewArchive(force, keepError) {
+    if (archiveState.loading || (archiveState.loaded && !force)) return;
+    archiveState.loading = true;
+    if (!keepError) archiveState.error = "";
+    renderCrewArchive();
+    fetch("/api/crew/archive", { cache: "no-store" }).then(function (response) {
+      return response.json().then(function (data) { if (!response.ok) throw new Error(data.error || "Crew archive could not be loaded"); return data; });
+    }).then(function (data) {
+      archiveState.agents = Array.isArray(data.agents) ? data.agents : [];
+      archiveState.archived = Array.isArray(data.archived) ? data.archived : [];
+      archiveState.selected = {};
+      archiveState.loaded = true;
+    }).catch(function (error) {
+      archiveState.error = error.message || "Crew archive could not be loaded";
+    }).finally(function () {
+      archiveState.loading = false;
+      renderCrewArchive();
+    });
+  }
+  function archiveOne(key) {
+    var agent = archiveState.agents.find(function (item) { return item.key === key; });
+    if (!agent) return Promise.resolve(false);
+    return fetch("/api/crew/archive/archive", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: key, confirm: key })
+    }).then(function (response) {
+      return response.json().then(function (data) { if (!response.ok || !data.ok) throw new Error(data.error || (agent.name + " could not be archived")); return true; });
+    });
+  }
+  function archiveSelected(keys) {
+    if (!keys.length || archiveState.busy) return;
+    archiveState.busy = true;
+    archiveState.error = "";
+    renderCrewArchive();
+    var failures = [];
+    keys.reduce(function (promise, key) {
+      return promise.then(function () {
+        return archiveOne(key).catch(function (error) { failures.push(error.message); });
+      });
+    }, Promise.resolve()).then(function () {
+      archiveState.busy = false;
+      archiveState.selected = {};
+      archiveState.pending = [];
+      archiveState.loaded = false;
+      archiveState.error = failures.length ? failures.join("; ") : "";
+      loadCrewArchive(true, failures.length > 0);
+      if (!failures.length) flash(keys.length === 1 ? "Agent archived for 30 days" : keys.length + " agents archived for 30 days");
+    });
+  }
+  function restoreCrewAgent(id) {
+    if (archiveState.busy) return;
+    archiveState.busy = true;
+    renderCrewArchive();
+    fetch("/api/crew/archive/restore", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id })
+    }).then(function (response) {
+      return response.json().then(function (data) { if (!response.ok || !data.ok) throw new Error(data.error || "Agent could not be restored"); return data; });
+    }).then(function (data) {
+      archiveState.busy = false; archiveState.loaded = false; loadCrewArchive(true);
+      flash(data.route_warning ? "Agent restored; " + data.route_warning
+        : data.telegram ? "Agent restored with a new Telegram topic, “" + data.telegram.topic + "”. Run hermes gateway restart so it answers there"
+        : "Agent restored");
+    }).catch(function (error) {
+      archiveState.busy = false; archiveState.error = error.message || "Agent could not be restored"; renderCrewArchive();
+    });
+  }
+
+  /* ---------- Appearance controls ---------- */
+  function renderAppearance() {
+    var a = load();
+    var themes = $("set-themes");
+    if (themes) themes.innerHTML = THEMES.map(function (t) {
+      var on = t.id === a.theme;
+      return '<button type="button" class="set-theme-card' + (on ? " on" : "") + '" role="radio" aria-checked="' + on + '" data-theme-choice="' + t.id + '" style="--theme-bg:' + t.bg + ';--theme-fg:' + t.fg + ';--theme-accent:' + t.hud + ';--theme-glow:' + t.glow + '"><span class="set-theme-preview"><i></i><i></i><i></i></span><span class="set-theme-name">' + t.label + '</span><span class="set-theme-note">' + t.note + '</span></button>';
+    }).join("");
+    var modes = $("set-modes");
+    if (modes) modes.innerHTML = MODES.map(function (m) {
+      var on = m.id === a.mode;
+      return '<button type="button" class="set-seg-item' + (on ? " on" : "") + '" role="radio" aria-checked="' + on +
+        '" data-mode-choice="' + m.id + '">' + m.label + '</button>';
+    }).join("");
+    var sw = $("set-accents");
+    if (sw) {
+      sw.innerHTML = ACCENTS.map(function (c) {
+        var on = c.id === a.accent;
+        return '<button type="button" class="set-swatch' + (on ? " on" : "") + '" role="radio" aria-checked="' + on +
+          '" data-accent="' + c.id + '" style="--sw:' + c.hud + ';--sw2:' + c.amber + '">' +
+          '<span class="set-swatch-dot"></span><span class="set-swatch-label">' + c.label + "</span></button>";
+      }).join("");
+    }
+    var sz = $("set-sizes");
+    if (sz) {
+      sz.innerHTML = SIZES.map(function (n) {
+        var on = n === a.size;
+        return '<button type="button" class="set-seg-item' + (on ? " on" : "") + '" role="radio" aria-checked="' + on +
+          '" data-size="' + n + '">' + n + "%</button>";
+      }).join("");
+    }
+  }
+
+  document.addEventListener("click", function (e) {
+    var theme = e.target.closest && e.target.closest("[data-theme-choice]");
+    if (theme) { var th = load(); th.theme = theme.getAttribute("data-theme-choice");
+      var selectedTheme = THEMES.filter(function (item) { return item.id === th.theme; })[0]; if (selectedTheme) th.mode = selectedTheme.mode;
+      save(th, true); renderAppearance(); return; }
+    var mode = e.target.closest && e.target.closest("[data-mode-choice]");
+    if (mode) { var m = load(); m.mode = mode.getAttribute("data-mode-choice"); save(m, true); renderAppearance(); return; }
+    var acc = e.target.closest && e.target.closest("[data-accent]");
+    if (acc) { var a = load(); a.accent = acc.getAttribute("data-accent"); save(a, true); renderAppearance(); return; }
+    var siz = e.target.closest && e.target.closest("[data-size]");
+    if (siz) { var b = load(); b.size = parseInt(siz.getAttribute("data-size"), 10); save(b); renderAppearance(); return; }
+  });
+
+  /* ---------- Rail ---------- */
+  function pick(name) {
+    var items = document.querySelectorAll(".set-rail-item");
+    var panels = document.querySelectorAll("[data-set-panel]");
+    var found = false;
+    panels.forEach(function (p) { if (p.getAttribute("data-set-panel") === name) found = true; });
+    if (!found) name = "appearance";
+    items.forEach(function (b) {
+      var on = b.getAttribute("data-set") === name;
+      b.classList.toggle("on", on);
+      if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    panels.forEach(function (p) { p.hidden = p.getAttribute("data-set-panel") !== name; });
+    try { localStorage.setItem(SECTION_KEY, name); } catch (e) {}
+    if (name === "crew-archive") loadCrewArchive(false);
+  }
+
+  document.querySelectorAll(".set-rail-item").forEach(function (b) {
+    b.addEventListener("click", function () { pick(b.getAttribute("data-set")); });
+  });
+
+  document.addEventListener("change", function (event) {
+    var checkbox = event.target.closest && event.target.closest("[data-crew-select]");
+    if (!checkbox) return;
+    archiveState.selected[checkbox.getAttribute("data-crew-select")] = checkbox.checked;
+    archiveState.pending = [];
+    renderCrewArchive();
+  });
+  document.addEventListener("click", function (event) {
+    var target = event.target.closest && event.target.closest("[data-crew-select-all], [data-crew-clear], [data-crew-archive-selected], [data-crew-archive-one], [data-crew-archive-confirm], [data-crew-archive-cancel], [data-crew-restore], [data-crew-archive-refresh]");
+    if (!target) return;
+    if (target.hasAttribute("data-crew-select-all")) {
+      archiveState.agents.forEach(function (agent) { archiveState.selected[agent.key] = true; });
+      archiveState.pending = [];
+      renderCrewArchive();
+    } else if (target.hasAttribute("data-crew-clear")) {
+      archiveState.selected = {}; archiveState.pending = []; renderCrewArchive();
+    } else if (target.hasAttribute("data-crew-archive-selected")) {
+      archiveState.pending = Object.keys(archiveState.selected).filter(function (key) { return archiveState.selected[key]; });
+      renderCrewArchive();
+    } else if (target.hasAttribute("data-crew-archive-one")) {
+      archiveState.pending = [target.getAttribute("data-crew-archive-one")];
+      renderCrewArchive();
+    } else if (target.hasAttribute("data-crew-archive-confirm")) {
+      archiveSelected(archiveState.pending.slice());
+    } else if (target.hasAttribute("data-crew-archive-cancel")) {
+      archiveState.pending = []; renderCrewArchive();
+    } else if (target.hasAttribute("data-crew-restore")) {
+      restoreCrewAgent(target.getAttribute("data-crew-restore"));
+    } else if (target.hasAttribute("data-crew-archive-refresh")) {
+      archiveState.loaded = false; loadCrewArchive(true);
+    }
+  });
+
+  /* ---------- Workspace details ---------- */
+  function renderWorkspace() {
+    var addr = $("set-ws-address");
+    if (addr) addr.textContent = window.location.host || "—";
+    var reach = $("set-ws-reach");
+    if (reach) {
+      var h = window.location.hostname;
+      reach.textContent = (h === "127.0.0.1" || h === "localhost" || h === "::1")
+        ? "Served on this machine only. Other devices reach it through an SSH tunnel or your private network."
+        : "Reached over the network. Make sure only your own devices can open this address.";
+    }
+    fetch("/api/owner", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var name = (d && d.name) || "";
+        var badge = $("set-owner-badge"), label = $("set-owner-name"), ws = $("set-ws-owner");
+        if (badge) badge.textContent = name ? name.charAt(0).toUpperCase() : "?";
+        if (label) label.textContent = name || "Owner not set";
+        if (ws) ws.textContent = name || "Not set";
+      })
+      .catch(function () {});
+  }
+
+  /* ---------- Reset ---------- */
+  var reset = $("set-reset");
+  if (reset) reset.addEventListener("click", function () {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    apply({ accent: DEFAULT.accent, size: DEFAULT.size });
+    renderAppearance();
+    flash("Appearance reset on this device");
+  });
+
+  apply(load());
+  renderAppearance();
+  renderWorkspace();
+  var start = "appearance";
+  try { start = localStorage.getItem(SECTION_KEY) || start; } catch (e) {}
+  pick(start);
+})();

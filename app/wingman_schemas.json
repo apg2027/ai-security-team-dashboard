@@ -1,0 +1,214 @@
+{
+  "browser_tabs_context": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "browser_tabs_list": {
+    "type": "object",
+    "properties": {
+      "all": {
+        "type": "boolean"
+      }
+    }
+  },
+  "browser_tabs_create": {
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "URL to open in a new tab"
+      }
+    }
+  },
+  "browser_read_page": {
+    "type": "object",
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "description": "Tab ID returned by wingman_browser_tabs_context or wingman_browser_tabs_create"
+      },
+      "filter": {
+        "type": "string",
+        "enum": [
+          "all",
+          "interactive"
+        ]
+      },
+      "depth": {
+        "type": "integer"
+      },
+      "maxChars": {
+        "type": "integer"
+      },
+      "refId": {
+        "type": "string"
+      },
+      "format": {
+        "type": "string",
+        "enum": [
+          "tree",
+          "actions"
+        ]
+      }
+    },
+    "required": [
+      "tabId"
+    ]
+  },
+  "browser_get_page_text": {
+    "type": "object",
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "description": "Tab ID returned by wingman_browser_tabs_context or wingman_browser_tabs_create"
+      }
+    },
+    "required": [
+      "tabId"
+    ]
+  },
+  "browser_find": {
+    "type": "object",
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "description": "Tab ID returned by wingman_browser_tabs_context or wingman_browser_tabs_create"
+      },
+      "query": {
+        "type": "string"
+      },
+      "maxResults": {
+        "type": "integer"
+      }
+    },
+    "required": [
+      "tabId",
+      "query"
+    ]
+  },
+  "browser_screenshot": {
+    "type": "object",
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "description": "Tab ID returned by wingman_browser_tabs_context or wingman_browser_tabs_create"
+      }
+    }
+  },
+  "browser_navigate": {
+    "type": "object",
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "description": "Tab ID returned by wingman_browser_tabs_context or wingman_browser_tabs_create"
+      },
+      "url": {
+        "type": "string",
+        "description": "URL, back, or forward"
+      }
+    },
+    "required": [
+      "tabId",
+      "url"
+    ]
+  },
+  "browser_click": {
+    "type": "object",
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "description": "Tab ID returned by wingman_browser_tabs_context or wingman_browser_tabs_create"
+      },
+      "ref": {
+        "type": "string"
+      },
+      "selector": {
+        "type": "string"
+      },
+      "coordinate": {
+        "type": "array",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "required": [
+      "tabId"
+    ]
+  },
+  "browser_form_input": {
+    "type": "object",
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "description": "Tab ID returned by wingman_browser_tabs_context or wingman_browser_tabs_create"
+      },
+      "ref": {
+        "type": "string"
+      },
+      "selector": {
+        "type": "string"
+      },
+      "value": {
+        "description": "Value to set"
+      }
+    },
+    "required": [
+      "tabId",
+      "value"
+    ]
+  },
+  "browser_act": {
+    "type": "object",
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "description": "Tab ID returned by wingman_browser_tabs_context or wingman_browser_tabs_create"
+      },
+      "snapshotId": {
+        "type": "string"
+      },
+      "action": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "click",
+              "fill",
+              "select",
+              "hover",
+              "scroll"
+            ]
+          },
+          "ref": {
+            "type": "string"
+          },
+          "selector": {
+            "type": "string"
+          },
+          "value": {
+            "description": "Value to fill or select"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "wait": {
+        "type": "object"
+      },
+      "observe": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "tabId",
+      "action"
+    ]
+  }
+}

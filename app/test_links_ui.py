@@ -1,0 +1,283 @@
+"""Open-in-app links: Home quick launch, link routing on Mac/iPhone/Android, fallback, Settings.
+
+Run: python3 app/test_links_ui.py (requires Playwright Chromium). Mocked API; app launches and
+new windows are recorded, never performed.
+"""
+import functools
+import http.server
+import json
+import threading
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+
+IPHONE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 "
+             "(KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+ANDROID_UA = ("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/148.0.0.0 Mobile Safari/537.36")
+MAIL_URL = "https://mail.google.com/mail/u/0/#inbox/18f0abc"
+EVENT_URL = "https://www.google.com/calendar/event?eid=abc123"
+
+RECORDER = """
+window.__launches = []; window.__opened = [];
+const install = () => {
+  if (!window.ScylaxLinks) return setTimeout(install, 5);
+  ScylaxLinks.FALLBACK_MS = 150;
+  ScylaxLinks.navigate = url => window.__launches.push(url);
+  ScylaxLinks.openWeb = url => { window.__opened.push(url); return window.__blockPopups ? null : {}; };
+};
+install();
+window.EventSource = class { constructor() { setTimeout(() => this.onopen?.(), 10); } close() {} };
+"""
+
+
+def run():
+    now = datetime.now(timezone.utc)
+    state = {
+        "crew": [], "gateway": {"state": "running"}, "alerts": [],
+        "capabilities": {
+            "mail": {"connected": True, "count": 7, "items": [
+                {"subject": "Project update", "from": "Alex", "snippet": "Ready", "url": MAIL_URL}]},
+            "calendar": {"connected": True, "count": 1, "today": 2, "timezone": "Europe/London", "items": [
+                {"id": "r", "summary": "Review", "start": (now + timedelta(hours=1)).isoformat(),
+                 "end": (now + timedelta(hours=2)).isoformat(), "event_url": EVENT_URL}]},
+        },
+    }
+    document = {"title": "Links brief", "file": "links.md", "status": "Saved", "modified": now.isoformat(), "words": 9, "bytes": 99}
+    doc_text = ("# Links brief\nSee [the spec](https://www.notion.so/team/Spec-0123456789abcdef0123456789abcdef), "
+        "[my note](obsidian://open?vault=Brain&file=Plans%2FQ4.md), "
+        "[bad](obsidian://new?vault=Brain&content=x) and [fake](https://mail.google.com.evil.test/x).")
+    handler = functools.partial(QuietHandler, directory=str(Path(__file__).parent))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_port}"
+    errors, writes = [], []
+
+    def api(route):
+        path = route.request.url.split("/api/", 1)[1].split("?", 1)[0]
+        if route.request.method != "GET":
+            writes.append(path)
+            return route.fulfill(status=403, json={"error": "Writes forbidden in test"})
+        responses = {"state": state, "work": {"tasks": []},
+                     "chat/history": {"messages": []},
+                     "content": {"total": 1, "shelves": [{"agent": "research", "docs": [document]}]},
+                     "content/read": {**document, "agent": "research", "text": doc_text}, "voice/config": {"auto_greet": False, "scenario": 1, "cast": {}},
+                     "motion": {"all": True}, "cron": {"jobs": []}, "owner": {"name": "Owner"}}
+        route.fulfill(json=responses.get(path, {"ok": True}))
+
+    def open_page(browser, **context):
+        ctx = browser.new_context(reduced_motion="reduce", **context)
+        page = ctx.new_page()
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(RECORDER)
+        page.route("**/api/**", api)
+        page.route("**/events", lambda r: r.fulfill(content_type="text/event-stream", body=f"data: {json.dumps(state)}\n\n"))
+        # Ordinary (unintercepted) links open real popups; keep them off the network.
+        ctx.route(lambda url: not url.startswith(base), lambda r: r.fulfill(body="external"))
+        page.goto(base, wait_until="domcontentloaded")
+        page.keyboard.press("Escape")
+        page.wait_for_function("window.ScylaxLinks && ScylaxLinks.navigate.toString().includes('__launches')")
+        page.evaluate("showView('home')")
+        page.locator(".home-launch").wait_for()
+        return ctx, page
+
+    def reset(page):
+        page.evaluate("window.__launches = []; window.__opened = []; window.__blockPopups = false")
+
+    def launches(page):
+        return page.evaluate("window.__launches")
+
+    def opened(page):
+        return page.evaluate("window.__opened")
+
+    try:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+
+            # ---------- Mac ----------
+            ctx, page = open_page(browser, viewport={"width": 1440, "height": 1000})
+            rules = page.evaluate("""() => ({
+              gmail: ScylaxLinks.classify('https://mail.google.com/mail/u/0/#inbox'),
+              cal: ScylaxLinks.classify('https://www.google.com/calendar/event?eid=x'),
+              cal2: ScylaxLinks.classify('https://calendar.google.com/calendar/r'),
+              notion: ScylaxLinks.classify('https://www.notion.so/p-1'),
+              telegram: ScylaxLinks.classify('https://t.me/scylax_bot'),
+              slackGone: ScylaxLinks.classify('https://acme.slack.com/archives/C1'),
+              obs: ScylaxLinks.classify('obsidian://open?vault=a&file=b'),
+              obsNew: ScylaxLinks.classify('obsidian://new?vault=a'),
+              fake: ScylaxLinks.classify('https://mail.google.com.evil.test/'),
+              plainGoogle: ScylaxLinks.classify('https://www.google.com/search?q=x'),
+              http: ScylaxLinks.classify('http://mail.google.com/'),
+              tgChat: ScylaxLinks.appTarget('telegram', 'https://t.me/scylax_bot', 'desktop'),
+              tgPost: ScylaxLinks.appTarget('telegram', 'https://t.me/somechannel/42', 'ios'),
+              notionApp: ScylaxLinks.appTarget('notion', 'https://www.notion.so/team/Spec-1', 'desktop'),
+              macGmail: ScylaxLinks.appTarget('gmail', 'https://mail.google.com/', 'desktop'),
+            })""")
+            assert rules["gmail"] == "gmail" and rules["cal"] == "calendar" and rules["cal2"] == "calendar", rules
+            assert rules["notion"] == "notion" and rules["telegram"] == "telegram" and rules["slackGone"] is None and rules["obs"] == "obsidian", rules
+            assert rules["obsNew"] is None and rules["fake"] is None and rules["plainGoogle"] is None and rules["http"] is None, rules
+            assert rules["tgChat"] == {"url": "tg://resolve?domain=scylax_bot", "exact": True}, rules
+            assert rules["tgPost"] == {"url": "tg://resolve?domain=somechannel&post=42", "exact": True}, rules
+            assert rules["notionApp"]["url"] == "notion://www.notion.so/team/Spec-1", rules
+            assert rules["macGmail"] is None, rules
+
+            # Six tiles, badges from live counts, accessible names. GitHub is a plain web link.
+            tiles = page.locator(".home-launch-item")
+            assert tiles.count() == 6
+            assert [tiles.nth(i).get_attribute("data-launch") for i in range(6)] == ["gmail", "calendar", "notion", "telegram", "obsidian", "github"]
+            assert tiles.nth(5).get_attribute("href") == "https://github.com/" and page.evaluate("ScylaxLinks.classify('https://github.com/')") is None
+            page.wait_for_function("document.getElementById('home-launch-mail').textContent === '7'")
+            assert page.locator("#home-launch-calendar").inner_text() == "2"
+            assert page.locator('[data-launch="gmail"]').get_attribute("aria-label") == "Gmail, 7 unread"
+
+            # Mac + Gmail: no app exists, so the normal link opens the web inbox in a new tab.
+            reset(page)
+            with ctx.expect_page() as popup:
+                page.locator('[data-launch="gmail"]').click()
+            assert popup.value.url.startswith("https://mail.google.com/"), popup.value.url
+            popup.value.close()
+            assert launches(page) == []
+
+            # Mac + Notion tile: app first; page stays in front, so the web version follows.
+            reset(page)
+            page.locator('[data-launch="notion"]').click()
+            assert launches(page) == ["notion://www.notion.so/"]
+            page.wait_for_function("window.__opened.length === 1")
+            assert opened(page) == ["https://www.notion.so/"]
+
+            # App took focus (window blur) -> no browser fallback.
+            reset(page)
+            page.locator('[data-launch="telegram"]').click()
+            page.evaluate("window.dispatchEvent(new Event('blur'))")
+            page.wait_for_timeout(400)
+            assert launches(page) == ["tg://"] and opened(page) == []
+
+            # Popup blocked during fallback -> notice with a browser link.
+            reset(page)
+            page.evaluate("window.__blockPopups = true")
+            page.locator('[data-launch="notion"]').click()
+            notice = page.locator(".link-notice")
+            notice.wait_for()
+            assert "Notion didn’t open" in notice.inner_text()
+            assert notice.locator("a").get_attribute("href") == "https://www.notion.so/"
+            notice.locator("button").click()
+            assert notice.count() == 0
+
+            # Obsidian has no web version: notice asks whether the app is installed.
+            reset(page)
+            page.evaluate("window.__blockPopups = true")
+            page.locator('[data-launch="obsidian"]').click()
+            page.locator(".link-notice").filter(has_text="Is the app installed").wait_for()
+            assert launches(page) == ["obsidian://open"]
+            page.locator(".link-notice button").click()
+
+            # Cmd/Ctrl-click is never intercepted.
+            reset(page)
+            page.evaluate("""() => { window.__prevented = null;
+              document.addEventListener('click', e => { window.__prevented = e.defaultPrevented; e.preventDefault(); }, {once: true}); }""")
+            page.locator('[data-launch="notion"]').click(modifiers=["Meta"])
+            assert launches(page) == []
+
+            # Library document: Notion page and Obsidian note open in apps; obsidian://new is not a link;
+            # a lookalike domain stays an ordinary link.
+            page.locator("[data-home-doc='links.md']").click()
+            bubble = page.locator("[data-view=library] a[href^='https://www.notion.so/team/Spec']").first
+            bubble.wait_for()
+            assert page.locator("a[href^='obsidian://new']").count() == 0
+            reset(page)
+            bubble.click()
+            assert launches(page) == ["notion://www.notion.so/team/Spec-0123456789abcdef0123456789abcdef"]
+            reset(page)
+            page.locator("[data-view=library] a[href^='obsidian://open']").first.click()
+            assert launches(page) == ["obsidian://open?vault=Brain&file=Plans%2FQ4.md"]
+            reset(page)
+            with ctx.expect_page() as popup:
+                page.locator("[data-view=library] a[href*='mail.google.com.evil.test']").first.click()
+            popup.value.close()
+            assert launches(page) == []
+
+            # Settings > Open links: five services, per-device scope, impossible options disabled.
+            page.evaluate("showView('settings')")
+            page.locator('.set-rail-item[data-set="links"]').click()
+            rows = page.locator("#set-links [data-link-service]")
+            assert rows.count() == 5
+            gmail_row = page.locator('#set-links [data-link-service="gmail"]')
+            assert gmail_row.locator('[data-link-mode="app"]').is_disabled()
+            assert "Install page as app" in gmail_row.inner_text()
+            assert page.locator('#set-links [data-link-service="obsidian"] [data-link-mode="browser"]').is_disabled()
+            page.locator('#set-links [data-link-service="notion"] [data-link-mode="browser"]').click()
+            assert page.locator('#set-links [data-link-service="notion"] [data-link-mode="browser"]').get_attribute("aria-checked") == "true"
+            assert page.evaluate("JSON.parse(localStorage.getItem('scylax.links.v1')).notion") == "browser"
+            page.evaluate("showView('home')")
+            reset(page)
+            with ctx.expect_page() as popup:
+                page.locator('[data-launch="notion"]').click()
+            popup.value.close()
+            assert launches(page) == [], "browser preference ignored"
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_function("window.ScylaxLinks")
+            assert page.evaluate("ScylaxLinks.mode('notion')") == "browser", "preference not kept after reload"
+            ctx.close()
+
+            # ---------- iPhone ----------
+            ctx, page = open_page(browser, viewport={"width": 390, "height": 844}, user_agent=IPHONE_UA,
+                                  has_touch=True, is_mobile=True, device_scale_factor=3)
+            assert page.evaluate("ScylaxLinks.platform()") == "ios"
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "launch row overflows on phone"
+            boxes = [page.locator(".home-launch-item").nth(i).bounding_box() for i in range(6)]
+            assert all(b["height"] >= 44 and b["x"] >= 0 and b["x"] + b["width"] <= 391 for b in boxes), boxes
+            assert len({round(b["y"]) for b in boxes}) == 1, "tiles should stay on one row"
+            page.screenshot(path=str(Path(__file__).parent.parent / "logs" / "links-iphone.png"))
+            reset(page)
+            page.locator('[data-launch="gmail"]').tap()
+            assert launches(page) == ["googlegmail://"]
+            page.wait_for_function("window.__opened.length === 1")
+            assert opened(page) == ["https://mail.google.com/mail/u/0/#inbox"]
+            reset(page)
+            page.locator('[data-launch="calendar"]').tap()
+            page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")   # hidden=false: still in front
+            assert launches(page) == ["googlecalendar://"]
+            # A specific email: auto keeps it in the browser (the app cannot jump to that message) ...
+            decision = page.evaluate(f"ScylaxLinks.decide({json.dumps(MAIL_URL)})")
+            assert decision["kind"] == "web", decision
+            # ... unless Gmail is set to always use the app.
+            page.evaluate("ScylaxLinks.setMode('gmail', 'app')")
+            decision = page.evaluate(f"ScylaxLinks.decide({json.dumps(MAIL_URL)})")
+            assert decision == {"service": "gmail", "kind": "app", "web": MAIL_URL, "app": "googlegmail://", "selfFallback": False}, decision
+            page.evaluate("showView('settings')")
+            page.locator('.set-rail-item[data-set="links"]').click()
+            assert page.locator('#set-links [data-link-service="gmail"] [data-link-mode="app"]').is_enabled()
+            assert page.locator('#set-links [data-link-service="gmail"] [data-link-mode="app"]').get_attribute("aria-checked") == "true"
+            ctx.close()
+
+            # ---------- Android ----------
+            ctx, page = open_page(browser, viewport={"width": 412, "height": 915}, user_agent=ANDROID_UA,
+                                  has_touch=True, is_mobile=True)
+            assert page.evaluate("ScylaxLinks.platform()") == "android"
+            reset(page)
+            page.locator('[data-launch="calendar"]').tap()
+            page.wait_for_timeout(400)
+            [intent] = launches(page)
+            assert intent.startswith("intent://#Intent;package=com.google.android.calendar;S.browser_fallback_url="), intent
+            assert opened(page) == [], "Android handles its own fallback"
+            ctx.close()
+
+            browser.close()
+        assert not writes, writes
+        assert not errors, errors
+        print("PASS: link rules (exact hosts, obsidian open-only), six Home tiles with badges, Mac web/app/fallback/"
+              "blur/blocked-popup notice, modifier-click, Library document links, Settings per-device preference kept after reload, "
+              "iPhone Gmail/Calendar app launch + phone layout, Android intent fallback. No writes or page errors.")
+    finally:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    run()

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Scylax Mission Control">
+  <!-- The template's own brand mark, reused: the .brand-icon disc (champagne-gold
+       rim on the page background) wrapping the waypoints glyph from the topbar.
+       Colours are the design's tokens verbatim - --background #090C14 and
+       --hud-amber #D5B37B - so the tab icon speaks the same visual language as
+       the header it came from. Nothing here is invented. -->
+  <rect width="32" height="32" rx="7" fill="#090C14"/>
+  <circle cx="16" cy="16" r="13.25" fill="#D5B37B" fill-opacity="0.10"
+          stroke="#D5B37B" stroke-opacity="0.55" stroke-width="1"/>
+  <g transform="translate(8 8) scale(0.6667)" fill="none" stroke="#D5B37B"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="4.5" cy="19.5" r="2.5"/>
+    <circle cx="12" cy="4.5" r="2.5"/>
+    <circle cx="19.5" cy="19.5" r="2.5"/>
+    <path d="M6.3 17.7 10 8m4 0 3.7 9.7M7 19.5h10"/>
+  </g>
+</svg>

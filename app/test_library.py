@@ -1,0 +1,55 @@
+"""Library shelves: the owner's own shelf and recoverable deletes."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import server
+
+
+class LibraryTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for name, value in (("PROJECT_DIR", self.root), ("CONTENT_DIR", self.root / "content"),
+                            ("DELETED_DOCS_DIR", self.root / "data" / "docs-deleted")):
+            patcher = mock.patch.object(server, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def write(self, shelf, name, text="# Plan\n\nSome words here."):
+        path = server.CONTENT_DIR / shelf / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        return path
+
+    def test_owner_has_a_shelf_and_unknown_keys_do_not(self):
+        self.assertEqual(server.shelf_dir("you"), server.CONTENT_DIR / "you")
+        self.assertIsNone(server.shelf_dir("stranger"))
+        path, problem = server.safe_doc_path("you", "notes.md")
+        self.assertIsNone(problem)
+        self.assertEqual(path, server.CONTENT_DIR / "you" / "notes.md")
+        self.assertEqual(server.safe_doc_path("you", "../x.md")[1], "illegal filename")
+
+    def test_owner_shelf_is_always_listed_after_the_crew(self):
+        empty = server.content_shelves([])
+        self.assertEqual([s["agent"] for s in empty["shelves"]], [m["key"] for m in server.CREW] + ["you"])
+        self.write("you", "plan.md")
+        full = server.content_shelves([])
+        self.assertEqual(full["total"], 1)
+        self.assertEqual(full["shelves"][-1]["docs"][0]["title"], "Plan")
+
+    def test_delete_moves_the_document_aside_with_a_timestamp(self):
+        first = server.soft_delete_doc("you", self.write("you", "plan.md", "first"))
+        second = server.soft_delete_doc("you", self.write("you", "plan.md", "second"))
+        self.assertFalse((server.CONTENT_DIR / "you" / "plan.md").exists())
+        self.assertEqual(first.parent, server.DELETED_DOCS_DIR / "you")
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.name.endswith("_plan.md"))
+        self.assertEqual({first.read_text(), second.read_text()}, {"first", "second"})
+        self.assertEqual(server.content_shelves([])["total"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

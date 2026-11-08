@@ -1,0 +1,11 @@
+{
+  "name": "scylax-dashboard-tests",
+  "private": true,
+  "description": "Browser test tooling for the dashboard. Playwright is pinned to the version whose Chromium build is installed (1223), shared with the Python Playwright tests.",
+  "scripts": {
+    "test": "node test_connections_ui.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.60.0"
+  }
+}

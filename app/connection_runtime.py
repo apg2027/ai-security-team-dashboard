@@ -1,0 +1,74 @@
+"""Assigned connection tools with current permissions and owner action review."""
+import json
+import sys
+import connections
+
+profile=sys.argv[1] if len(sys.argv)>1 else ''
+
+def permitted():
+    return [key for key,row in connections.load().items() if profile in row.get('agents',[]) and not row.get('paused') and not row.get('removed')]
+
+def tools():
+    providers=permitted()
+    if not providers:return []
+    common={'provider':{'type':'string','enum':providers}}
+    def tool(name,description,props,required):
+        return {'name':name,'description':description,'inputSchema':{'type':'object','properties':{**common,**props},'required':['provider',*required],'additionalProperties':False}}
+    return [
+      {'name':'scylax_connection_status','description':'List your assigned connections and permission levels.','inputSchema':{'type':'object','properties':{},'additionalProperties':False}},
+      tool('scylax_connection_read','Read an assigned connection. Operations: '+json.dumps({p:connections.OPERATIONS.get(p,{}) for p in providers}),{'operation':{'type':'string'},'query':{'type':'string','maxLength':500}},['operation']),
+      tool('scylax_connection_search','Discover available service actions for an assigned connection.',{'query':{'type':'string','maxLength':1000}},['query']),
+      tool('scylax_connection_schema','Inspect an action input schema before preparing an action.',{'slug':{'type':'string'}},['slug']),
+      tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'}},['slug','arguments']),
+      tool('scylax_connection_request_action','Prepare a service action. In approval mode the owner reviews it in Integrations. Full access executes immediately. Do not resubmit an executing, uncertain or completed request.',{'slug':{'type':'string'},'arguments':{'type':'object'},'summary':{'type':'string','maxLength':500}},['slug','arguments']),
+      {'name':'scylax_connection_action_status','description':'Check the submitted action without repeating it.','inputSchema':{'type':'object','properties':{'id':{'type':'string'}},'required':['id'],'additionalProperties':False}},
+    ]
+
+def handle(message):
+    method=message.get('method');params=message.get('params') or {}
+    if method=='initialize':return {'protocolVersion':params.get('protocolVersion','2024-11-05'),'capabilities':{'tools':{'listChanged':False}},'serverInfo':{'name':'scylax-connections','version':'1.0'}}
+    if method=='ping':return {}
+    if method=='tools/list':return {'tools':tools()}
+    if method=='tools/call':
+        try:
+            import connection_actions
+            name=params.get('name');body=params.get('arguments') or {}
+            if not isinstance(body,dict):raise ValueError('Arguments must be an object.')
+            if name=='scylax_connection_status':
+                if body:raise ValueError('This tool takes no arguments.')
+                state=connections.snapshot()
+                result={'connections':[{k:v for k,v in item.items() if k in ('id','name','status','access')} for item in state['connections'] if profile in item.get('agents',[])]}
+            elif name in ('scylax_connection_read','jarvis_connection_read'):
+                if set(body)-{'provider','operation','query'}:raise ValueError('Invalid arguments.')
+                result=connections.read(body,profile=profile)
+                if body.get('provider')=='obsidian' and body.get('operation')=='note':
+                    import hashlib
+                    result['data']['version']=hashlib.sha256(result['data']['text'].encode()).hexdigest()
+            elif name=='scylax_connection_search':result=connection_actions.search(body,profile)
+            elif name=='scylax_connection_schema':result=connection_actions.schema(body,profile)
+            elif name=='scylax_connection_execute_read':result=connection_actions.execute_read(body,profile)
+            elif name=='scylax_connection_request_action':result=connection_actions.stage(body,profile)
+            elif name=='scylax_connection_action_status':
+                with connection_actions.db() as conn:
+                    record=conn.execute('SELECT * FROM actions WHERE id=? AND profile=?',(body.get('id'),profile)).fetchone()
+                    if not record:raise ValueError('Request not found for this agent.')
+                    connection_actions.connection(record['provider'],profile)
+                    result={'id':record['id'],'status':record['status'],'result':record['result']}
+            else:raise ValueError('Unknown connection tool.')
+            output=json.dumps(result,ensure_ascii=False)
+            if len(output)>120000:output=output[:120000]+'\n[Result truncated at 120,000 characters]'
+            return {'content':[{'type':'text','text':output}],'isError':False}
+        except Exception as e:return {'content':[{'type':'text','text':str(e) if isinstance(e,ValueError) else 'Connection read failed.'}],'isError':True}
+    raise ValueError('Unsupported MCP method.')
+
+if __name__=='__main__':
+    for line in sys.stdin.buffer:
+        if len(line)>120000:continue
+        try:
+            msg=json.loads(line)
+            if not isinstance(msg,dict) or msg.get('id') is None:continue
+            response={'jsonrpc':'2.0','id':msg['id']}
+            try:response['result']=handle(msg)
+            except ValueError as e:response['error']={'code':-32601,'message':str(e)}
+            print(json.dumps(response),flush=True)
+        except (ValueError,TypeError):continue

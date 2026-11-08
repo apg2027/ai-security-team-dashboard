@@ -1,0 +1,27 @@
+[Unit]
+Description=My Personal Assistant local text-to-speech
+Documentation=file:__VOICE__/voice-server.py
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=__VOICE__
+ExecStart=__VOICE__/.venv/bin/python __VOICE__/voice-server.py
+Restart=on-failure
+RestartSec=3
+
+# onnxruntime is multi-threaded; match it to this machine's core count.
+Environment=OMP_NUM_THREADS=4
+Environment=JMC_VOICE_PORT=8768
+
+# CPUWeight, deliberately NOT CPUQuota. A hard quota throttles multi-threaded
+# onnxruntime in bursts and measures roughly twice as slow. A weight lets it
+# use the whole box when nothing else wants it, while the dashboard, the
+# gateway and the agents all outrank it the moment they do.
+CPUWeight=40
+MemoryMax=3G
+
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

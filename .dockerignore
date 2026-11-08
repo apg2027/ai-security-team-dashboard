@@ -1,0 +1,17 @@
+.git
+**/__pycache__
+**/*.pyc
+app/node_modules
+app/*.db
+app/.jmc-token
+app/data/
+app/logs/
+app/.env
+app/.env.*
+personal/*.json
+personal/*.lock
+personal/__pycache__
+backups
+.serena
+.claude
+**/.DS_Store
