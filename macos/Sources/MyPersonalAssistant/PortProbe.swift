@@ -1,0 +1,40 @@
+import Darwin
+import Foundation
+
+/// Loopback probes used for readiness, adoption, and port selection.
+enum PortProbe {
+    /// True when the dashboard's health route answers 200 with `ok: true`.
+    static func isHealthy(_ url: URL) async -> Bool {
+        var request = URLRequest(url: url, timeoutInterval: 2)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return false }
+            let body = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            return (body?["ok"] as? Bool) == true
+        } catch {
+            return false
+        }
+    }
+
+    /// True when this process can bind 127.0.0.1:port, meaning nothing is listening there.
+    static func isFree(_ port: Int) -> Bool {
+        guard (1...65535).contains(port) else { return false }
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = UInt16(port).bigEndian
+        address.sin_addr = in_addr(s_addr: inet_addr("127.0.0.1"))
+
+        let result = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        return result == 0
+    }
+}
