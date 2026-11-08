@@ -14,7 +14,7 @@ The dashboard binds to `127.0.0.1:8898`; its local voice service uses port `8768
 
 ## Hermes isolation
 
-The app uses `~/.my-personal-assistant/hermes` as its dedicated `HERMES_HOME`, while reusing the installed Hermes executable and source checkout. On first launch, the bootstrap script copies Hermes configuration, profiles, memories, and local provider credentials from `~/.hermes`. It does not copy live databases, session history, logs, caches, the Hermes source checkout, or active gateway process files. The original `~/.hermes` is only read.
+The app uses `~/.my-personal-assistant/hermes` as its dedicated `HERMES_HOME`, with its own Hermes source copy and dependency environment. On first launch, setup copies configuration, profiles, memories, and local provider credentials from `~/.hermes`, then initializes the dedicated runtime. It excludes live databases, session history, active gateway files, and the original install metadata. The original `~/.hermes` is only read. Chat and new embedded terminal sessions both select `scripts/local-bin/hermes`.
 
 The dashboard does not start a Hermes gateway. Telegram dashboard access is disabled by default; set `JMC_NO_TELEGRAM=0` only if you intentionally want this copy to use the configured Telegram bot. The new app and service labels are separate from the original.
 

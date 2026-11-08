@@ -18,6 +18,8 @@ mkdir -p "${HERMES_HOME}"
 if [[ -d "${SOURCE_HERMES_HOME}" ]]; then
   rsync -a \
     --exclude="/hermes-agent/" \
+    --exclude="/installs/" \
+    --exclude="/tools/" \
     --exclude="/runtime/" \
     --exclude="/gateway*" \
     --exclude="*.pid" \

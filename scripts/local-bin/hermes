@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export HERMES_HOME="${HOME}/.my-personal-assistant/hermes"
+export HERMES_SOURCE="${HERMES_HOME}/hermes-agent"
+exec python3 "${HERMES_SOURCE}/hermes" "$@"
