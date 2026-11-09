@@ -39,6 +39,32 @@ def _prepend_packaged_runtime() -> None:
 
 _prepend_packaged_runtime()
 
+# Packaged app launch channel. The app writes ONE JSON document to this process's stdin (a pipe it
+# owns) and closes it. It carries the backend's instance token (the HMAC key for the identity challenge
+# the app runs against this backend), the voice engine's token (the key this backend uses to verify the
+# voice child before sending it any text), and the ElevenLabs key when the user stored one. Nothing
+# secret goes in argv, the environment, or a file.
+_LAUNCH = {"token": None, "voiceToken": None, "elevenlabsKey": None}
+
+
+def _read_launch_channel() -> None:
+    import json as _json
+    import os as _os
+    import sys as _sys
+    if _os.environ.get("MPA_CHANNEL") != "stdin":
+        return
+    raw = _sys.stdin.buffer.read(65537)
+    if len(raw) > 65536:
+        raise SystemExit("launch channel too large")
+    doc = _json.loads(raw.decode("utf-8") or "{}")
+    _LAUNCH["token"] = str(doc.get("instanceToken") or "") or None
+    _LAUNCH["voiceToken"] = str(doc.get("voiceToken") or "") or None
+    _LAUNCH["elevenlabsKey"] = str(doc.get("elevenlabsKey") or "").strip() or None
+
+
+_read_launch_channel()
+
+
 import contextlib
 import datetime
 import hashlib
@@ -138,6 +164,24 @@ def health_payload() -> dict:
         "dataFingerprint": _fingerprint(DATA_DIR),
         "runtime": os.environ.get("MPA_RUNTIME", "source"),
     }
+
+
+def identity_answer(nonce: str):
+    """Answer to a fresh challenge. Only a process holding this launch's token can produce the MAC."""
+    import mpa_identity
+    if not _LAUNCH.get("token") or not mpa_identity.NONCE_RE.match(nonce or ""):
+        return None
+    return mpa_identity.answer_challenge(_LAUNCH["token"], nonce, os.getpid(), _fingerprint(HERMES_HOME))
+
+
+def voice_identity_ok() -> bool:
+    """Packaged: the voice child must answer a fresh challenge with the voice token, or voice is off.
+    Source runs (no launch channel) keep the existing behaviour."""
+    if os.environ.get("MPA_RUNTIME") != "packaged":
+        return True
+    import mpa_identity
+    ok, _ = mpa_identity.verify_identity(KOKORO_URL, _LAUNCH.get("voiceToken") or "", "voice", timeout=2.0)
+    return ok
 
 # Hermes' own convention: HERMES_HOME when set (the official container image sets it to
 # /opt/data, where ~/.hermes does not exist), else ~/.hermes. Same default as before.
@@ -1822,6 +1866,9 @@ def voice_engine_up():
     if _VOICE_UP_CACHE["up"] is not None and now - _VOICE_UP_CACHE["at"] < _VOICE_UP_TTL:
         return _VOICE_UP_CACHE["up"]
     up = False
+    if not voice_identity_ok():
+        _VOICE_UP_CACHE.update({"at": now, "up": False})
+        return False
     try:
         local_url = f"{KOKORO_URL}/health"
         with urllib.request.urlopen(local_url, timeout=2) as r:
@@ -3661,7 +3708,8 @@ def validate_el_key(key):
 
 # A key held by the native app's Keychain. The app passes it to this process at launch (env) or the
 # dashboard sends it with store="keychain". It lives only in memory here and is never written to disk.
-_EL_KEY_NATIVE = {"key": None, "cleared": False}
+_EL_KEY_NATIVE = {"key": _LAUNCH.get("elevenlabsKey"), "cleared": False}
+_LAUNCH["elevenlabsKey"] = None   # held in memory by _EL_KEY_NATIVE only
 
 
 def save_el_key(key, store=None):
@@ -3937,9 +3985,6 @@ def read_el_key():
         return _EL_KEY_NATIVE["key"]
     if _EL_KEY_NATIVE["cleared"]:                # removed in this run: do not fall back to env or disk
         return None
-    env_key = (os.environ.get("MPA_ELEVENLABS_KEY") or "").strip()
-    if env_key:                                  # the packaged app injects the Keychain item here
-        return env_key
     try:
         key = EL_KEY_PATH.read_text(encoding="utf-8").strip()
     except OSError:
@@ -4089,7 +4134,29 @@ def voice_config_payload():
 
 
 def kokoro_say(text, voice, speed):
-    """Synthesise on the local service. Returns (audio, content_type, error)."""
+    """Synthesise on the local service. Returns (audio, content_type, error).
+
+    Packaged: the identity challenge and the private text travel over ONE socket (mpa_identity.proven_voice_say).
+    The text is sent only after the same socket proved the voice child's identity, so a listener that takes
+    over the port between two calls is never sent anything. Source mode keeps the original request."""
+    if os.environ.get("MPA_RUNTIME") == "packaged":
+        import mpa_identity
+        if not _LAUNCH.get("voiceToken"):
+            return None, None, "the voice engine did not prove its identity, so no voice was used"
+        try:
+            status, headers, data = mpa_identity.proven_voice_say(
+                "127.0.0.1", int(os.environ.get("JMC_VOICE_PORT", "0") or 0), _LAUNCH["voiceToken"], "voice",
+                f"/say?voice={urllib.parse.quote(voice)}&speed={speed}", text.encode("utf-8"),
+                "text/plain; charset=utf-8", timeout=120.0)
+        except mpa_identity.IdentityBroken as exc:
+            return None, None, f"the voice engine did not prove its identity ({exc}), so no voice was used"
+        except OSError as exc:
+            return None, None, f"the local voice engine is not answering [{type(exc).__name__}]"
+        if status != 200:
+            return None, None, f"kokoro HTTP {status}: {data.decode('utf-8', 'replace')[:200]}"
+        return data, headers.get("content-type", "audio/wav"), None
+    if not voice_identity_ok():
+        return None, None, "the voice engine did not prove its identity, so no voice was used"
     try:
         request = urllib.request.Request(
             f"{KOKORO_URL}/say?voice={urllib.parse.quote(voice)}&speed={speed}",
@@ -6464,6 +6531,23 @@ class Handler(BaseHTTPRequestHandler):
             import wingman_relay
             wingman_relay.handle(self, 'GET', '/api/integrations/wingman/device/next')
             return
+        if self.path.split('?', 1)[0].rstrip('/') == '/_mpa/identity':
+            # Challenge-response identity for the packaged app. Only a fresh nonce gets an answer, the
+            # answer is never cacheable, and redirects are never issued (the app refuses them).
+            from urllib.parse import parse_qs, urlsplit
+            nonce = (parse_qs(urlsplit(self.path).query).get("nonce") or [""])[0]
+            answer = identity_answer(nonce)
+            if answer is None:
+                self._send(404, {"error": "not found"})
+                return
+            self.send_response(200)
+            data = json.dumps(answer).encode("utf-8")
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if self.path.split('?', 1)[0].rstrip('/') == '/healthz':
             self._send(200, health_payload())
             return
@@ -6757,6 +6841,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/voice/options":
             local = []
             try:
+                if not voice_identity_ok():
+                    raise RuntimeError("voice identity not proven")
                 with urllib.request.urlopen(KOKORO_URL + "/health", timeout=3) as response:
                     payload = json.loads(response.read())
                     local = payload.get("voices", []) if isinstance(payload, dict) else payload

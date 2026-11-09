@@ -16,16 +16,15 @@ final class AppModel: ObservableObject {
 
     /// Runs after launch. Idempotent, so it is safe to call more than once.
     func bootstrap() {
-        supervisor.start()
-        // The voice engine starts once the backend is ready, from the same bundle configuration.
+        // Voice first: the backend is handed the verified voice port and token, so it only ever calls a
+        // voice engine this app started and proved. If the voice engine cannot be proved, the backend
+        // is started with voice disabled, which fails closed.
         Task { @MainActor [weak self] in
             guard let self else { return }
-            for _ in 0..<120 where !self.backendReady {
-                try? await Task.sleep(nanoseconds: 500_000_000)
+            if let config = try? BackendConfig.resolve(), config.isPackaged {
+                await self.voice.start(config: config)
             }
-            if let config = try? BackendConfig.resolve() {
-                self.voice.start(config: config)
-            }
+            self.supervisor.start(voice: self.voice.verifiedPort.map { ($0, self.voice.voiceToken ?? "") })
         }
         guard wakeObserver == nil else { return }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(

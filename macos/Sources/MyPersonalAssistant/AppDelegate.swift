@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // A child that exits during the stdin handoff must not turn a write into a process-killing SIGPIPE.
+        signal(SIGPIPE, SIG_IGN)
         installTerminationSignalHandlers()
         Task { @MainActor in AppModel.shared.bootstrap() }
     }

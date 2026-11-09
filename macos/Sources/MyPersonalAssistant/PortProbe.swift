@@ -1,8 +1,30 @@
+import CryptoKit
 import Darwin
 import Foundation
 
-/// Loopback probes used for readiness, adoption, and port selection.
+/// Loopback probes used for readiness, identity, and port selection.
 enum PortProbe {
+    /// True only when `/healthz` proves the backend is the one this app launched: `runtime` is `packaged`,
+    /// `homeFingerprint` is the app's own Hermes home, and `instanceProof` equals the digest of this run's
+    /// token. A listener that lacks the token, or serves another home, is rejected.
+    static func isOwnBackend(_ url: URL, token: String, expectedHomeFingerprint: String) async -> Bool {
+        var request = URLRequest(url: url, timeoutInterval: 2)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return false }
+            guard let body = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { return false }
+            guard (body["ok"] as? Bool) == true, (body["runtime"] as? String) == "packaged",
+                  (body["homeFingerprint"] as? String) == expectedHomeFingerprint,
+                  let proof = body["instanceProof"] as? String else { return false }
+            let expected = SHA256.hash(data: Data(("mpa-health:" + token).utf8))
+                .map { String(format: "%02x", $0) }.joined()
+            return proof == expected
+        } catch {
+            return false
+        }
+    }
+
     /// True when the dashboard's health route answers 200 with `ok: true`.
     static func isHealthy(_ url: URL) async -> Bool {
         var request = URLRequest(url: url, timeoutInterval: 2)

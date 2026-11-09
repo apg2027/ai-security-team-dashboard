@@ -1,20 +1,26 @@
+import CryptoKit
 import Darwin
 import Foundation
 
 enum BackendState: Equatable {
     case stopped
     case starting
-    /// `adopted` means a healthy backend was already running and is not ours to stop.
+    /// Kept for the status view. The supervisor no longer adopts a backend it did not start, so this is always false.
     case running(adopted: Bool)
     case failed(String)
 }
 
 /// Owns the Python backend lifecycle.
 ///
-/// - Adopts a healthy backend already listening on the requested port instead of starting a second one.
-/// - Spawns and records only the child it starts (pidfile), and reaps an orphan from a crashed run.
-/// - Restarts a crashed or unresponsive child with exponential backoff.
-/// - Stops only its own child, on quit.
+/// - Never adopts. Every backend it uses is one this process started, from the bundle, on a port from the
+///   app's own range (8911-8920 packaged). Port 8898 and any other listener are never touched.
+/// - Readiness requires identity: `/healthz` must return `runtime: packaged`, the expected Hermes home
+///   fingerprint, and the instance proof derived from a token that was sent only over the child's stdin.
+///   A compatible listener that lacks the token is rejected.
+/// - Secrets (instance token, ElevenLabs key) go over a private stdin pipe, never argv, environment, or files.
+/// - Records only its own child pid (`backend.pid`). A stale pidfile is acted on only when that pid still runs
+///   this bundle's `server.py`. A reused pid is left alone.
+/// - Restarts a crashed or unresponsive child with exponential backoff; stops only its own child on quit.
 @MainActor
 final class BackendSupervisor: ObservableObject {
     @Published private(set) var state: BackendState = .stopped
@@ -22,6 +28,8 @@ final class BackendSupervisor: ObservableObject {
     @Published private(set) var dashboardURL: URL?
     /// Increments whenever the dashboard should load again (new backend, or after a restart).
     @Published private(set) var generation = 0
+    /// The configuration of the backend this supervisor started (ports resolved). Nil until launch.
+    private(set) var activeConfig: BackendConfig?
 
     private var config: BackendConfig?
     private var child: Process?
@@ -33,6 +41,8 @@ final class BackendSupervisor: ObservableObject {
     private var watchdog: Timer?
     private var pendingRestart: Task<Void, Never>?
     private var stopping = false
+    private var instanceToken: String?
+    private var pendingVoice: (port: Int, token: String)?
 
     private let readinessTimeout: TimeInterval = 90
     private let maxBackoff: TimeInterval = 30
@@ -41,7 +51,10 @@ final class BackendSupervisor: ObservableObject {
 
     // MARK: - Public control
 
-    func start() {
+    /// `voice` is the voice engine this app verified (port and launch token), or nil when no owned voice
+    /// engine exists. The backend is given nothing it could use to reach an unrelated voice listener.
+    func start(voice: (port: Int, token: String)? = nil) {
+        pendingVoice = voice
         switch state {
         case .starting, .running:
             return
@@ -62,7 +75,7 @@ final class BackendSupervisor: ObservableObject {
         }
     }
 
-    /// Stops the child this app started. Adopted backends are left running.
+    /// Stops the child this app started.
     func stop() async {
         stopping = true
         pendingRestart?.cancel()
@@ -76,7 +89,7 @@ final class BackendSupervisor: ObservableObject {
 
     /// Synchronous stop for quit. AppKit's terminate flow does not reliably drain Swift
     /// concurrency tasks, so quit cannot depend on `stop()`. This waits on the child directly
-    /// (SIGTERM, then SIGKILL after a grace period) and reaps it. Adopted backends are untouched.
+    /// (SIGTERM, then SIGKILL after a grace period) and reaps it.
     func stopForQuit() {
         stopping = true
         pendingRestart?.cancel()
@@ -113,7 +126,7 @@ final class BackendSupervisor: ObservableObject {
             try? await Task.sleep(nanoseconds: 2_000_000_000)
             guard let config, !stopping else { return }
             if case .starting = state { return }
-            if await PortProbe.isHealthy(config.healthURL(port: config.port)) {
+            if await verifyOwnBackend(config) {
                 if case .running = state { return }
                 start()
                 return
@@ -136,37 +149,51 @@ final class BackendSupervisor: ObservableObject {
             reapOrphan(for: resolved)
             if stopping { return }
 
-            if await PortProbe.isHealthy(resolved.healthURL(port: resolved.requestedPort)) {
-                resolved.port = resolved.requestedPort
-                config = resolved
-                adopt(resolved)
-                return
+            if resolved.isPackaged {
+                try await ensurePackagedHome()
             }
+            if stopping { return }
 
-            guard let port = (0..<10).map({ resolved.requestedPort + $0 }).first(where: PortProbe.isFree) else {
-                fail("No free loopback port near \(resolved.requestedPort).")
+            // Fail closed: a packaged backend only ever uses a port from its own range. If the whole range is
+            // busy the launch fails; the configured default (8898) and any other listener are never reused.
+            guard let port = Self.candidatePorts(for: resolved).first(where: PortProbe.isFree) else {
+                fail("Every port in the assistant's range (\(BackendConfig.packagedBackendPorts)) is busy. Nothing was started.")
                 return
             }
             resolved.port = port
+            if resolved.isPackaged, let voice = pendingVoice {
+                resolved.voicePort = voice.port
+            }
             config = resolved
+            activeConfig = resolved
 
+            let token = Self.randomToken()
+            instanceToken = token
             if stopping { return }
-            try spawn(resolved)
+            try spawn(resolved, token: token)
             await waitForReady(resolved)
         } catch {
             fail(error.localizedDescription)
         }
     }
 
-    private func adopt(_ cfg: BackendConfig) {
-        dashboardURL = cfg.dashboardURL
-        state = .running(adopted: true)
-        lastMessage = "Using the assistant already running on port \(cfg.port). It keeps running when you quit."
-        generation += 1
-        startWatchdog()
+    /// Ports the app may use for the backend, in order. Packaged: only its own range. Source: a short run from the requested port.
+    static func candidatePorts(for cfg: BackendConfig) -> [Int] {
+        if cfg.isPackaged { return Array(BackendConfig.packagedBackendPorts) }
+        return (0..<10).map { cfg.requestedPort + $0 }
     }
 
-    private func spawn(_ cfg: BackendConfig) throws {
+    /// Packaged first launch. The app's own Hermes home is used directly. If a committed migration
+    /// exists, it is already there. If the legacy home exists and nothing was migrated yet, the copy is
+    /// NOT made here: that is an explicit user action (Settings or CLI, see --migrate-hermes), so a
+    /// double-click never reads or writes the legacy data. The legacy home is never run or written.
+    private func ensurePackagedHome() async throws {
+        let home = AppPaths.supportDirectory.appendingPathComponent("hermes", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: home.path)
+    }
+
+    private func spawn(_ cfg: BackendConfig, token: String) throws {
         rotateLogIfNeeded()
         let logPath = AppPaths.backendLog.path
         if !FileManager.default.fileExists(atPath: logPath) {
@@ -184,7 +211,8 @@ final class BackendSupervisor: ObservableObject {
         process.environment = cfg.childEnvironment()
         process.standardOutput = handle
         process.standardError = handle
-        process.standardInput = FileHandle.nullDevice
+        let channel = Pipe()
+        process.standardInput = channel
         process.terminationHandler = { [weak self] exited in
             let pid = exited.processIdentifier
             Task { @MainActor in self?.childExited(pid: pid) }
@@ -196,13 +224,32 @@ final class BackendSupervisor: ObservableObject {
         logHandle = handle
         startedAt = Date()
         writePidFile(childPID)
+
+        // The private launch channel: one JSON document, then EOF. The token authenticates this
+        // backend to the app; the key (if stored) is held in the backend's memory only.
+        var payload: [String: String] = ["instanceToken": token]
+        if let voice = pendingVoice {
+            payload["voiceToken"] = voice.token
+        }
+        if let key = (try? KeychainStore(service: "local.mypersonalassistant.app").get(account: "elevenlabs")) ?? nil,
+           !key.isEmpty {
+            payload["elevenlabsKey"] = key
+        }
+        let data = try JSONSerialization.data(withJSONObject: payload)
+        do {
+            try channel.fileHandleForWriting.write(contentsOf: data)
+        } catch {
+            process.terminate()
+            throw error
+        }
+        try? channel.fileHandleForWriting.close()
     }
 
     private func waitForReady(_ cfg: BackendConfig) async {
         let deadline = Date().addingTimeInterval(readinessTimeout)
         while Date() < deadline {
             if stopping || child == nil { return }
-            if await PortProbe.isHealthy(cfg.healthURL(port: cfg.port)) {
+            if await verifyOwnBackend(cfg) {
                 dashboardURL = cfg.dashboardURL
                 state = .running(adopted: false)
                 lastMessage = nil
@@ -216,6 +263,30 @@ final class BackendSupervisor: ObservableObject {
         guard child != nil else { return }
         await terminateChild(grace: 3)
         scheduleRestart(reason: "The backend did not become ready within \(Int(readinessTimeout)) seconds.")
+    }
+
+    /// True only for the backend this app launched: right runtime, expected Hermes home, and the
+    /// instance proof for this run's token. Source runs (no token) use the plain health check.
+    private func verifyOwnBackend(_ cfg: BackendConfig) async -> Bool {
+        guard cfg.isPackaged else {
+            return await PortProbe.isHealthy(cfg.healthURL(port: cfg.port))
+        }
+        // Identity by challenge on the port we chose, and the pid of the child we started. /healthz alone is
+        // never enough: it proves liveness, not who answered.
+        guard let token = instanceToken, childPID > 0 else { return false }
+        let base = URL(string: "http://127.0.0.1:\(cfg.port)")!
+        return await Identity.verify(base: base, token: token, scope: "backend:" + Self.fingerprint(cfg.hermesHome),
+                                     expectedPID: childPID)
+    }
+
+    /// Matches the backend's `_fingerprint`: first 16 hex digits of SHA-256 of the resolved path.
+    static func fingerprint(_ url: URL) -> String {
+        let digest = SHA256.hash(data: Data(url.resolvingSymlinksInPath().path.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined().prefix(16).description
+    }
+
+    static func randomToken() -> String {
+        (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
     }
 
     // MARK: - Child lifecycle
@@ -289,8 +360,8 @@ final class BackendSupervisor: ObservableObject {
     }
 
     private func healthTick() async {
-        guard let cfg = config, !stopping, case .running(let adopted) = state else { return }
-        if await PortProbe.isHealthy(cfg.healthURL(port: cfg.port)) {
+        guard let cfg = config, !stopping, case .running = state else { return }
+        if await verifyOwnBackend(cfg) {
             healthFailures = 0
             return
         }
@@ -303,16 +374,14 @@ final class BackendSupervisor: ObservableObject {
             await terminateChild(grace: 3)
             scheduleRestart(reason: "The backend stopped answering health checks.")
         } else {
-            scheduleRestart(reason: adopted
-                ? "The assistant running outside this app stopped answering."
-                : "The backend is not running.")
+            scheduleRestart(reason: "The backend is not running.")
         }
     }
 
     // MARK: - Pidfile and orphan recovery
 
-    /// Terminates a backend a previous run of this app started and then lost track of,
-    /// but only when the pid still runs our server script. A reused pid is left alone.
+    /// Terminates a backend a previous run of this app started and then lost track of, but only when the
+    /// pid still runs this bundle's server script. A reused pid, or any other process, is left alone.
     private func reapOrphan(for cfg: BackendConfig) {
         defer { removePidFile() }
         guard let text = try? String(contentsOf: AppPaths.backendPidFile, encoding: .utf8),
