@@ -1716,7 +1716,6 @@ function JobsPageInner() {
 
   return (
     <div className="relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,var(--accent-muted),transparent_28%),radial-gradient(circle_at_top_right,rgba(240,194,101,0.08),transparent_26%),linear-gradient(to_bottom,rgba(255,255,255,0.025),transparent_24%)]" />
       <div className="p-6 max-w-dashboard mx-auto space-y-5 animate-fade-in">
       {/* Header */}
       <Card padding="none" className="relative overflow-hidden border-border/70 bg-surface/80 backdrop-blur-xl shadow-card">

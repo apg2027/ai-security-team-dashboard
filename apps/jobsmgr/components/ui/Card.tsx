@@ -17,8 +17,8 @@ const paddingStyles = {
 };
 
 const variantStyles: Record<CardVariant, string> = {
-  flat: 'bg-surface/80 backdrop-blur-md border-border/80 shadow-card',
-  raised: 'bg-surface-raised/55 backdrop-blur-md border-border/60 shadow-raised',
+  flat: '[background:var(--card-bg)] backdrop-blur-md border-border shadow-card',
+  raised: '[background:var(--card-bg)] backdrop-blur-md border-border shadow-raised',
   glow: 'bg-surface-raised/60 backdrop-blur-md border-primary/30 shadow-[0_0_24px_var(--accent-muted)]',
 };
 

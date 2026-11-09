@@ -826,7 +826,7 @@ className="inline-flex items-center justify-center rounded-xl border border-bord
           </div>
         </>
       ) : (
-        <div className="pointer-events-auto absolute bottom-4 right-4">
+        <div className="pointer-events-auto absolute bottom-24 right-4">
           <button
             type="button"
             onClick={() => setOpen(true)}

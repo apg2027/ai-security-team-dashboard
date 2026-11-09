@@ -84,7 +84,7 @@ export function DiffViewer({ original, modified, showDiff }: DiffViewerProps) {
             return (
               <ins
                 key={idx}
-                className="bg-green-900/30 text-green-300 not-italic"
+                className="bg-success/30 text-success not-italic"
                 style={{ textDecoration: 'none', borderBottom: '1px solid rgba(34,197,94,0.5)' }}
               >
                 {seg.text}
@@ -116,7 +116,7 @@ export function DiffViewer({ original, modified, showDiff }: DiffViewerProps) {
           return (
             <ins
               key={idx}
-              className="bg-green-900/30 text-green-300 not-italic"
+              className="bg-success/30 text-success not-italic"
               style={{ textDecoration: 'underline', textDecorationColor: 'rgba(34,197,94,0.5)' }}
             >
               {seg.text}

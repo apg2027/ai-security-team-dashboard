@@ -7,7 +7,7 @@ interface KeywordSidebarProps {
 }
 
 const tierColors = {
-  direct: { bg: 'bg-green-900/30', text: 'text-green-400', border: 'border-green-700/50' },
+  direct: { bg: 'bg-success/30', text: 'text-success', border: 'border-success/50' },
   adjacent: { bg: 'bg-amber-900/30', text: 'text-amber-400', border: 'border-amber-700/50' },
   missing: { bg: 'bg-red-900/30', text: 'text-red-400', border: 'border-red-700/50' },
 };
@@ -33,7 +33,7 @@ export function KeywordSidebar({ analysis }: KeywordSidebarProps) {
 
   const coverageColor =
     coverage >= 70
-      ? 'bg-green-500'
+      ? 'bg-success'
       : coverage >= 40
       ? 'bg-amber-500'
       : 'bg-red-500';
@@ -55,7 +55,7 @@ export function KeywordSidebar({ analysis }: KeywordSidebarProps) {
           />
         </div>
         <div className="flex gap-3 mt-2">
-          <span className="text-xs text-green-400">{summary.direct} matched</span>
+          <span className="text-xs text-success">{summary.direct} matched</span>
           <span className="text-xs text-amber-400">{summary.adjacent} reframeable</span>
           <span className="text-xs text-red-400">{summary.missing} gaps</span>
         </div>

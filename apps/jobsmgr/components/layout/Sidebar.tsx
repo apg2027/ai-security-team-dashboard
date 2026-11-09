@@ -11,7 +11,6 @@ import { getProfile } from '@/lib/api';
 import { fetchBillingStatus } from '@/lib/billing';
 import type { BillingStatus } from '@/lib/billing';
 import type { UserProfile } from '@/lib/types';
-import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { LocaleSwitcher } from '@/components/ui/LocaleSwitcher';
 
 function IconDashboard({ className }: { className?: string }) {
@@ -279,9 +278,9 @@ export function Sidebar() {
     <>
       {/* Wordmark */}
       <div className="flex items-center justify-center px-4 py-8">
-        <Link href="/dashboard" className="text-base tracking-tighter" style={{ letterSpacing: '-0.04em' }}>
-          <span className="font-light text-text-secondary">Jobs</span>
-          <span className="font-extrabold text-text-primary">Mgr</span>
+        <Link href="/dashboard" className="font-serif text-base tracking-tighter" style={{ letterSpacing: '-0.04em' }}>
+          <span className="text-text-secondary">Jobs</span>
+          <span className="text-text-primary">Mgr</span>
         </Link>
       </div>
 
@@ -298,7 +297,7 @@ export function Sidebar() {
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'w-full flex flex-col items-center gap-2 px-1 py-3.5 rounded-lg',
-                'text-[10px] font-semibold uppercase tracking-[0.18em]',
+                'text-[9px] font-semibold uppercase tracking-[0.13em]',
                 'transition-all duration-200 ease-out-expo',
                 'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50',
                 active
@@ -319,7 +318,7 @@ export function Sidebar() {
             aria-current={pathname.startsWith('/admin') ? 'page' : undefined}
             className={cn(
               'w-full flex flex-col items-center gap-2 px-1 py-3.5 rounded-lg',
-              'text-[10px] font-semibold uppercase tracking-[0.18em] transition-all duration-200 ease-out-expo',
+              'text-[9px] font-semibold uppercase tracking-[0.13em] transition-all duration-200 ease-out-expo',
               pathname.startsWith('/admin')
                 ? 'text-primary bg-primary-muted shadow-sm scale-[1.01]'
                 : 'text-text-secondary hover:text-text-primary hover:bg-surface-raised'
@@ -344,7 +343,6 @@ export function Sidebar() {
 
       {/* Footer */}
       <div className="flex flex-col items-center px-2 py-7 gap-6">
-        <ThemeToggle />
         <LocaleSwitcher />
         {isAuthenticated && (
           <SidebarUserBlock profile={profile} />

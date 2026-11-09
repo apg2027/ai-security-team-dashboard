@@ -1,5 +1,8 @@
 import type { Config } from 'tailwindcss';
 
+// Tailwind can't apply an opacity like border-border/80 to a plain CSS variable and silently drops the class.
+const token = (name: string) => `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100%), transparent)`;
+
 const config: Config = {
   content: [
     './pages/**/*.{js,ts,jsx,tsx,mdx}',
@@ -9,39 +12,40 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: 'var(--bg)',
-        surface: 'var(--surface)',
-        'surface-raised': 'var(--surface-raised)',
-        'card-hover': 'var(--card-hover)',
-        'card-border': 'var(--border)',
-        border: 'var(--border)',
-        'border-subtle': 'var(--border-subtle)',
+        background: token('--bg'),
+        surface: token('--surface'),
+        'surface-raised': token('--surface-raised'),
+        'card-hover': token('--card-hover'),
+        'card-border': token('--border'),
+        border: token('--border'),
+        'border-subtle': token('--border-subtle'),
         primary: {
-          DEFAULT: 'var(--accent)',
-          hover: 'var(--accent-hover)',
-          muted: 'var(--accent-muted)',
-          foreground: 'var(--on-accent)',
+          DEFAULT: token('--accent'),
+          hover: token('--accent-hover'),
+          muted: token('--accent-muted'),
+          foreground: token('--on-accent'),
         },
-        'text-primary': 'var(--text-primary)',
-        'text-secondary': 'var(--text-secondary)',
-        'text-tertiary': 'var(--text-tertiary)',
-        success: 'var(--success)',
-        'success-muted': 'var(--success-muted)',
-        warning: 'var(--warning)',
-        'warning-muted': 'var(--warning-muted)',
-        danger: 'var(--danger)',
-        'danger-muted': 'var(--danger-muted)',
-        teal: 'var(--accent)',
-        'teal-muted': 'var(--accent-muted)',
+        'text-primary': token('--text-primary'),
+        'text-secondary': token('--text-secondary'),
+        'text-tertiary': token('--text-tertiary'),
+        success: token('--success'),
+        'success-muted': token('--success-muted'),
+        warning: token('--warning'),
+        'warning-muted': token('--warning-muted'),
+        danger: token('--danger'),
+        'danger-muted': token('--danger-muted'),
+        teal: token('--accent'),
+        'teal-muted': token('--accent-muted'),
         // Semantic aliases used across inner app pages
-        card: 'var(--surface)',
-        'border-default': 'var(--border)',
+        card: token('--surface'),
+        'border-default': token('--border'),
         // LinkedIn brand colour — legitimate use on LinkedIn-specific CTAs
         linkedin: '#0A66C2',
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
-        serif: ['var(--font-serif)', 'Poppins', 'system-ui', 'sans-serif'],
+        label: ['var(--font-label)', 'Montserrat', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-serif)', 'Space Grotesk', 'system-ui', 'sans-serif'],
         'noto-thai': ['var(--font-noto-thai)', 'sans-serif'],
       },
       fontSize: {
@@ -85,11 +89,11 @@ const config: Config = {
         none: '0px',
         sm: '4px',
         DEFAULT: '8px',
-        md: '12px',
-        lg: '16px',
-        xl: '20px',
-        '2xl': '24px',
-        '3xl': '32px',
+        md: '8px',
+        lg: '12px',
+        xl: '16px',
+        '2xl': '16px',
+        '3xl': '20px',
         full: '9999px',
       },
       boxShadow: {

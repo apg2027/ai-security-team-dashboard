@@ -6,6 +6,7 @@ import { SwRegistration } from '@/components/pwa/SwRegistration';
 import { SentryInit } from '@/components/SentryInit';
 import { CookieBanner } from '@/components/CookieBanner';
 import { ThemeProvider } from '@/components/ThemeProvider';
+import { HostThemeSync } from '@/components/HostThemeSync';
 import { BillingProvider } from '@/components/billing/BillingProvider';
 import { withBasePath } from '@/lib/paths';
 import './globals.css';
@@ -87,6 +88,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans bg-background text-text-primary min-h-screen">
         <ThemeProvider>
+          <HostThemeSync />
           <AuthProvider>
             <BillingProvider>
               <LocaleProvider>

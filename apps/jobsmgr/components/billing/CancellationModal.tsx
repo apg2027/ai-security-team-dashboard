@@ -37,13 +37,13 @@ export function CancellationModal({ onPause, onCancel, onClose }: CancellationMo
                 <h3 className="text-white font-semibold text-lg">Before you go…</h3>
                 <p className="text-white/60 text-sm mt-1">
                   Got interviews lined up? Pause your account for just{" "}
-                  <span className="text-purple-400 font-medium">$4.99/mo</span>. Your Kanban
+                  <span className="text-primary font-medium">$4.99/mo</span>. Your Kanban
                   board and saved jobs stay intact — resume anytime with one click.
                 </p>
               </div>
             </div>
             <div className="space-y-3">
-              <button onClick={onPause} className="w-full py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl font-semibold text-sm transition">
+              <button onClick={onPause} className="w-full py-3 bg-primary hover:bg-primary text-white rounded-xl font-semibold text-sm transition">
                 Pause for $4.99/mo
               </button>
               <button onClick={() => setStep("confirm_cancel")} className="w-full py-3 bg-white/5 hover:bg-white/10 text-white/60 rounded-xl text-sm transition">

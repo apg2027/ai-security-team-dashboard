@@ -807,7 +807,7 @@ export default function PipelinePage() {
           particleCount: status === 'offer_accepted' ? 150 : 80,
           spread:        status === 'offer_accepted' ? 70  : 50,
           origin: { y: 0.6 },
-          colors: ['#6366F1', '#8B5CF6', '#22C55E', '#F59E0B'],
+          colors: ['#D5B37B', '#72D7FF', '#FFE2A8', '#A6ECFF'],
         });
       }
 
@@ -941,7 +941,6 @@ export default function PipelinePage() {
 
   return (
     <div className="relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,var(--accent-muted),transparent_28%),radial-gradient(circle_at_top_right,rgba(240,194,101,0.06),transparent_26%),linear-gradient(to_bottom,rgba(255,255,255,0.025),transparent_22%)]" />
       <div className="p-6 space-y-5 animate-fade-in">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 flex-wrap">

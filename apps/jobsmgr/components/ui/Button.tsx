@@ -13,16 +13,16 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantStyles: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary-hover hover:shadow-md',
+  primary: 'bg-primary/10 text-primary border border-primary/50 hover:bg-primary/20 hover:border-primary/80',
   secondary: 'bg-surface text-text-primary border border-border shadow-sm hover:bg-surface-raised hover:border-primary/40',
   ghost: 'bg-transparent text-text-secondary hover:bg-surface-raised hover:text-text-primary',
   danger: 'bg-danger-muted text-danger border border-danger/20 hover:bg-danger/20',
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: 'px-4 py-1.5 text-xs rounded-md',
-  md: 'px-6 py-2.5 text-sm rounded-md',
-  lg: 'px-8 py-3.5 text-base rounded-md',
+  sm: 'px-4 py-1.5 text-[10px] leading-4 rounded-md',
+  md: 'px-6 py-2.5 text-[11px] leading-4 rounded-md',
+  lg: 'px-8 py-3.5 text-xs rounded-md',
 };
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -32,7 +32,7 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          'inline-flex items-center justify-center gap-2 font-semibold transition-all duration-150 active:scale-95',
+          'inline-flex items-center justify-center gap-2 font-label font-semibold uppercase tracking-[0.16em] transition-all duration-150 active:scale-95',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
           'disabled:opacity-50 disabled:pointer-events-none',
           variantStyles[variant],

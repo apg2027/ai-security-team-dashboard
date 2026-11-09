@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&family=Montserrat:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -122,6 +122,80 @@
     --ease-spring:     cubic-bezier(0.34, 1.56, 0.64, 1);
   }
 
+  /* ── Dashboard theme ──
+     Every colour derives from the five values below. HostThemeSync replaces them with the embedding
+     dashboard's live theme, so its presets and light/dark mode apply here; these are its default preset. */
+  :root {
+    --host-background: #090C14;
+    --host-foreground: #FFFFFF;
+    --host-hud: #72D7FF;
+    --host-dim: #9EB4C9;
+    --host-gold: #D5B37B;
+  }
+  :root,
+  [data-theme="light"],
+  [data-theme="dark"] {
+    --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --font-serif: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    --font-label: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+    --bg: var(--host-background);
+    --studio-sidebar: var(--host-background);
+    --studio-canvas: var(--host-background);
+    --surface: color-mix(in srgb, var(--host-foreground) 3%, var(--host-background));
+    --surface-raised: color-mix(in srgb, var(--host-foreground) 6%, var(--host-background));
+    --card-hover: color-mix(in srgb, var(--host-foreground) 8%, var(--host-background));
+    --card-bg:
+      linear-gradient(180deg, color-mix(in srgb, var(--host-foreground) 4.5%, transparent), color-mix(in srgb, var(--host-foreground) 1.25%, transparent)),
+      color-mix(in srgb, var(--host-background) 74%, transparent);
+    --text-primary: color-mix(in srgb, var(--host-foreground) 95%, var(--host-background));
+    --text-secondary: var(--host-dim);
+    --text-tertiary: color-mix(in srgb, var(--host-dim) 72%, var(--host-background));
+    --accent: var(--host-gold);
+    --accent-hover: color-mix(in srgb, var(--host-gold) 82%, var(--host-foreground));
+    --accent-muted: color-mix(in srgb, var(--host-gold) 12%, transparent);
+    --on-accent: var(--host-background);
+    --border: color-mix(in srgb, var(--host-foreground) 10%, transparent);
+    --border-subtle: color-mix(in srgb, var(--host-foreground) 5%, transparent);
+    /* The dashboard's language: gold for good, cyan for in progress, red only for failure. */
+    --success: var(--host-hud);
+    --success-muted: color-mix(in srgb, var(--host-hud) 12%, transparent);
+    --warning: var(--host-gold);
+    --warning-muted: color-mix(in srgb, var(--host-gold) 12%, transparent);
+    --danger: #FF5A4D;
+    --danger-muted: color-mix(in srgb, #FF5A4D 12%, transparent);
+    --score-high-bg: color-mix(in srgb, var(--host-gold) 16%, transparent);
+    --score-high-text: var(--host-gold);
+    --score-med-bg: color-mix(in srgb, var(--host-hud) 13%, transparent);
+    --score-med-text: var(--host-hud);
+    --score-low-bg: color-mix(in srgb, var(--host-dim) 12%, transparent);
+    --score-low-text: var(--host-dim);
+    --shadow-card: inset 0 1px 0 color-mix(in srgb, var(--host-foreground) 7%, transparent), 0 26px 50px -34px rgb(0 0 0 / .9);
+    --shadow-card-hover: inset 0 1px 0 color-mix(in srgb, var(--host-foreground) 9%, transparent), 0 26px 50px -30px rgb(0 0 0 / .9);
+    --shadow-raised: var(--shadow-card);
+    --shadow-float: 0 18px 44px -18px rgb(0 0 0 / .75);
+    --gradient-accent: linear-gradient(135deg, var(--host-gold), color-mix(in srgb, var(--host-gold) 55%, var(--host-hud)));
+    --glow-accent: 0 0 22px color-mix(in srgb, var(--host-gold) 28%, transparent);
+  }
+
+  h1, h2, h3, .font-serif {
+    font-family: var(--font-serif);
+    font-weight: 400 !important;
+    letter-spacing: -0.01em;
+  }
+  /* Small uppercase labels are Montserrat across the dashboard. It runs wider than Inter, so a touch smaller. */
+  .uppercase {
+    font-family: var(--font-label);
+    font-size: 0.92em;
+  }
+
+  /* The dashboard's light cards are frosted white with a soft shadow. */
+  [data-theme="light"] {
+    --card-bg: linear-gradient(180deg, rgb(255 255 255 / .78), rgb(255 255 255 / .55));
+    --shadow-card: inset 0 1px 0 rgb(255 255 255 / .9), 0 18px 40px -30px rgb(24 37 54 / .35);
+    --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / .9), 0 18px 40px -24px rgb(24 37 54 / .4);
+    --shadow-float: 0 18px 40px -18px rgb(24 37 54 / .3);
+  }
+
   html {
     scroll-behavior: smooth;
   }
@@ -156,7 +230,7 @@
     position: fixed; 
     top: -30%; left: 10%; 
     width: 70vw; height: 70vw;
-    background: radial-gradient(circle, rgba(147, 129, 255, 0.04) 0%, transparent 60%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--host-hud) 5%, transparent) 0%, transparent 60%);
     pointer-events: none; 
     z-index: 0;
   }
@@ -165,7 +239,7 @@
     position: fixed; 
     bottom: -20%; right: -10%; 
     width: 60vw; height: 60vw;
-    background: radial-gradient(circle, rgba(0, 229, 163, 0.04) 0%, transparent 60%);
+    background: radial-gradient(circle, color-mix(in srgb, var(--host-gold) 4%, transparent) 0%, transparent 60%);
     pointer-events: none; 
     z-index: 0;
   }

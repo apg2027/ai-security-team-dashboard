@@ -30,7 +30,7 @@ export function CoverLetterTab({
             type="button"
             onClick={onRegenerate}
             disabled={loading}
-            className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-purple-600/20 text-purple-400 hover:bg-purple-600/30 border border-purple-700/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-primary/20 text-primary hover:bg-primary/30 border border-primary/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? (
               <span className="flex items-center gap-1.5">
@@ -65,7 +65,7 @@ export function CoverLetterTab({
         <textarea
           value={body}
           onChange={(e) => onChange(e.target.value)}
-          className="w-full h-64 bg-background border border-border rounded-lg p-4 text-text-primary text-sm resize-y leading-relaxed focus:outline-none focus:ring-2 focus:ring-purple-500 placeholder:text-text-tertiary"
+          className="w-full h-64 bg-background border border-border rounded-lg p-4 text-text-primary text-sm resize-y leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary placeholder:text-text-tertiary"
           placeholder="Cover letter will appear here after analysis..."
           aria-label="Cover letter content"
         />

@@ -71,7 +71,7 @@ export function MetricsInterceptModal({ prompts, onSubmit, loading }: Props) {
                 disabled={loading}
                 className="w-full px-3 py-2 text-sm bg-surface-alt border border-border rounded-lg
                            text-text-primary placeholder:text-text-tertiary resize-none
-                           focus:outline-none focus:ring-2 focus:ring-purple-500
+                           focus:outline-none focus:ring-2 focus:ring-primary
                            disabled:opacity-50"
               />
             </div>
@@ -93,9 +93,9 @@ export function MetricsInterceptModal({ prompts, onSubmit, loading }: Props) {
             onClick={handleSubmit}
             disabled={loading}
             aria-busy={loading}
-            className="px-5 py-2 rounded-lg text-sm font-medium bg-purple-600 text-white
-                       hover:bg-purple-700 transition-colors focus:outline-none
-                       focus-visible:ring-2 focus-visible:ring-purple-500
+            className="px-5 py-2 rounded-lg text-sm font-medium bg-primary text-white
+                       hover:bg-primary transition-colors focus:outline-none
+                       focus-visible:ring-2 focus-visible:ring-primary
                        disabled:opacity-60 flex items-center gap-2"
           >
             {loading && (

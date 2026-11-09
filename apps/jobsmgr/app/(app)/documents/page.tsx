@@ -56,7 +56,7 @@ function getTypeColor(type: string): string {
     case 'cv':
       return 'bg-surface-raised text-text-secondary border-border';
     case 'tailored_cover_letter':
-      return 'bg-teal-500/20 text-teal-300 border-teal-500/30';
+      return 'bg-success/20 text-success border-success/30';
     case 'cover_letter':
       return 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30';
     case 'outreach':
@@ -64,7 +64,7 @@ function getTypeColor(type: string): string {
     case 'follow_up':
       return 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30';
     case 'thank_you':
-      return 'bg-green-500/20 text-green-300 border-green-500/30';
+      return 'bg-success/20 text-success border-success/30';
     default:
       return 'bg-gray-500/20 text-gray-300 border-gray-500/30';
   }
@@ -77,7 +77,7 @@ function getMaterialStatusColor(status?: string): string {
     case 'review':
       return 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30';
     case 'approved':
-      return 'bg-green-500/20 text-green-300 border-green-500/30';
+      return 'bg-success/20 text-success border-success/30';
     default:
       return 'bg-surface-raised text-text-secondary border-border';
   }
@@ -105,9 +105,9 @@ function getAppStatusColor(status: string): string {
     case 'interviewing':
       return 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30';
     case 'negotiation':
-      return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+      return 'bg-success/20 text-success border-success/30';
     case 'offer_accepted':
-      return 'bg-green-500/20 text-green-300 border-green-500/30';
+      return 'bg-success/20 text-success border-success/30';
     case 'rejected':
       return 'bg-red-500/20 text-red-300 border-red-500/30';
     case 'withdrawn':

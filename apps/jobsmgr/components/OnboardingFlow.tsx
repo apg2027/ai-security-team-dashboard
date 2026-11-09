@@ -61,10 +61,10 @@ function DiscoverVisual() {
                 initial={{ width: 0 }}
                 animate={{ width: `${j.score}%` }}
                 transition={{ delay: 0.55 + i * 0.22, duration: 0.45 }}
-                className="h-full rounded-full bg-emerald-400"
+                className="h-full rounded-full bg-success"
               />
             </div>
-            <span className="min-w-[22px] text-right text-[11px] font-bold tabular-nums text-emerald-400">{j.score}</span>
+            <span className="min-w-[22px] text-right text-[11px] font-bold tabular-nums text-success">{j.score}</span>
           </div>
         </motion.div>
       ))}
@@ -87,7 +87,7 @@ function TrackVisual() {
     { label: 'Offer',     accent: false, cards: [{ w: 65, w2: 40 }] },
   ];
   return (
-    <div className="relative flex h-full w-full gap-2.5 overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-violet-950/50 p-4">
+    <div className="relative flex h-full w-full gap-2.5 overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-primary/50 p-4">
       <div className="pointer-events-none absolute inset-0" style={DOT_GRID} />
       {columns.map((col, ci) => (
         <motion.div

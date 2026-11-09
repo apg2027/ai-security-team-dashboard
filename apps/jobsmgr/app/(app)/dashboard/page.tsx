@@ -152,7 +152,7 @@ function PipelineOverview({ summary, loading }: { summary: AnalyticsSummary; loa
     { key: 'applied', label: 'Applied', color: 'from-primary to-primary-hover shadow-primary/20' },
     { key: 'screening', label: 'Screening', color: 'from-cyan-500 to-blue-500 shadow-cyan-500/20' },
     { key: 'interviewing', label: 'Interviewing', color: 'from-warning to-amber-500 shadow-warning/20' },
-    { key: 'offered', label: 'Offer', color: 'from-success to-emerald-500 shadow-success/20' },
+    { key: 'offered', label: 'Offer', color: 'from-success to-success shadow-success/20' },
     { key: 'rejected', label: 'Rejected', color: 'from-danger to-rose-600 shadow-danger/20' },
   ];
 
@@ -718,7 +718,6 @@ export default function DashboardPage() {
 
   return (
     <div className="relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,var(--accent-muted),transparent_30%),radial-gradient(circle_at_top_right,rgba(6,182,212,0.08),transparent_28%),linear-gradient(to_bottom,rgba(255,255,255,0.03),transparent_20%)]" />
       <div className="p-6 max-w-[1240px] mx-auto space-y-6 animate-fade-in">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Main Habit & Progress Hub (Full Width Top) */}

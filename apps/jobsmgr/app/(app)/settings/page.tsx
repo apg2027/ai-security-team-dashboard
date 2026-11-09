@@ -340,7 +340,6 @@ export default function SettingsPage() {
 
   return (
     <div className="relative overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top_left,var(--accent-muted),transparent_30%),radial-gradient(circle_at_top_right,rgba(240,194,101,0.07),transparent_28%),linear-gradient(to_bottom,rgba(255,255,255,0.025),transparent_22%)]" />
       <div className="p-6 max-w-dashboard mx-auto space-y-6 animate-fade-in">
       <Card padding="none" className="relative overflow-hidden border-border/70 bg-surface/80 backdrop-blur-xl shadow-card">
         <div className="absolute inset-0 bg-[linear-gradient(135deg,var(--accent-muted),transparent_40%,rgba(240,194,101,0.06))]" />

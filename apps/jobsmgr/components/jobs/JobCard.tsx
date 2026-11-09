@@ -14,9 +14,9 @@ export const SOURCE_CONFIG: Record<string, { label: string; className: string }>
   theirstack: { label: 'TheirStack', className: 'bg-primary-muted text-primary border-primary/20' },
   linkedin: { label: 'LinkedIn', className: 'js-brand-blue bg-blue-500/10 text-blue-600 border-blue-500/20' },
   indeed: { label: 'Indeed', className: 'bg-primary-muted text-primary border-primary/20' },
-  glassdoor: { label: 'Glassdoor', className: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20' },
-  adzuna: { label: 'Adzuna', className: 'bg-teal-500/10 text-teal-600 border-teal-500/20' },
-  jooble: { label: 'Jooble', className: 'bg-violet-500/10 text-violet-600 border-violet-500/20' },
+  glassdoor: { label: 'Glassdoor', className: 'bg-success/10 text-success border-success/20' },
+  adzuna: { label: 'Adzuna', className: 'bg-success/10 text-success border-success/20' },
+  jooble: { label: 'Jooble', className: 'bg-primary/10 text-primary border-primary/20' },
   remote_ok: { label: 'RemoteOK', className: 'bg-orange-500/10 text-orange-600 border-orange-500/20' },
 };
 
