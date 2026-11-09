@@ -1938,16 +1938,26 @@ let ptt = { rec: null, listening: false, said: "", busy: false, latched: false,
              abort: false,      // conversation ended while a reply was in flight: do not speak it
              replyTurn: 0, finishReply: null, chatAbort: null,
              heard: false,      // this turn has picked up actual speech
+             saidFinal: false,  // the recogniser has closed the latest phrase
+             silenceWaitMs: null,
              lastVoiceAt: 0, turnStartedAt: 0, watch: null };
 
 /* How long a pause has to be before it counts as "I am done".
 
    This is the number a user will feel most, and it has history: recognition used to run with
    continuous=false, which cut the turn at the FIRST pause: the moment you paused for breath it
-   cut the audio and sent what it had. That was ~0.5s and mid-sentence. 2.2s is longer than a
-   thinking pause and shorter than an awkward wait. Tapping still sends instantly, so being
-   wrong here costs a tap, never a sentence. */
-const CONVO_SILENCE_MS = 2200;
+   cut the audio and sent what it had. That was ~0.5s and mid-sentence. A single 2.2s wait fixed
+   that but added 2.2s to every reply, so the wait now depends on what was said. It is measured
+   from the recogniser's last update, which itself lands a little after the last word. */
+const CONVO_SILENCE_MS = 2200;              // mid-thought, or no transcript to judge
+const CONVO_SILENCE_FINISHED_MS = 800;      // the recogniser closed the phrase, or it ends in . ? !
+const CONVO_SILENCE_UNSURE_MS = 1400;       // the words look complete but are still provisional
+const CONVO_TRAILING_WORD = /\b(and|or|but|so|because|if|then|the|a|an|to|of|for|with|from|in|on|at|my|your|is|are|was|that|um|uh|er|like)$/i;
+function convoSilenceMs(text, phraseFinal) {
+  const said = String(text || "").trim();
+  if (!said || CONVO_TRAILING_WORD.test(said.replace(/[.,!?;:…]+$/, ""))) return CONVO_SILENCE_MS;
+  return phraseFinal || /[.?!]$/.test(said) ? CONVO_SILENCE_FINISHED_MS : CONVO_SILENCE_UNSURE_MS;
+}
 const CONVO_IDLE_MS    = 30000;   // heard nothing at all: close the mic rather than sit open
 const CONVO_VOICE_LVL  = 0.055;   // scenario 3 only, where there are no interim results
 
@@ -2614,7 +2624,9 @@ function convoTick() {
   if (VOICE_CFG.input_mode !== "browser" && convoLevel() > CONVO_VOICE_LVL) {
     ptt.heard = true; ptt.lastVoiceAt = now;
   }
-  if (VOICE_CFG.interaction_mode === "hands_free" && ptt.heard && now - ptt.lastVoiceAt > CONVO_SILENCE_MS) {
+  const silenceMs = VOICE_CFG.input_mode === "browser" ? convoSilenceMs(ptt.said, ptt.saidFinal) : CONVO_SILENCE_MS;
+  if (VOICE_CFG.interaction_mode === "hands_free" && ptt.heard && now - ptt.lastVoiceAt > silenceMs) {
+    ptt.silenceWaitMs = silenceMs;
     convoDisarm();
     ptt.latched = false;
     pttStop();                       // deliberate stop: onend sends what it heard
@@ -2822,7 +2834,7 @@ function watchSpokenInterrupt(restarts = 0, localOnly = true) {
   } catch (e) { fallbackToConfiguredInput() || stopInterruptRecognition(); }
 }
 
-async function streamVoiceReply(who, text, signal, onDelta, onTiming) {
+async function streamVoiceReply(who, text, signal, onDelta, onTiming, onTool) {
   const payload = JSON.stringify({ agent: who, text });
   const response = await fetch('/api/chat/stream', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal,
@@ -2845,6 +2857,7 @@ async function streamVoiceReply(who, text, signal, onDelta, onTiming) {
     if (!kind || !data) return;
     const value = JSON.parse(data);
     if (kind === 'delta') onDelta(value.text || '');
+    else if (kind === 'tool') { if (onTool) onTool(value.phrase || ''); }
     else if (kind === 'done') { reply = value.reply || ''; if (onTiming) onTiming(value.timing); }
     else if (kind === 'approval') {
       const choice = window.JarvisApprovalCenter
@@ -2901,6 +2914,18 @@ function firstVoiceSentence(text) {
   return '';
 }
 
+// The few fixed "Checking your calendar." lines come back often, so render each only once.
+const TOOL_PHRASE_AUDIO = new Map();
+function fetchToolPhrase(text, who) {
+  const key = [who, VOICE.speed, text].join('|');
+  if (!TOOL_PHRASE_AUDIO.has(key)) {
+    const pending = fetchSpeech(text, who);
+    TOOL_PHRASE_AUDIO.set(key, pending);
+    pending.catch(() => TOOL_PHRASE_AUDIO.delete(key));
+  }
+  return TOOL_PHRASE_AUDIO.get(key);
+}
+
 // One cancellable playback queue for the whole streamed turn. Keep at most two
 // synthesis requests ahead of playback so long answers do not flood the provider.
 function createVoiceQueue(who, signal, current, reveal, timing) {
@@ -2909,6 +2934,7 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
   const turn = ++VOICE.turn;
   const entries = [];
   let offset = 0, source = '', cursor = 0, finished = false, cancelled = false, wake = null;
+  let phraseUsed = false, answering = false;
   const active = () => !cancelled && !signal.aborted && current() && VOICE.turn === turn;
   const notify = () => { if (wake) { const done = wake; wake = null; done(); } };
   const cancel = () => { cancelled = true; notify(); };
@@ -2919,9 +2945,11 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
       const entry = entries[i];
       if (entry.pending || !active()) continue;
       const at = performance.now();
-      if (timing.first_synthesis_ms === undefined) timing.first_synthesis_ms = at - timing.started;
-      entry.pending = fetchSpeech(entry.text, who).then(blob => {
-        if (i === 0 && timing.first_audio_ready_ms === undefined) {
+      // A tool phrase is cover for a wait, so the timings below stay about the answer itself.
+      const firstAnswer = !entry.phrase && entries.find(item => !item.phrase) === entry;
+      if (firstAnswer && timing.first_synthesis_ms === undefined) timing.first_synthesis_ms = at - timing.started;
+      entry.pending = (entry.phrase ? fetchToolPhrase : fetchSpeech)(entry.text, who).then(blob => {
+        if (firstAnswer && timing.first_audio_ready_ms === undefined) {
           timing.first_audio_ready_ms = performance.now() - timing.started;
           timing.first_synthesis_duration_ms = performance.now() - at;
         }
@@ -2930,16 +2958,26 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
       entry.pending.catch(() => {});
     }
   };
-  const enqueue = text => {
+  const enqueue = (text, phrase = false) => {
     if (!text.trim() || !active()) return;
     if (!entries.length) {
       ptt.speaking = true;
-      pttState('', '');
       watchSpokenInterrupt();
     }
-    entries.push({ text });
+    if (!phrase && !answering) {
+      answering = true;
+      pttState('', '');
+    }
+    entries.push({ text, phrase });
     prefetch();
     notify();
+  };
+  // Covers the silence before a first tool only: once per turn, never over words already coming.
+  const toolStarted = text => {
+    if (phraseUsed || entries.length || source.trim() || !text || !active()) return;
+    phraseUsed = true;
+    timing.tool_phrase_ms = performance.now() - timing.started;
+    enqueue(text, true);
   };
   const feed = (text, final = false) => {
     if (!active()) return;
@@ -2951,6 +2989,7 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
         // any complete sentences already queued from its unchanged prefix.
         let remainder = next;
         for (const entry of entries) {
+          if (entry.phrase) continue;
           if (!remainder.startsWith(entry.text)) break;
           remainder = remainder.slice(entry.text.length).trimStart();
         }
@@ -2992,12 +3031,12 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
           VOICE.ok = false;
         }
         if (!active()) return;
-        reveal(entries.slice(0, cursor + 1).map(item => item.text).join(' '));
+        if (!entry.phrase) reveal(entries.slice(0, cursor + 1).filter(item => !item.phrase).map(item => item.text).join(' '));
         rememberSpokenText(entry.text);
         if (blob) {
           VOICE.ok = true;
           await playBlob(blob, () => {
-            if (timing.first_playback_ms === undefined) timing.first_playback_ms = performance.now() - timing.started;
+            if (!entry.phrase && timing.first_playback_ms === undefined) timing.first_playback_ms = performance.now() - timing.started;
           });
         } else await speakBrowser(entry.text);
         cursor++;
@@ -3009,7 +3048,7 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
     }
   })();
   done.catch(() => {});
-  return { feed, async finish(text) { feed(text, true); finished = true; notify(); await done; } };
+  return { feed, toolStarted, async finish(text) { feed(text, true); finished = true; notify(); await done; } };
 }
 
 function pttSend(text) {
@@ -3043,8 +3082,10 @@ function pttSend(text) {
   const timing = { started: performance.now(), input_mode: VOICE_CFG.input_mode,
     pause_wait_ms: ptt.heard && ptt.lastVoiceAt
       ? Math.max(0, Date.now() - ptt.lastVoiceAt - (ptt.transcriptionMs || 0)) : null,
+    silence_wait_ms: ptt.silenceWaitMs,
     transcription_ms: ptt.transcriptionMs ?? null };
   ptt.transcriptionMs = null;
+  ptt.silenceWaitMs = null;
   let partial = '';
   const speech = createVoiceQueue(who, controller.signal, current, (spoken) => {
     if (!agentEntry) {
@@ -3059,7 +3100,8 @@ function pttSend(text) {
     partial += delta;
     speech.feed(partial);
   };
-  streamVoiceReply(who, text, controller.signal, onDelta, backend => { timing.backend = backend; }).then(async (reply) => {
+  const onTool = (phrase) => { if (current()) speech.toolStarted(phrase); };
+  streamVoiceReply(who, text, controller.signal, onDelta, backend => { timing.backend = backend; }, onTool).then(async (reply) => {
     if (!current()) return;
     const clean = (reply || '').trim() || '(no reply)';
     if (!agentEntry) {
@@ -3082,6 +3124,11 @@ function pttSend(text) {
       if (!timing.outcome) timing.outcome = controller.signal.aborted ? 'cancelled' : 'failed';
       const { started, ...record } = timing;
       window.__jarvisVoiceTimings = [...(window.__jarvisVoiceTimings || []), record].slice(-50);
+      // Measurement must never disturb the conversation, so any failure here is ignored.
+      try {
+        fetch('/api/voice/timing', { method: 'POST', keepalive: true,
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) }).catch(() => {});
+      } catch (error) { /* measurement only */ }
       if (ptt.chatAbort === controller) ptt.chatAbort = null;
       if (!current()) return;
       stopInterruptRecognition();
@@ -3226,6 +3273,7 @@ function pttStart(keepReply, capture = null) {
     // second tap ends it now.
     rec.continuous = true;
     ptt.said = "";
+    ptt.saidFinal = false;
     ptt.finalText = "";
     ptt.stopping = false;
     ptt.restarts = 0;
@@ -3250,6 +3298,7 @@ function pttStart(keepReply, capture = null) {
       const pieces = [...results.entries()].sort((a, b) => a[0] - b[0]).map((item) => item[1]);
       ptt.finalText = [completedText, ...pieces.filter((item) => item.final).map((item) => item.text)].filter(Boolean).join(" ");
       ptt.said = [completedText, ...pieces.map((item) => item.text)].filter(Boolean).join(" ");
+      ptt.saidFinal = pieces.length > 0 && pieces[pieces.length - 1].final;
       if (ptt.said) {
         ptt.heard = true;
         ptt.lastVoiceAt = Date.now();   // this IS the silence detector for scenarios 1 and 2
@@ -4406,6 +4455,16 @@ function applyState(d) {
          connection goes dim now; a connection still waiting on its first reading says so. */
       const pending = !!cap.connected && !has;
       el.textContent = has ? String(cap.count) : (pending ? "loading" : "\u2014");
+      const perAccount = has && Array.isArray(cap.accounts) && cap.accounts.length > 1
+        ? cap.accounts.map((a) => `${a.count}${a.partial ? "+" : ""} ${a.label}`) : [];
+      el.classList.toggle("multi", perAccount.length > 0);
+      if (perAccount.length) {
+        el.replaceChildren(...perAccount.map((text) => {
+          const line = document.createElement("span");
+          line.textContent = text;
+          return line;
+        }));
+      }
       const chip = el.closest(".chip");
       if (!chip) return;
       chip.classList.toggle("off", !cap.connected);
@@ -4422,7 +4481,7 @@ function applyState(d) {
       } else if (name === "mail") {
         // "partial" means we stopped counting, so the figure is a floor and must not pretend
         // to be exact.
-        tip = `${cap.count}${cap.partial ? "+" : ""} unread in inbox`;
+        tip = perAccount.length ? `Unread in inbox: ${perAccount.join(", ")}` : `${cap.count}${cap.partial ? "+" : ""} unread in inbox`;
       } else {
         tip = cap.count === 1 ? "1 upcoming meeting in the next 7 days" : `${cap.count}${cap.partial ? "+" : ""} upcoming meetings in the next 7 days`;
         if (cap.next && cap.next.at) {
@@ -4629,11 +4688,15 @@ function chipRows(kind) {
     const items = cap.items || [];
     if (!cap.connected) return { title: "Mail", note: cap.reason || "not connected", rows: [] };
     if (!items.length) return { title: "Mail", note: "nothing unread in your inbox", rows: [] };
+    const accountOrder = (cap.accounts || []).map((a) => a.label);
+    const split = accountOrder.length > 1;
+    const listed = split ? [...items].sort((a, b) => accountOrder.indexOf(a.account_label) - accountOrder.indexOf(b.account_label)) : items;
     return {
       title: `Unread in inbox${cap.capped ? ` · showing ${items.length} of ${cap.count}` : ""}`,
       note: cap.age_min != null ? `checked ${cap.age_min < 1 ? "just now" : Math.round(cap.age_min) + " min ago"}` : "",
-      rows: items.map((m) => ({
-        when: fmtTime(m.at), who: m.account_label ? `${m.account_label} · ${m.from}` : m.from, what: m.subject, sub: m.snippet, href: m.url,
+      rows: listed.map((m) => ({
+        group: split ? m.account_label : undefined,
+        when: fmtTime(m.at), who: m.from, what: m.subject, sub: m.snippet, href: m.url,
         // subjects are ellipsised in the row, so the tooltip carries the full one
         tip: m.addr ? `${m.subject}\n${m.addr}` : m.subject,
       })),

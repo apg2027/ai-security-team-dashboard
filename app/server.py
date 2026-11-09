@@ -86,6 +86,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -1226,6 +1227,10 @@ def _cap(kind, cache, payload, age):
         "last_attempt_at": payload.get("last_attempt_at"),
         "last_success_at": payload.get("last_success_at") or cache.get("checked_at"),
         "superseded": bool(payload.get("superseded")),
+        # one entry per account when there are several, so each can be shown on its own
+        "accounts": [{"label": str(label)[:30], "count": entry.get("unread" if kind == "mail" else "week") or 0,
+                      "partial": bool(entry.get("partial"))}
+                     for label, entry in (payload.get("by_account") or {}).items() if isinstance(entry, dict)],
         "coverage": [{"name": str(source.get("name") or key)[:120],
                       "state": str(source.get("refresh_state") or "unknown")[:30],
                       "partial": bool(source.get("partial")),
@@ -3214,25 +3219,53 @@ _voice_approvals = {}
 _voice_approval_lock = threading.Lock()
 
 
-def _voice_api_key(member):
-    # The packaged app runs no gateway, so whatever answers on the API port belongs to another Hermes install.
-    # Its copied key would be accepted there. No key means every turn uses the app's own bundled Hermes.
-    if os.environ.get("MPA_RUNTIME") == "packaged":
-        return ""
+def _env_file_value(home, wanted):
     try:
-        for line in (Path(member['home']) / '.env').read_text().splitlines():
+        for line in (Path(home) / '.env').read_text().splitlines():
             name, sep, value = line.partition('=')
-            if sep and name.strip() == 'API_SERVER_KEY':
+            if sep and name.strip() == wanted:
                 return value.strip().strip("\"'")
     except OSError:
         pass
-    return os.environ.get('API_SERVER_KEY', '').strip() if member['key'] == 'default' else ''
+    return ''
+
+
+# GatewaySupervisor.swift picks from this range and rewrites the port and keys at every gateway launch.
+PACKAGED_GATEWAY_PORTS = range(8931, 8941)
+
+
+def _packaged_gateway_port():
+    """The port of this app's own gateway API, or None when it has none."""
+    if os.environ.get("MPA_GATEWAY") != "1" or not os.environ.get("MPA_RUNTIME_ROOT"):
+        return None
+    try:
+        port = int(_env_file_value(HERMES_HOME, 'API_SERVER_PORT'))
+    except ValueError:
+        return None
+    return port if port in PACKAGED_GATEWAY_PORTS else None
+
+
+def _voice_api_key(member):
+    # A packaged home starts with keys copied from another Hermes install, whose API would accept them. Only a
+    # port the app assigned means the key in this home is the app's own; without one, turns use the bundled CLI.
+    if os.environ.get("MPA_RUNTIME") == "packaged" and _packaged_gateway_port() is None:
+        return ""
+    return _env_file_value(member['home'], 'API_SERVER_KEY') or (
+        os.environ.get('API_SERVER_KEY', '').strip() if member['key'] == 'default' else '')
 
 
 def _voice_api_url(member, path):
-    base = os.environ.get('HERMES_API_BASE_URL', 'http://127.0.0.1:8642').rstrip('/')
+    port = _packaged_gateway_port() if os.environ.get("MPA_RUNTIME") == "packaged" else None
+    base = f'http://127.0.0.1:{port}' if port else os.environ.get('HERMES_API_BASE_URL', 'http://127.0.0.1:8642').rstrip('/')
     prefix = '' if member['key'] == 'default' else '/p/' + urllib.parse.quote(member['key'], safe='')
     return base + prefix + path
+
+
+def _voice_api_opener():
+    """Packaged: open requests only to the app's own gateway. Source runs keep using urllib directly."""
+    import voice_runtime
+    port = _packaged_gateway_port() if os.environ.get("MPA_RUNTIME") == "packaged" else None
+    return voice_runtime.proven_opener(port, voice_runtime.gateway_command(os.environ["MPA_RUNTIME_ROOT"])) if port else None
 
 
 def stream_agent_turn(member, text):
@@ -3249,7 +3282,7 @@ def stream_agent_turn(member, text):
         return
     events = voice_runtime.session_events(_voice_api_url(member,
         '/api/sessions/' + urllib.parse.quote(session_id, safe='') + '/chat/stream'), key, text,
-        timeout=CHAT_TIMEOUT_SECONDS)
+        timeout=CHAT_TIMEOUT_SECONDS, instructions=voice_runtime.VOICE_INSTRUCTION, opener=_voice_api_opener())
     tokens = []
     try:
         for kind, data in events:
@@ -3279,6 +3312,7 @@ def stream_agent_turn(member, text):
 
 def _stream_cli_agent_turn(member, text, prepared=None):
     """Yield safe voice-turn events from the same Hermes profile and session as chat/send."""
+    import voice_runtime
     if prepared is None:
         session_id, _ = newest_session(member)
         if session_id and not session_uses_profile_model(member, session_id):
@@ -3300,6 +3334,8 @@ def _stream_cli_agent_turn(member, text, prepared=None):
     env = dict(os.environ)
     env.setdefault("HERMES_HOME", str(HERMES_HOME))
     env["HERMES_ACCEPT_HOOKS"] = "1"
+    env["HERMES_EPHEMERAL_SYSTEM_PROMPT"] = voice_runtime.VOICE_INSTRUCTION
+    env["HERMES_STREAM_STALE_TIMEOUT"] = voice_runtime.STALL_RETRY_SECONDS
     with tempfile.TemporaryFile(mode="w+t") as stderr:
         try:
             proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=stderr,
@@ -3341,6 +3377,8 @@ def _stream_cli_agent_turn(member, text, prepared=None):
                     if first_ms is None:
                         first_ms = round((time.monotonic() - started) * 1000)
                     yield "delta", {"text": event["text"]}
+                elif event.get("type") == "tool_use":
+                    yield "tool", {"phrase": voice_runtime.tool_phrase(event.get("name"), event.get("input"))}
                 elif event.get("type") == "result":
                     final = event
             try:
@@ -4234,6 +4272,53 @@ def el_say(text, key, voice_id):
     return body, ctype or "audio/mpeg", None
 
 
+GOOGLE_TTS_HOST = "texttospeech.googleapis.com"
+GOOGLE_TTS_IDLE_SECONDS = 60     # older connections may have been dropped silently, so do not reuse them
+GOOGLE_TTS_MAX_IDLE = 3          # the voice queue renders at most two sentences ahead
+_google_tts_idle = []
+_google_tts_idle_lock = threading.Lock()
+
+
+def _google_tts_connection():
+    """A recently used connection if one is free, else None. Stale ones are closed on the way past."""
+    with _google_tts_idle_lock:
+        while _google_tts_idle:
+            connection, used_at = _google_tts_idle.pop()
+            if time.monotonic() - used_at <= GOOGLE_TTS_IDLE_SECONDS:
+                return connection
+            connection.close()
+    return None
+
+
+def _google_tts_post(payload, key):
+    """POST one synthesis, keeping the TLS connection for the next sentence. Returns (status, body).
+
+    Synthesis changes nothing on Google's side, so a reused connection that has died is retried once
+    on a new one."""
+    headers = {"Content-Type": "application/json", "X-Goog-Api-Key": key}
+    for attempt in (1, 2):
+        reused = _google_tts_connection() if attempt == 1 else None
+        connection = reused or http.client.HTTPSConnection(GOOGLE_TTS_HOST, timeout=20)
+        try:
+            connection.request("POST", "/v1/text:synthesize", body=payload, headers=headers)
+            response = connection.getresponse()
+            body = response.read()
+        except (OSError, http.client.HTTPException):
+            connection.close()
+            if reused is not None:
+                continue
+            raise
+        keep = not response.will_close
+        if keep:
+            with _google_tts_idle_lock:
+                keep = len(_google_tts_idle) < GOOGLE_TTS_MAX_IDLE
+                if keep:
+                    _google_tts_idle.append((connection, time.monotonic()))
+        if not keep:
+            connection.close()
+        return response.status, body
+
+
 def google_say(text, voice_id):
     import base64
     key = _google_tts_key()
@@ -4243,11 +4328,11 @@ def google_say(text, voice_id):
     payload = json.dumps({"input": {"text": text},
                           "voice": {"languageCode": "-".join(voice_id.split("-")[:2]), "name": voice_id},
                           "audioConfig": {"audioEncoding": "MP3"}}).encode()
-    request = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize",
-        data=payload, headers={"Content-Type": "application/json", "X-Goog-Api-Key": key})
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            audio = base64.b64decode(json.loads(response.read()).get("audioContent", ""))
+        status, body = _google_tts_post(payload, key)
+        if status >= 400:
+            return None, None, f"Google Cloud TTS failed: HTTP {status}"
+        audio = base64.b64decode(json.loads(body).get("audioContent", ""))
         return (audio, "audio/mpeg", None) if audio else (None, None, "Google returned no audio")
     except Exception as exc:
         return None, None, f"Google Cloud TTS failed: {type(exc).__name__}"
@@ -6065,10 +6150,11 @@ class Handler(BaseHTTPRequestHandler):
                 '/v1/runs/' + urllib.parse.quote(str(run_id), safe='') + '/approval'),
                 data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json',
                 'Authorization': 'Bearer ' + _voice_api_key(member)}, method='POST')
+            import voice_runtime
             try:
-                with urllib.request.urlopen(request, timeout=20) as response:
+                with (_voice_api_opener() or urllib.request.urlopen)(request, timeout=20) as response:
                     response.read()
-            except (OSError, urllib.error.URLError):
+            except (OSError, urllib.error.URLError, voice_runtime.Unavailable):
                 self._send(502, {'error': 'Hermes could not resolve the approval'})
                 return
             self._send(200, {'ok': True})
@@ -6234,6 +6320,25 @@ class Handler(BaseHTTPRequestHandler):
             # small wrongness that makes the whole thing feel untrustworthy.
             threading.Thread(target=pregenerate_greetings, daemon=True).start()
             self._send(200, voice_config_payload())
+            return
+
+        if path == "/api/voice/timing":
+            body, problem = self._read_body()
+            if problem:
+                self._send(400, {"error": problem})
+                return
+            try:
+                record = json.loads(body.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                self._send(400, {"error": "invalid JSON"})
+                return
+            import voice_runtime
+            try:
+                voice_runtime.append_timing(DATA_DIR / "voice-timings.jsonl", record)
+            except OSError:
+                self._send(500, {"error": "could not save the timing"})
+                return
+            self._send(200, {"ok": True})
             return
 
         if path == "/api/voice":

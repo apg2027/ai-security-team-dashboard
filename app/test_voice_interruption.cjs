@@ -119,7 +119,7 @@ function environment(options = {}) {
         const message = JSON.parse(init.body).text;
         return Promise.resolve({ ok: true, text: async () => options.replyText || `Reply to ${message}.` });
       }
-      if (url === '/api/chat/voice-approval') return Promise.resolve({ ok: true });
+      if (url === '/api/chat/voice-approval' || url === '/api/voice/timing') return Promise.resolve({ ok: true });
       if (url === '/api/voice') {
         const requestNumber = ++voiceRequests;
         return Promise.resolve({
@@ -143,6 +143,7 @@ function environment(options = {}) {
   vm.runInContext(source.slice(start, end) + `
     globalThis.voiceTest = {ptt, VS, VOICE, config: VOICE_CFG, send: pttSend,
       end: convoEnd, stop: voiceStop, browserSpeech: speakBrowser, tick: convoTick,
+      silenceMs: convoSilenceMs,
       get logs() {return CHAT_LOG;}};
   `, context, { filename: 'script.js:voice' });
   const state = context.voiceTest;
@@ -204,6 +205,76 @@ test('streaming voice starts the first sentence before Hermes finishes the reply
   assert.equal(typeof timing.first_text_ms, 'number');
   assert.equal(typeof timing.first_playback_ms, 'number');
   assert.equal('text' in timing, false, 'timing records contain no transcript');
+});
+
+test('the silence wait follows how finished the words sound', () => {
+  const { silenceMs } = environment().state;
+  assert.equal(silenceMs('what is on my calendar today', true), 800, 'recogniser closed the phrase');
+  assert.equal(silenceMs('what is on my calendar today?', false), 800, 'ends in punctuation');
+  assert.equal(silenceMs('what is on my calendar today', false), 1400, 'still provisional');
+  assert.equal(silenceMs('check my calendar and', true), 2200, 'trailing word means mid-thought');
+  assert.equal(silenceMs('I want to.', false), 2200, 'punctuation does not hide a trailing word');
+  assert.equal(silenceMs('', true), 2200, 'no transcript to judge');
+});
+
+test('provisional words wait longer than a closed phrase before sending', async () => {
+  const env = environment();
+  await env.reply();
+  const listener = env.localListener();
+  listener.onresult(recognitionEvent([['Check the timer tomorrow', false]]));
+  env.advanceClock(1000);
+  env.state.tick();
+  await settle();
+  assert.equal(env.requests.filter(request => request.url === '/api/chat/send').length, 1, 'provisional words wait longer');
+  env.advanceClock(500);
+  env.state.tick();
+  await settle();
+  const turns = env.requests.filter(request => request.url === '/api/chat/send');
+  assert.equal(turns.length, 2, 'sent once the provisional wait has passed');
+});
+
+test('a tool phrase fills the silence once and stays out of the reply and answer timings', async () => {
+  const env = environment({ stream: true });
+  env.state.send('What is on today?');
+  await settle();
+  env.streamEvent('tool', { phrase: 'Checking your calendar.' });
+  env.streamEvent('tool', { phrase: 'One moment.' });
+  await settle();
+  const voice = () => env.requests.filter(request => request.url === '/api/voice');
+  assert.equal(voice().length, 1, 'only the first tool is announced');
+  assert.equal(JSON.parse(voice()[0].init.body).text, 'Checking your calendar.');
+  assert.equal(env.state.ptt.speaking, true, 'the phrase can be interrupted like any speech');
+  env.audios[0].onplaying();
+  assert.equal(env.context.window.__jarvisVoiceTimings, undefined);
+  env.streamEvent('delta', { text: 'You have two meetings.' });
+  await settle();
+  env.audios[0].onended();
+  await settle();
+  assert.equal(env.state.VS.reply, 'You have two meetings.', 'the phrase is not shown as the reply');
+  env.audios[1].onplaying();
+  env.streamEvent('done', { reply: 'You have two meetings.' });
+  env.finishStream();
+  await settle();
+  env.audios[1].onended();
+  await settle();
+  assert.equal(voice().length, 2, 'the answer is not spoken twice');
+  const timing = env.context.window.__jarvisVoiceTimings.at(-1);
+  assert.equal(typeof timing.tool_phrase_ms, 'number');
+  assert.equal(typeof timing.first_playback_ms, 'number');
+  const saved = env.requests.find(request => request.url === '/api/voice/timing');
+  assert.ok(saved, 'the finished turn is saved');
+  assert.equal(saved.init.body.includes('meetings'), false, 'no spoken words are saved');
+});
+
+test('a tool phrase is skipped when the model has already started talking', async () => {
+  const env = environment({ stream: true });
+  env.state.send('What is on today?');
+  await settle();
+  env.streamEvent('delta', { text: 'Let me look.' });
+  env.streamEvent('tool', { phrase: 'Checking your calendar.' });
+  await settle();
+  const said = env.requests.filter(request => request.url === '/api/voice').map(request => JSON.parse(request.init.body).text);
+  assert.deepEqual(said, ['Let me look.']);
 });
 
 test('streamed speech limits synthesis ahead and preserves sentence order', async () => {

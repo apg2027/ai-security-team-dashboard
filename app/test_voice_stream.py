@@ -113,6 +113,105 @@ class VoiceStreamTests(unittest.TestCase):
             log.assert_called_once()
             mirror.assert_called_once_with(member, "question", "Hello. Goodbye.")
 
+    def test_cli_turn_announces_tools_and_carries_the_voice_instruction(self):
+        with tempfile.TemporaryDirectory() as directory:
+            fake = Path(directory) / "fake-hermes"
+            fake.write_text(
+                "#!/usr/bin/env python3\n"
+                "import json, os, sys\n"
+                "print(json.dumps({'type':'tool_use','name':'mcp__scylax_connections__scylax_connection_read',"
+                "'input':{'provider':'googlecalendar','query':'private words'}}), flush=True)\n"
+                "print(json.dumps({'type':'result','text':os.environ.get('HERMES_EPHEMERAL_SYSTEM_PROMPT',''),"
+                "'session_id':'existing','exit_code':0}), flush=True)\n",
+                encoding="utf-8",
+            )
+            os.chmod(fake, 0o700)
+            member = {"key": "dev", "name": "DEV", "home": Path(directory)}
+            with (mock.patch.object(server, "HERMES_BIN", str(fake)),
+                  mock.patch.object(server, "newest_session", return_value=("existing", "cli")),
+                  mock.patch.object(server, "session_uses_profile_model", return_value=True),
+                  mock.patch.object(server, "_jev_route_for", return_value=None),
+                  mock.patch.object(server, "_remember_dashboard_session"),
+                  mock.patch.object(server, "_jev_record"),
+                  mock.patch.object(server, "log_activity"),
+                  mock.patch.object(server, "configured_model", return_value="chosen-model"),
+                  mock.patch.object(server, "mirror_to_telegram")):
+                events = [event for event in server.stream_agent_turn(member, "question") if event[0] != "keepalive"]
+            self.assertEqual(events[0], ("tool", {"phrase": "Checking your calendar."}))
+            self.assertIn("read aloud", events[-1][1]["reply"])
+
+    def test_timing_route_saves_numbers_and_no_words(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with (mock.patch.object(server, "GATE_ON", False),
+                  mock.patch.object(server, "DATA_DIR", Path(directory))):
+                http = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+                worker = threading.Thread(target=http.serve_forever, daemon=True)
+                worker.start()
+                try:
+                    request = urllib.request.Request(
+                        f"http://127.0.0.1:{http.server_port}/api/voice/timing",
+                        data=json.dumps({"total_ms": 900, "text": "private words"}).encode(),
+                        headers={"Content-Type": "application/json"}, method="POST",
+                    )
+                    with urllib.request.urlopen(request, timeout=3) as response:
+                        self.assertEqual(response.status, 200)
+                finally:
+                    http.shutdown()
+                    http.server_close()
+                    worker.join(timeout=2)
+                saved = (Path(directory) / "voice-timings.jsonl").read_text()
+            self.assertEqual(json.loads(saved)["total_ms"], 900)
+            self.assertNotIn("private", saved)
+
+    def test_google_speech_reuses_one_connection_and_recovers_from_a_dead_one(self):
+        made = []
+
+        class Reply:
+            status, will_close = 200, False
+            def read(self):
+                return json.dumps({"audioContent": "YXVkaW8="}).encode()
+
+        class Connection:
+            def __init__(self, host, timeout):
+                self.dead = False
+                self.closed = False
+                self.requests = 0
+                made.append(self)
+            def request(self, *args, **kwargs):
+                self.requests += 1
+                if self.dead:
+                    raise server.http.client.RemoteDisconnected("gone")
+            def getresponse(self):
+                return Reply()
+            def close(self):
+                self.closed = True
+
+        with (mock.patch.object(server, "_google_tts_key", return_value="key"),
+              mock.patch.object(server.http.client, "HTTPSConnection", Connection),
+              mock.patch.object(server, "_google_tts_idle", [])):
+            self.assertEqual(server.google_say("One.", "en-GB-Neural2-B")[0], b"audio")
+            self.assertEqual(server.google_say("Two.", "en-GB-Neural2-B")[0], b"audio")
+            self.assertEqual(len(made), 1, "the second sentence reuses the connection")
+            self.assertEqual(made[0].requests, 2)
+            made[0].dead = True
+            self.assertEqual(server.google_say("Three.", "en-GB-Neural2-B")[0], b"audio")
+            self.assertEqual(len(made), 2, "a dead connection is replaced")
+            self.assertTrue(made[0].closed)
+
+    def test_packaged_app_uses_only_a_gateway_port_it_assigned(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            member = {"key": "dev", "name": "DEV", "home": home}
+            environment = {"MPA_RUNTIME": "packaged", "MPA_GATEWAY": "1", "MPA_RUNTIME_ROOT": "/runtime"}
+            (home / ".env").write_text("API_SERVER_PORT=8642\nAPI_SERVER_KEY=copied-key\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, environment), mock.patch.object(server, "HERMES_HOME", home):
+                self.assertEqual(server._voice_api_key(member), "", "a copied port is not this app's gateway")
+                self.assertIsNone(server._voice_api_opener())
+                (home / ".env").write_text("API_SERVER_PORT=8933\nAPI_SERVER_KEY=own-key\n", encoding="utf-8")
+                self.assertEqual(server._voice_api_key(member), "own-key")
+                self.assertEqual(server._voice_api_url(member, "/x"), "http://127.0.0.1:8933/p/dev/x")
+                self.assertIsNotNone(server._voice_api_opener())
+
     def test_packaged_app_never_uses_another_installs_gateway(self):
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / ".env").write_text("API_SERVER_KEY=copied-key\n", encoding="utf-8")
