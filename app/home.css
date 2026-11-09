@@ -415,5 +415,9 @@ body.convo-open .home-more { display: none; }
   [data-view="home"] .home-face { width: 60px; height: 60px; }
   /* The chip panel's close is a generic .task-btn, which the global touch rule makes 44px tall
      but leaves ~25px wide - a sliver. Square it up. */
-  [data-view="home"] .chip-detail [data-chip-close] { min-width: 44px; min-height: 44px; font-size: 20px; border-radius: 10px; }
+  [data-view="home"] .chip-detail [data-chip-close] { min-width: 44px; min-height: 44px; font-size:20px; border-radius: 10px; }
 }
+
+/* A tile showing several accounts stacks one short line per account instead of one large number. */
+.chip .chip-value.multi { display: grid; gap: 2px; width: 100%; font-size: 0.72rem; line-height: 1.15; text-align: center; }
+.chip .chip-value.multi span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

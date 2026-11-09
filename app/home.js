@@ -255,8 +255,11 @@
     const active = tasks.filter(t => !['done','cancelled','canceled','archived'].includes(t.status));
     const summary = [];
     if (loaded && !workError) summary.push(active.length ? `${active.length} open task${active.length === 1 ? '' : 's'} across your crew` : 'Your crew’s task board is clear');
-    if (calendar.connected && typeof calendar.count === 'number') summary.push(`${calendar.count}${calendar.partial ? '+' : ''} upcoming meeting${calendar.count === 1 ? '' : 's'} in the next 7 days${calendar.stale ? ' (last calendar reading)' : ''}`);
-    if (mail.connected && typeof mail.count === 'number') summary.push(`${mail.count}${mail.partial ? '+' : ''} unread email${mail.count === 1 ? '' : 's'}${mail.stale ? ' (last inbox reading)' : ''}`);
+    const perAccount = cap => (cap.accounts || []).length > 1 ? cap.accounts.map(a => `${a.count}${a.partial ? '+' : ''} ${a.label}`).join(', ') : '';
+    if (perAccount(calendar)) summary.push(`Meetings in the next 7 days: ${perAccount(calendar)}`);
+    else if (calendar.connected && typeof calendar.count === 'number') summary.push(`${calendar.count}${calendar.partial ? '+' : ''} upcoming meeting${calendar.count === 1 ? '' : 's'} in the next 7 days${calendar.stale ? ' (last calendar reading)' : ''}`);
+    if (perAccount(mail)) summary.push(`Unread email: ${perAccount(mail)}`);
+    else if (mail.connected && typeof mail.count === 'number') summary.push(`${mail.count}${mail.partial ? '+' : ''} unread email${mail.count === 1 ? '' : 's'}${mail.stale ? ' (last inbox reading)' : ''}`);
     const gh = snapshot?.github || {};
     if (gh.connected && gh.failures) summary.push(`${gh.failures} failing build${gh.failures === 1 ? '' : 's'} on GitHub`);
     $('home-brief').textContent = summary.length ? summary.join(' · ') + '.' : 'Your day and your crew, together in one place.';
@@ -267,7 +270,9 @@
       el.title = el.hidden ? '' : `${value} ${label}`;
       el.parentElement.setAttribute('aria-label', el.parentElement.querySelector('.home-launch-name').textContent + (el.hidden ? '' : `, ${value} ${label}`));
     };
-    badge('home-launch-mail', mail.connected ? mail.count : null, 'unread');
+    // With several accounts the badge follows the main one, since one total would hide it.
+    const mainMail = (mail.accounts || []).length > 1 ? mail.accounts[0] : null;
+    badge('home-launch-mail', mail.connected ? (mainMail ? mainMail.count : mail.count) : null, mainMail ? `${mainMail.label} unread` : 'unread');
     badge('home-launch-calendar', calendar.connected ? calendar.today : null, 'today');
 
     const rank = {urgent:0,high:1,normal:2,medium:2,low:3};
