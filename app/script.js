@@ -1384,9 +1384,9 @@ function renderLibMeta(d) {
       setTimeout(() => URL.revokeObjectURL(url), 2000);
       toast(`${d.file} downloaded`);
     } else if (act === "copy") {
-      navigator.clipboard.writeText(d.text).then(() => toast("document copied")).catch(() => toast("could not copy", "bad"));
+      copyText(d.text).then(() => toast("document copied")).catch(() => toast("could not copy", "bad"));
     } else if (act === "path") {
-      navigator.clipboard.writeText(d.path || "").then(() => toast("path copied")).catch(() => toast("could not copy", "bad"));
+      copyText(d.path || "").then(() => toast("path copied")).catch(() => toast("could not copy", "bad"));
     } else if (act === "print") {
       libPrint(d);
     } else if (act === "delete") {
@@ -4000,7 +4000,11 @@ function sendChat(text, forKey) {
   }).then(response => {
     if (!response.ok) throw new Error('chat ' + response.status);
     return response.text();
-  }).then(reply => { entry.text = reply || '(no reply)'; })
+  }).then(reply => {
+      entry.text = reply || '(no reply)';
+      // A reply that arrives while the window is in the background raises a native notification.
+      if (document.hidden) notifyUser(key + " replied", (reply || "").replace(/\s+/g, " ").slice(0, 200));
+    })
     .catch(error => { entry.text = '[could not reach the server: ' + error.message + ']'; })
     .finally(() => {
       entry.pending = false;
@@ -5276,7 +5280,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-tgcopy]");
   if (!b) return;
   const body = TG_BODIES[Number(b.dataset.tgcopy)] || "";
-  navigator.clipboard.writeText(body).then(() => {
+  copyText(body).then(() => {
     const was = b.textContent; b.textContent = "Copied"; b.classList.add("ok");
     setTimeout(() => { b.textContent = was; b.classList.remove("ok"); }, 1400);
   });
@@ -5427,6 +5431,22 @@ setInterval(pollChatHistory, 5000);
    success and only `el_key_present` ever comes back. */
 
 
+/* ---------- native bridge (packaged app only) ----------
+ * window.mpa exists only on the app's own origin (see NativeBridge.swift). Each helper falls back to
+ * the browser API when it is absent, so the same dashboard still works in an ordinary browser. */
+function mpaAvailable() { return !!(window.mpa && typeof window.mpa.call === "function"); }
+function mpaCall(action, args) {
+  return mpaAvailable() ? window.mpa.call(action, args) : Promise.reject(new Error("native features are not available here"));
+}
+function copyText(text) {
+  if (mpaAvailable()) return mpaCall("clipboard.write", { text: String(text || "") });
+  return navigator.clipboard.writeText(text);
+}
+function notifyUser(title, body) {
+  if (!mpaAvailable()) return Promise.resolve(null);
+  return mpaCall("notify", { title: String(title).slice(0, 120), body: String(body).slice(0, 500) }).catch(() => null);
+}
+
 function submitElKey(remove) {
   const input = document.getElementById("elkey-input");
   const msg = document.getElementById("elkey-msg");
@@ -5440,14 +5460,25 @@ function submitElKey(remove) {
   msg.className = "elkey-msg";
   msg.textContent = remove ? "removing\u2026" : "checking the key with elevenlabs\u2026";
   if (save) save.disabled = true;
+  // In the packaged app the key is kept in the macOS Keychain (store: "keychain"): the server checks it
+  // and holds it in memory only. In a browser the server keeps its usual 0600 file.
+  const native = mpaAvailable();
   fetch("/api/voice/elevenlabs-key", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key: key }),
+    body: JSON.stringify({ key: key, store: native ? "keychain" : undefined }),
   }).then((r) => r.json()).then((d) => {
     if (save) save.disabled = false;
-    // The page never holds the key: clear it whatever the answer was.
+    // Clear the field whatever the answer was.
     if (input) input.value = "";
     VOICE_CFG.el_key_present = !!(d && d.el_key_present);
+    if (native && d && d.ok) {
+      const keychainCall = remove
+        ? mpaCall("keychain.delete", { account: "elevenlabs" })
+        : mpaCall("keychain.set", { account: "elevenlabs", value: key });
+      keychainCall.catch(() => {
+        if (msg) { msg.className = "elkey-msg warn"; msg.textContent = "the key works, but the Keychain did not store it"; }
+      });
+    }
     if (d && d.ok) {
       msg.className = "elkey-msg ok";
       msg.textContent = remove

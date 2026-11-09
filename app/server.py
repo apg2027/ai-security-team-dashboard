@@ -116,7 +116,7 @@ SSE_INTERVAL = 3
 PROJECT_DIR = Path(__file__).resolve().parent
 # Writable state root. The packaged app points JMC_DATA_DIR at Application Support; source
 # runs keep <app>/data. Everything that used to be written beside server.py lives here now.
-DATA_DIR = Path(os.environ.get("JMC_DATA_DIR") or (DATA_DIR))
+DATA_DIR = Path(os.environ.get("JMC_DATA_DIR") or (PROJECT_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 ACTIVITY_DB = DATA_DIR / "agent-logs.db"
 
@@ -3659,10 +3659,20 @@ def validate_el_key(key):
     return False, f"ElevenLabs returned HTTP {status}"
 
 
-def save_el_key(key):
-    """Write a VALIDATED key, 0600 in a 0700 directory. Returns (ok, detail)."""
+# A key held by the native app's Keychain. The app passes it to this process at launch (env) or the
+# dashboard sends it with store="keychain". It lives only in memory here and is never written to disk.
+_EL_KEY_NATIVE = {"key": None, "cleared": False}
+
+
+def save_el_key(key, store=None):
+    """Write a VALIDATED key, 0600 in a 0700 directory. Returns (ok, detail).
+
+    store="keychain": the native app keeps the key in the macOS Keychain; this process only holds it
+    in memory, so nothing is written to disk.
+    """
     key = (key or "").strip()
     if not key:                                  # deliberate removal, e.g. a revoked key
+        _EL_KEY_NATIVE.update({"key": None, "cleared": True})
         try:
             EL_KEY_PATH.unlink()
         except FileNotFoundError:
@@ -3673,6 +3683,9 @@ def save_el_key(key):
     ok, detail = validate_el_key(key)
     if not ok:
         return False, detail                     # never write a key that does not work
+    if store == "keychain":
+        _EL_KEY_NATIVE.update({"key": key, "cleared": False})
+        return True, detail
     try:
         EL_KEY_PATH.parent.mkdir(parents=True, exist_ok=True)
         os.chmod(EL_KEY_PATH.parent, 0o700)
@@ -3920,6 +3933,13 @@ def read_el_key():
     leave the paid scenarios stubbornly greyed out on a machine where the key
     is plainly sitting on disk.
     """
+    if _EL_KEY_NATIVE["key"]:
+        return _EL_KEY_NATIVE["key"]
+    if _EL_KEY_NATIVE["cleared"]:                # removed in this run: do not fall back to env or disk
+        return None
+    env_key = (os.environ.get("MPA_ELEVENLABS_KEY") or "").strip()
+    if env_key:                                  # the packaged app injects the Keychain item here
+        return env_key
     try:
         key = EL_KEY_PATH.read_text(encoding="utf-8").strip()
     except OSError:
@@ -5952,7 +5972,7 @@ class Handler(BaseHTTPRequestHandler):
             except (ValueError, UnicodeDecodeError):
                 self._send(400, {"ok": False, "error": "body must be JSON"})
                 return
-            ok, detail = save_el_key((payload or {}).get("key"))
+            ok, detail = save_el_key((payload or {}).get("key"), (payload or {}).get("store"))
             # The key itself is never echoed back - only whether one is now present.
             print(f"elevenlabs key {'saved' if ok else 'rejected'}: {detail}", flush=True)
             self._send(200, {"ok": ok,
