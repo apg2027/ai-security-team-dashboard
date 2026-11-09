@@ -77,7 +77,7 @@ final class VoiceSupervisor: ObservableObject {
             child = process
             childPID = process.processIdentifier
             logHandle = handle
-            identity = ChildIdentity.capture(pid: childPID, expectedArguments: ["-I", server.path])
+            identity = ChildIdentity.capture(pid: childPID, expectedArguments: ["-I", "-B", server.path])
             if let identity {
                 try StaleChild.writeRecord(identity, to: pidFileURL)
             }
