@@ -171,7 +171,8 @@ def identity_answer(nonce: str):
     import mpa_identity
     if not _LAUNCH.get("token") or not mpa_identity.NONCE_RE.match(nonce or ""):
         return None
-    return mpa_identity.answer_challenge(_LAUNCH["token"], nonce, os.getpid(), _fingerprint(HERMES_HOME))
+    # The scope must match BackendSupervisor.verifyOwnBackend exactly, or the app never sees this backend as ready.
+    return mpa_identity.answer_challenge(_LAUNCH["token"], nonce, os.getpid(), "backend:" + _fingerprint(HERMES_HOME))
 
 
 def voice_identity_ok() -> bool:

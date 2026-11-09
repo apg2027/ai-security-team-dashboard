@@ -267,3 +267,24 @@ class SingleSocketVoiceTests(unittest.TestCase):
             mi.proven_voice_say("127.0.0.1", port, TOKEN, "voice", "/say", b"SECRET", "text/plain",
                                 timeout=5, expected_pid=PID)
         self.assertEqual(bodies, [])
+
+
+class BackendScopeContractTests(unittest.TestCase):
+    """The scope the real server answers with must be the one BackendSupervisor.swift demands."""
+
+    def test_server_answers_with_the_scope_the_app_expects(self):
+        import os
+        import server
+
+        original = server._LAUNCH.get("token")
+        server._LAUNCH["token"] = TOKEN
+        self.addCleanup(server._LAUNCH.__setitem__, "token", original)
+        nonce = mi.new_nonce()
+        scope = "backend:" + server._fingerprint(server.HERMES_HOME)
+
+        answer = server.identity_answer(nonce)
+
+        self.assertEqual(answer["scope"], scope)
+        self.assertEqual(answer["nonce"], nonce)
+        self.assertEqual(answer["pid"], os.getpid())
+        self.assertEqual(answer["mac"], mi.identity_mac(TOKEN, nonce, os.getpid(), scope))
