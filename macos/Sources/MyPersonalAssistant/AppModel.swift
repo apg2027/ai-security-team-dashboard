@@ -8,6 +8,7 @@ final class AppModel: ObservableObject {
     static let shared = AppModel()
 
     let supervisor = BackendSupervisor()
+    let voice = VoiceSupervisor()
     @Published private(set) var launchAtLogin = LaunchAtLogin.isEnabled
     @Published private(set) var loginItemMessage: String?
 
@@ -16,6 +17,16 @@ final class AppModel: ObservableObject {
     /// Runs after launch. Idempotent, so it is safe to call more than once.
     func bootstrap() {
         supervisor.start()
+        // The voice engine starts once the backend is ready, from the same bundle configuration.
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            for _ in 0..<120 where !self.backendReady {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+            if let config = try? BackendConfig.resolve() {
+                self.voice.start(config: config)
+            }
+        }
         guard wakeObserver == nil else { return }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
@@ -34,9 +45,15 @@ final class AppModel: ObservableObject {
         launchAtLogin = LaunchAtLogin.isEnabled
     }
 
-    /// Stops the managed backend before the process exits. Adopted backends are left alone.
+    /// Stops the managed children this app started. Adopted backends are left alone.
     func stopForQuit() {
+        voice.stopForQuit()
         supervisor.stopForQuit()
+    }
+
+    private var backendReady: Bool {
+        if case .running = supervisor.state { return true }
+        return false
     }
 }
 

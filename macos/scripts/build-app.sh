@@ -30,6 +30,12 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/$BIN_NAME" "$APP/Contents/MacOS/$BIN_NAME"
 
+echo "==> Building the packaged runtime (pinned Python, locked Hermes, backend)"
+MPA_RUNTIME_OUT="$BUILD_DIR/runtime" "$HERE/scripts/build-runtime.sh"
+# No bytecode caches in the signed bundle: caches written inside a sealed app break the seal, and a
+# cached piper package broke espeak phoneme loading in testing. The runtime never writes bytecode at run time.
+rsync -a --exclude '__pycache__' --exclude '*.pyc' "$BUILD_DIR/runtime/" "$APP/Contents/Resources/runtime/"
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -84,6 +90,25 @@ else
   IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Apple Development:[^"]*\)".*/\1/p' | head -1)"
   IDENTITY="${IDENTITY:--}"
 fi
+# Sign nested code inside-out: every Mach-O inside the bundled runtime (libpython, .so, dylib,
+# executables) gets its own signature before the app, so the bundle seal covers them. --deep alone
+# is not reliable for a Python tree with hundreds of extension modules.
+sign_one() {
+  if [[ "$IDENTITY" == "-" ]]; then
+    codesign --force --sign - "$1"
+  else
+    codesign --force --options runtime --timestamp=none --sign "$IDENTITY" "$1"
+  fi
+}
+NESTED_COUNT=0
+while IFS= read -r -d '' file; do
+  if file -b "$file" | grep -q "Mach-O"; then
+    sign_one "$file"
+    NESTED_COUNT=$((NESTED_COUNT + 1))
+  fi
+done < <(find "$APP/Contents/Resources/runtime" -type f -print0)
+echo "    signed nested Mach-O files: $NESTED_COUNT"
+
 if [[ "$IDENTITY" == "-" ]]; then
   codesign --force --sign - "$APP"
   SIGN_MODE="ad-hoc"
