@@ -23,6 +23,11 @@ struct MyPersonalAssistantApp: App {
             ShowAssistantCommands()
         }
 
+        Window("Data", id: "data") {
+            DataMaintenanceView()
+        }
+        .windowResizability(.contentSize)
+
         MenuBarExtra {
             MenuBarContent(model: model, supervisor: model.supervisor)
         } label: {
@@ -42,6 +47,19 @@ private struct ShowAssistantCommands: Commands {
                 NSApp.activate(ignoringOtherApps: true)
             }
             .keyboardShortcut("o", modifiers: [.command, .shift])
+        }
+        CommandMenu("Data") {
+            Button("Back Up Now…") { openWindow(id: "data") }
+                .keyboardShortcut("b", modifiers: [.command, .shift])
+            Button("Restore from Backup…") { openWindow(id: "data") }
+            Button("Roll Back Last Restore…") { openWindow(id: "data") }
+            Divider()
+            Button("Save Diagnostics…") { openWindow(id: "data") }
+            Button("Show Backups in Finder") {
+                let folder = DataMaintenance.defaultBackupsFolder(DataLocations())
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                NSWorkspace.shared.open(folder)
+            }
         }
     }
 }

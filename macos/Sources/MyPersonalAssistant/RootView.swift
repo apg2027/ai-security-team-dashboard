@@ -75,6 +75,10 @@ struct MenuBarContent: View {
             NSApp.activate(ignoringOtherApps: true)
         }
         Button("Restart Assistant") { supervisor.restart() }
+        Button("Data: Backup, Restore, Diagnostics…") {
+            openWindow(id: "data")
+            NSApp.activate(ignoringOtherApps: true)
+        }
         Button("Open Dashboard in Browser") {
             if let url = supervisor.dashboardURL { NSWorkspace.shared.open(url) }
         }
