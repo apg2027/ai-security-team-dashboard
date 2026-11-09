@@ -3268,7 +3268,9 @@ function pttStart(keepReply, capture = null) {
       ptt.stopping = false;
       convoDisarm(); vwStopMic(); vwStop();
       globeLive(false);
-      pttState(e.error === "not-allowed" ? "microphone blocked, allow it in the browser" : "listening failed", "bad");
+      pttState(e.error === "not-allowed" ? "microphone blocked, allow it in the browser"
+        : e.error === "service-not-allowed" ? "speech recognition blocked, allow it in System Settings, Privacy"
+        : "listening failed", "bad");
     };
 
     rec.onend = () => {
@@ -3662,6 +3664,10 @@ function renderCommsInfo() {
 }
 
 function gatewayStatus(gateway = {}) {
+  if (gateway.packaged) {
+    return { level: "healthy", text: "Local",
+      detail: "Running on this Mac. Telegram and scheduled jobs need a Hermes gateway, which this app does not run." };
+  }
   if (gateway.state !== "running") {
     return { level: "down", text: "Gateway down", detail: "Gateway is not running." };
   }

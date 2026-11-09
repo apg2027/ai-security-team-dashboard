@@ -142,7 +142,7 @@
   function agentBadge(p, size = 'sm') {
     const a = AGENTS[p];
     if (!a) return `<span class="wk-agent wk-agent-${size} is-none"><span class="wk-avatar" aria-hidden="true">?</span><span>Unassigned</span></span>`;
-    return `<span class="wk-agent wk-agent-${size}" style="--agent:${a.color}"><img class="wk-avatar" src="${portrait(p)}" alt="" loading="lazy"><span>${a.name}</span></span>`;
+    return `<span class="wk-agent wk-agent-${size}" style="--agent:${a.color}"><img class="wk-avatar" src="${portrait(p)}" alt="" loading="lazy"><span>${esc(a.name)}</span></span>`;
   }
   function say(text, tone = '') {
     if (!message) return;
@@ -280,7 +280,7 @@
             <td><button type="button" class="wk-table-title" data-mission-id="${esc(m.id)}">◆ <strong>${esc(goalLine(m))}</strong></button></td>
             <td><span class="wk-status" data-status="${state}">${esc(MISSION_STATE[state][1])}</span></td>
             <td>—</td>
-            <td>${leads.map(p => AGENTS[p]?.name || p).join(', ') || 'Unassigned'}</td>
+            <td>${leads.map(p => esc(AGENTS[p]?.name || p)).join(', ') || 'Unassigned'}</td>
             <td><span class="wk-time">${esc(ago(m.created_at))}</span></td>
           </tr>`;
         }
@@ -321,7 +321,7 @@
       <select id="work-bulk-agent" class="wk-select" aria-label="Assign selected">
         <option value="__choose">Assign agent…</option>
         <option value="">Unassigned</option>
-        ${PROFILES.map(p => `<option value="${p}">${AGENTS[p].name}</option>`).join('')}
+        ${PROFILES.map(p => `<option value="${p}">${esc(AGENTS[p].name)}</option>`).join('')}
       </select>
       <select id="work-bulk-status" class="wk-select" aria-label="Move selected">
         <option value="">Move status…</option>
@@ -367,7 +367,7 @@
       chips.innerHTML = [['all', 'Everyone'], ...PROFILES.map(p => [p, AGENTS[p].name]), ['none', 'Unassigned']]
         .filter(([k]) => k === 'all' || counts[k] || filter === k)
         .map(([k, label]) => `<button type="button" class="wk-chip" data-filter="${k}" aria-pressed="${filter === k}" style="--agent:${AGENTS[k]?.color || 'var(--hud)'}">
-          ${AGENTS[k] ? `<img src="${portrait(k)}" alt="" loading="lazy">` : ''}${label}<small>${counts[k] || 0}</small></button>`).join('');
+          ${AGENTS[k] ? `<img src="${portrait(k)}" alt="" loading="lazy">` : ''}${esc(label)}<small>${counts[k] || 0}</small></button>`).join('');
     }
 
     // Board Selector
@@ -519,7 +519,7 @@
     const mission = t.mission_id && missionOf(t.mission_id);
     const back = mission ? `<button type="button" class="wk-back" data-act="back-mission">← ${esc(goalLine(mission).slice(0, 60))}</button>
       <p class="wk-step-of">${esc(({ work: 'Work step', check: 'Check step', summary: 'Summary step' })[t.mission_role] || 'Step')} of a mission</p>` : '';
-    const assign = `<select data-assign="${esc(t.id)}" aria-label="Assigned agent"><option value="">Unassigned</option>${PROFILES.map(p => `<option value="${p}" ${t.assignee === p ? 'selected' : ''}>${AGENTS[p].name}</option>`).join('')}</select>`;
+    const assign = `<select data-assign="${esc(t.id)}" aria-label="Assigned agent"><option value="">Unassigned</option>${PROFILES.map(p => `<option value="${p}" ${t.assignee === p ? 'selected' : ''}>${esc(AGENTS[p].name)}</option>`).join('')}</select>`;
     const pVal = Number(t.priority || 0);
 
     const parents = d?.links?.parents || [];
@@ -1028,7 +1028,7 @@
     const on = [].concat(selectedVal);
     el.innerHTML = opts.map(([v, label, role]) => `<label class="wk-pick-item${multi ? ' is-multi' : ''}" style="--agent:${AGENTS[v]?.color || 'var(--hud-dim)'}">
       <input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${v}" ${on.includes(v) ? 'checked' : ''}>
-      ${v ? `<img src="${portrait(v)}" alt="">` : '<span class="wk-avatar" aria-hidden="true">?</span>'}<span><b>${label}</b>${role ? `<small>${role}</small>` : ''}</span></label>`).join('');
+      ${v ? `<img src="${portrait(v)}" alt="">` : '<span class="wk-avatar" aria-hidden="true">?</span>'}<span><b>${esc(label)}</b>${role ? `<small>${esc(role)}</small>` : ''}</span></label>`).join('');
   }
   const missionForm = $('work-mission-form');
   function resetPickers() {

@@ -26,8 +26,14 @@
 
 payload=$(cat)
 
-# Every GMAIL_* / GOOGLECALENDAR_* slug mentioned anywhere in this call.
-slugs=$(printf '%s' "$payload" | grep -oE '(GMAIL|GOOGLECALENDAR)_[A-Z_]+' | sort -u)
+# Raw API routes carry no slug to check, so they are refused outright.
+if printf '%s' "$payload" | grep -qiE 'composio[^|;&]*[[:space:]]proxy|gmail\.googleapis\.com|googleapis\.com/(gmail|calendar)'; then
+  printf '{"decision":"block","reason":"%s"}\n' "Direct API calls to mail and calendar are not allowed. Use the approved operations."
+  exit 0
+fi
+
+# Every GMAIL_* / GOOGLECALENDAR_* slug mentioned anywhere in this call, in any letter case.
+slugs=$(printf '%s' "$payload" | grep -oiE '(GMAIL|GOOGLECALENDAR)_[A-Z_]+' | tr '[:lower:]' '[:upper:]' | sort -u)
 [ -n "$slugs" ] || exit 0                      # nothing to do with mail or calendar: allow
 
 for s in $slugs; do

@@ -35,10 +35,14 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent
-CACHE = HERE / "comms-cache.json"
-REFRESH = HERE / "comms-refresh.json"
-LOCKFILE = HERE / "comms-poll.lock"
-CONNECTIONS = HERE.parent / "app" / "data" / "connections.json"
+DATA_DIR = Path(os.environ["JMC_DATA_DIR"]) if os.environ.get("JMC_DATA_DIR") else HERE.parent / "app" / "data"
+# The packaged app's bundle is sealed, so its state goes to the data folder, never beside this script.
+STATE_DIR = DATA_DIR / "personal" if os.environ.get("MPA_RUNTIME") == "packaged" else HERE
+STATE_DIR.mkdir(parents=True, exist_ok=True)
+CACHE = STATE_DIR / "comms-cache.json"
+REFRESH = STATE_DIR / "comms-refresh.json"
+LOCKFILE = STATE_DIR / "comms-poll.lock"
+CONNECTIONS = DATA_DIR / "connections.json"
 def find_composio():
     for candidate in [
         shutil.which("composio"),

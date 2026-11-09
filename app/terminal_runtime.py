@@ -499,7 +499,9 @@ _QC_MAX, _QC_LABEL, _QC_CMD = 30, 40, 500
 
 
 def _qc_path():
-    return os.path.join(str(Path(__file__).parent / "terminal-data"), "quick-commands.json")
+    # The packaged app's bundle is sealed, so its quick commands live in the data folder.
+    packaged = os.environ.get("MPA_RUNTIME") == "packaged" and os.environ.get("JMC_DATA_DIR")
+    return os.path.join(packaged or str(Path(__file__).parent), "terminal-data", "quick-commands.json")
 
 
 def _qc_load():

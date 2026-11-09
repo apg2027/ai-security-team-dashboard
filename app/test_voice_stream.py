@@ -113,6 +113,29 @@ class VoiceStreamTests(unittest.TestCase):
             log.assert_called_once()
             mirror.assert_called_once_with(member, "question", "Hello. Goodbye.")
 
+    def test_packaged_app_never_uses_another_installs_gateway(self):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / ".env").write_text("API_SERVER_KEY=copied-key\n", encoding="utf-8")
+            member = {"key": "default", "name": "Default", "home": Path(directory)}
+            self.assertEqual(server._voice_api_key(member), "copied-key")
+            cli_events = [("done", {"reply": "from the bundled Hermes"})]
+            with (mock.patch.dict(os.environ, {"MPA_RUNTIME": "packaged"}),
+                  mock.patch.object(server, "newest_session", return_value=("existing", "cli")),
+                  mock.patch.object(server, "session_uses_profile_model", return_value=True),
+                  mock.patch.object(server, "_stream_cli_agent_turn", return_value=iter(cli_events)) as cli,
+                  mock.patch("voice_runtime.session_events") as gateway):
+                self.assertEqual(server._voice_api_key(member), "")
+                self.assertEqual(list(server.stream_agent_turn(member, "question")), cli_events)
+            cli.assert_called_once_with(member, "question")
+            gateway.assert_not_called()
+
+    def test_packaged_app_does_not_report_a_missing_gateway_as_a_fault(self):
+        problems = []
+        with mock.patch.dict(os.environ, {"MPA_RUNTIME": "packaged"}):
+            gateway = server.read_gateway(problems)
+        self.assertTrue(gateway["packaged"])
+        self.assertEqual(problems, [])
+
 
 if __name__ == "__main__":
     unittest.main()

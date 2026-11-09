@@ -53,8 +53,13 @@ final class BackendSupervisor: ObservableObject {
 
     /// `voice` is the voice engine this app verified (port and launch token), or nil when no owned voice
     /// engine exists. The backend is given nothing it could use to reach an unrelated voice listener.
-    func start(voice: (port: Int, token: String)? = nil) {
+    func start(voice: (port: Int, token: String)?) {
         pendingVoice = voice
+        start()
+    }
+
+    /// Starts with the voice engine already on record, so a restart keeps voice working.
+    func start() {
         switch state {
         case .starting, .running:
             return

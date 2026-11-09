@@ -11,6 +11,12 @@ from unittest import mock
 
 import connections
 import server
+from test_isolation import isolate_backups
+
+
+def setUpModule():
+    isolate_backups()
+
 
 POLL_PATH = Path(__file__).resolve().parents[1] / "personal" / "github-poll.py"
 SPEC = importlib.util.spec_from_file_location("github_poll", POLL_PATH)

@@ -26,9 +26,11 @@ struct DashboardWebView: NSViewRepresentable {
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = false
+        #if DEBUG
         if #available(macOS 13.3, *) {
             webView.isInspectable = true // Safari Web Inspector for local debugging
         }
+        #endif
         context.coordinator.loadedGeneration = generation
         webView.load(URLRequest(url: url))
         return webView
@@ -100,7 +102,11 @@ struct DashboardWebView: NSViewRepresentable {
             decidePolicyFor navigationResponse: WKNavigationResponse,
             decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void
         ) {
-            decisionHandler(navigationResponse.canShowMIMEType ? .allow : .download)
+            if navigationResponse.canShowMIMEType {
+                decisionHandler(.allow)
+            } else {
+                decisionHandler(isTrusted(navigationResponse.response.url) ? .download : .cancel)
+            }
         }
 
         func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
@@ -121,7 +127,7 @@ struct DashboardWebView: NSViewRepresentable {
         ) -> WKWebView? {
             if isTrusted(navigationAction.request.url) {
                 webView.load(navigationAction.request)
-            } else if let url = navigationAction.request.url {
+            } else if let url = navigationAction.request.url, ["http", "https", "mailto", "tel"].contains(url.scheme ?? "") {
                 NSWorkspace.shared.open(url)
             }
             return nil

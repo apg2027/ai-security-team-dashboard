@@ -153,7 +153,8 @@ def save_settings(data):
     write_with_backup(CONFIG,json.dumps(data,indent=2))
     CONFIG.chmod(0o600)
     try:
-        if os.environ.get('HERMES_HOME'):
+        # Only the container image, which restores this copy at startup. Anywhere else it is an unused file.
+        if os.environ.get('JMC_PERSIST_CONNECTIONS') == '1' and os.environ.get('HERMES_HOME'):
             persistent_conn = Path(os.environ['HERMES_HOME'])/'jmc-data'/'connections.json'
             persistent_conn.parent.mkdir(parents=True, exist_ok=True)
             persistent_conn.write_text(json.dumps(data, indent=2), encoding='utf-8')

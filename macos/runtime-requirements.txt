@@ -1,3 +1,7 @@
 # Pinned runtime dependencies outside Hermes uv.lock (used by the dashboard backend).
 # PyYAML was previously satisfied only by Homebrew global packages; pinned here to the version in use.
 PyYAML==6.0.3
+# Telegram for the app's gateway. Hermes installs this on first use, which a sealed bundle cannot do.
+# Versions match Hermes' uv.lock; tornado is the [webhooks] extra, listed because installs use --no-deps.
+python-telegram-bot==22.8
+tornado==6.5.8

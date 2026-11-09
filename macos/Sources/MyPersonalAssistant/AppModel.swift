@@ -9,6 +9,7 @@ final class AppModel: ObservableObject {
 
     let supervisor = BackendSupervisor()
     let voice = VoiceSupervisor()
+    let gateway = GatewaySupervisor()
     @Published private(set) var launchAtLogin = LaunchAtLogin.isEnabled
     @Published private(set) var loginItemMessage: String?
 
@@ -22,9 +23,14 @@ final class AppModel: ObservableObject {
         Task { @MainActor [weak self] in
             guard let self else { return }
             if let config = try? BackendConfig.resolve(), config.isPackaged {
+                // A restore or rollback cut off mid-swap must be undone before anything reads the data.
+                if let note = DataMaintenance.recoverIfNeeded(DataLocations()) { print(note) }
                 await self.voice.start(config: config)
             }
             self.supervisor.start(voice: self.voice.verifiedPort.map { ($0, self.voice.voiceToken ?? "") })
+            if let config = try? BackendConfig.resolve(), config.isPackaged {
+                self.gateway.start(config: config)
+            }
         }
         guard wakeObserver == nil else { return }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -46,6 +52,7 @@ final class AppModel: ObservableObject {
 
     /// Stops the managed children this app started. Adopted backends are left alone.
     func stopForQuit() {
+        gateway.stopForQuit()
         voice.stopForQuit()
         supervisor.stopForQuit()
     }

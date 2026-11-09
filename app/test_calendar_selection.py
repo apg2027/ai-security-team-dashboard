@@ -6,6 +6,11 @@ from pathlib import Path
 from unittest import mock
 
 import connections
+from test_isolation import isolate_backups
+
+
+def setUpModule():
+    isolate_backups()
 
 
 class CalendarSelectionTests(unittest.TestCase):

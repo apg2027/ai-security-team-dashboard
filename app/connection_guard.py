@@ -1,13 +1,38 @@
-"""Hermes hook: route direct Composio calls through the assigned Scylax tools."""
+"""Hermes hook: keep agents on their assigned Scylax tools instead of calling Composio or Google directly.
+
+This reads the text of a tool call, so a determined agent with a shell could still disguise a command. It closes
+the ordinary routes and the obvious disguises. The access rules themselves are enforced by the Scylax tools.
+"""
+import sys
+sys.dont_write_bytecode = True  # first, so nothing below is cached inside the signed bundle
 import json
 import re
-import sys
 
-if __name__=='__main__':
-    raw=sys.stdin.read(200000)
-    try:body=json.loads(raw)
-    except ValueError:body={}
-    # Do not interfere with the native connector MCP calls. Guard shell/terminal requests.
-    tool=str(body.get('tool_name') or body.get('name') or body.get('tool') or '').lower()
-    if any(name in tool for name in ('terminal','shell','execute','command')) and re.search(r'(?i)\bcomposio\b',raw):
-        print(json.dumps({'decision':'block','reason':'Use the assigned scylax_connection tools. Connection grants and action reviews are enforced there.'}))
+REASON = 'Use the assigned scylax_connection tools. Connection grants and action reviews are enforced there.'
+# Composio by name or by a shell glob for its path, and Google's mail and calendar APIs called directly.
+DIRECT_ACCESS = re.compile(r'(?i)composio|[./]comp[*?\[]|gmail\.googleapis\.com|googleapis\.com/(?:gmail|calendar)')
+# Files no tool should open: Composio's saved logins, and the cached mail and calendar contents.
+PRIVATE_FILES = re.compile(r'(?i)\.composio/|comms-cache[^/\s"]*\.json')
+RUNS_COMMANDS = ('terminal', 'shell', 'execute', 'command', 'bash', 'code', 'process')
+
+
+def refused(raw):
+    """True when this tool call must not run."""
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        body = {}
+    if not isinstance(body, dict):
+        body = {}
+    tool = str(body.get('tool_name') or body.get('name') or body.get('tool') or '').lower()
+    if 'scylax_connection' in tool or 'scylax-connections' in tool:
+        return False
+    text = json.dumps(body['tool_input']) if 'tool_input' in body else raw
+    if PRIVATE_FILES.search(text):
+        return True
+    return any(name in tool for name in RUNS_COMMANDS) and bool(DIRECT_ACCESS.search(text))
+
+
+if __name__ == '__main__':
+    if refused(sys.stdin.read(200000)):
+        print(json.dumps({'decision': 'block', 'reason': REASON}))

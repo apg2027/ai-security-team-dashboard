@@ -31,9 +31,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CACHE = HERE / "github-cache.json"
-LOCKFILE = HERE / "github-poll.lock"
-CONNECTIONS = HERE.parent / "app" / "data" / "connections.json"
+DATA_DIR = Path(os.environ["JMC_DATA_DIR"]) if os.environ.get("JMC_DATA_DIR") else HERE.parent / "app" / "data"
+# The packaged app's bundle is sealed, so its state goes to the data folder, never beside this script.
+STATE_DIR = DATA_DIR / "personal" if os.environ.get("MPA_RUNTIME") == "packaged" else HERE
+STATE_DIR.mkdir(parents=True, exist_ok=True)
+CACHE = STATE_DIR / "github-cache.json"
+LOCKFILE = STATE_DIR / "github-poll.lock"
+CONNECTIONS = DATA_DIR / "connections.json"
 def find_composio():
     for candidate in [
         shutil.which("composio"),

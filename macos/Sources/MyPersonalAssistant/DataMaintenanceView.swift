@@ -22,16 +22,30 @@ final class DataMaintenanceModel: ObservableObject {
     }
 
     func restore(from folder: URL) {
-        run("Restoring…") {
+        runWithServicesStopped("Restoring…") {
             try DataMaintenance.restore(from: folder, into: self.loc,
-                                        options: MaintenanceOptions()).message
-        } success: { $0 }
+                                        options: MaintenanceOptions(ignoreAppRunning: true)).message
+        }
     }
 
     func rollBack() {
-        run("Rolling back…") {
-            try DataMaintenance.rollBack(self.loc, options: MaintenanceOptions()).message
-        } success: { $0 }
+        let alert = NSAlert()
+        alert.messageText = "Undo the last restore?"
+        alert.informativeText = "The assistant stops while this runs and starts again afterwards."
+        alert.addButton(withTitle: "Roll Back")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        runWithServicesStopped("Rolling back…") {
+            try DataMaintenance.rollBack(self.loc, options: MaintenanceOptions(ignoreAppRunning: true)).message
+        }
+    }
+
+    /// The backend, voice engine and gateway are using the data being replaced, so they stop first.
+    /// They start again whether or not the operation worked.
+    private func runWithServicesStopped(_ label: String, _ work: @escaping () throws -> String) {
+        guard !isWorking else { return }
+        AppModel.shared.stopForQuit()
+        run(label, work, success: { $0 }, finally: { AppModel.shared.bootstrap() })
     }
 
     func saveDiagnostics() {
@@ -48,7 +62,8 @@ final class DataMaintenanceModel: ObservableObject {
     }
 
     /// Runs one operation off the main thread, serialized by the maintenance lock inside DataMaintenance.
-    private func run(_ label: String, _ work: @escaping () throws -> String, success: @escaping (String) -> String) {
+    private func run(_ label: String, _ work: @escaping () throws -> String, success: @escaping (String) -> String,
+                     finally: @escaping @MainActor () -> Void = {}) {
         guard !isWorking else { return }
         isWorking = true
         message = label
@@ -59,12 +74,14 @@ final class DataMaintenanceModel: ObservableObject {
                     self.message = success(text)
                     self.lastResultOK = true
                     self.isWorking = false
+                    finally()
                 }
             } catch {
                 await MainActor.run {
                     self.message = error.localizedDescription
                     self.lastResultOK = false
                     self.isWorking = false
+                    finally()
                 }
             }
         }
@@ -80,7 +97,7 @@ final class DataMaintenanceModel: ObservableObject {
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         let alert = NSAlert()
         alert.messageText = "Replace the current assistant data with this backup?"
-        alert.informativeText = "The current data is kept as a rollback point, so you can undo this. Quit the assistant first; the restore refuses to run while it is open."
+        alert.informativeText = "The current data is kept as a rollback point, so you can undo this. The assistant stops while this runs and starts again afterwards."
         alert.addButton(withTitle: "Restore")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }

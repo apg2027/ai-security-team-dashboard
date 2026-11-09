@@ -167,6 +167,7 @@ struct BackendConfig {
             env["MPA_RUNTIME_ROOT"] = runtimeRoot.path
             env["MPA_RUNTIME"] = "packaged"
             env["MPA_CHANNEL"] = "stdin"
+            env["MPA_GATEWAY"] = GatewaySupervisor.isEnabled ? "1" : "0"
             env["HERMES_SOURCE"] = runtimeRoot.appendingPathComponent("backend/hermes-agent").path
             env["JMC_HERMES_BIN"] = runtimeRoot.appendingPathComponent("backend/bin/hermes").path
             env["JMC_HERMES_PYTHON"] = runtimeRoot.appendingPathComponent("python/bin/python3.14").path

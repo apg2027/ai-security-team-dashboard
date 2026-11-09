@@ -26,6 +26,8 @@ swift build -c release --package-path "$HERE"
 BIN_DIR="$(swift build -c release --package-path "$HERE" --show-bin-path)"
 
 echo "==> Assembling $APP"
+# The runtime's folders are read-only in a finished build (see Signing), so make them removable first.
+if [[ -d "$APP/Contents/Resources/runtime" ]]; then chmod -R u+w "$APP/Contents/Resources/runtime"; fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/$BIN_NAME" "$APP/Contents/MacOS/$BIN_NAME"
@@ -58,6 +60,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>My Personal Assistant uses the microphone for voice conversations in the assistant.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>My Personal Assistant turns what you say into text so the assistant can answer you.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key><true/>
@@ -108,6 +112,11 @@ while IFS= read -r -d '' file; do
   fi
 done < <(find "$APP/Contents/Resources/runtime" -type f -print0)
 echo "    signed nested Mach-O files: $NESTED_COUNT"
+
+# Nothing may add a file to the sealed runtime while it runs. Python writes bytecode for the modules it
+# loads at interpreter start, before any script can stop it, and Hermes launches helpers with a filtered
+# environment. Read-only folders stop that for every process; Python skips the write without complaint.
+find "$APP/Contents/Resources/runtime" -type d -exec chmod a-w {} +
 
 if [[ "$IDENTITY" == "-" ]]; then
   codesign --force --sign - "$APP"

@@ -74,11 +74,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
 
     private enum Action: String, CaseIterable {
         case notify
+        // Page script can store or remove a key and write the clipboard, but never read a secret or the
+        // clipboard back. The app reads the Keychain itself at launch and hands the key to the backend.
         case keychainSet = "keychain.set"
-        case keychainGet = "keychain.get"
         case keychainDelete = "keychain.delete"
         case clipboardWrite = "clipboard.write"
-        case clipboardRead = "clipboard.read"
         case platform
     }
 
@@ -145,19 +145,13 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
             return try await NativeNotifier.post(title: title, body: body)
 
         case .keychainSet:
-            let account = try string(args, "account", max: 120)
+            let account = try keychainAccount(args)
             let value = try string(args, "value", max: 4096)
             try keychain.set(account: account, value: value)
             return ["stored": true]
 
-        case .keychainGet:
-            let account = try string(args, "account", max: 120)
-            let stored = try keychain.get(account: account)
-            let value: Any = stored.map { $0 as Any } ?? NSNull()
-            return ["value": value]
-
         case .keychainDelete:
-            let account = try string(args, "account", max: 120)
+            let account = try keychainAccount(args)
             try keychain.delete(account: account)
             return ["deleted": true]
 
@@ -166,9 +160,6 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(text, forType: .string)
             return ["written": text.count]
-
-        case .clipboardRead:
-            return ["text": NSPasteboard.general.string(forType: .string) ?? ""]
 
         case .platform:
             return [
@@ -179,6 +170,13 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
                     || Bundle.main.bundleURL.pathExtension == "app",
             ]
         }
+    }
+
+    /// The dashboard only ever manages the ElevenLabs key.
+    private func keychainAccount(_ args: [String: Any]) throws -> String {
+        let account = try string(args, "account", max: 120)
+        guard account == "elevenlabs" else { throw BridgeError.badArguments("that Keychain account is not available") }
+        return account
     }
 
     private func string(_ args: [String: Any], _ key: String, max: Int) throws -> String {

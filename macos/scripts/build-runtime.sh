@@ -68,6 +68,10 @@ rsync -a \
   --exclude 'agent-logs.db' --exclude '.env' --exclude '.env.*' --exclude '/package-lock.json' \
   "$REPO/app/" "$OUT/backend/app/"
 
+echo "==> Copying the mail, calendar and GitHub pollers"
+mkdir -p "$OUT/backend/personal"
+cp "$REPO/personal/comms-poll.py" "$REPO/personal/github-poll.py" "$OUT/backend/personal/"
+
 echo "==> Installing exact locked dependencies (uv.lock, extras: all)"
 REQS="$OUT/requirements.lock.txt"
 (cd "$HERMES_SRC" && "$UV" export --frozen --no-hashes --extra all --no-emit-project --no-header > "$REQS")

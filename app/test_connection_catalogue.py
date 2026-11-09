@@ -8,6 +8,11 @@ from types import SimpleNamespace
 import connections as c
 import connection_catalogue as catalogue
 import connection_actions as actions
+from test_isolation import isolate_backups
+
+
+def setUpModule():
+    isolate_backups()
 
 
 class CatalogueTest(unittest.TestCase):

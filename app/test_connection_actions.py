@@ -79,7 +79,7 @@ class ActionTest(unittest.TestCase):
         with self.assertRaises(c.ConnectionError):a.write_note(row,'OBSIDIAN_WRITE_NOTE',{'path':'test.md','text':'wrong','version':None})
         import hashlib
         version=hashlib.sha256(note.read_bytes()).hexdigest()
-        with patch.object(c.context,'ROOT',self.root):
+        with patch.object(c.context,'DATA_DIR',self.root/'data'):
             a.write_note(row,'OBSIDIAN_DELETE_NOTE',{'path':'test.md','version':version})
         self.assertFalse(note.exists());self.assertEqual(next((self.root/'data/archived-notes').rglob('test.md')).read_text(),'original')
 

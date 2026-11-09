@@ -30,7 +30,9 @@ payload=$(cat)
 # personal-services   the skill, wherever it is read from
 # GMAIL_/GOOGLECAL    the Composio tool slugs, in case the CLI is reached another way
 # comms-cache.json    the dashboard poller's cache - it holds real senders and subjects
-if printf '%s' "$payload" | grep -qiE 'composio|personal-services|GMAIL_[A-Z_]+|GOOGLECALENDAR_[A-Z_]+|comms-cache\.json'; then
+# .comp* / /comp*     a shell glob standing in for the CLI's path
+# googleapis          Google's mail and calendar APIs called directly
+if printf '%s' "$payload" | grep -qiE 'composio|personal-services|GMAIL_[A-Z_]+|GOOGLECALENDAR_[A-Z_]+|comms-cache\.json|[./]comp[*?[]|gmail\.googleapis\.com|googleapis\.com/(gmail|calendar)'; then
   # No apostrophes in the reason: it travels through printf into JSON and back out through a
   # model, and an escaped quote survived none of those trips intact the first time.
   printf '{"decision":"block","reason":"%s"}\n' \

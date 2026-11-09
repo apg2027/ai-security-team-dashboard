@@ -17,7 +17,7 @@ COPY plugins /opt/jarvis/plugins
 COPY personal /opt/jarvis/personal
 COPY entrypoint.sh /opt/jarvis/entrypoint.sh
 RUN chmod +x /opt/jarvis/entrypoint.sh
-ENV JMC_BIND=0.0.0.0 JMC_PORT=8900
+ENV JMC_BIND=0.0.0.0 JMC_PORT=8900 JMC_PERSIST_CONNECTIONS=1
 ENV JARVIS_BUILD_SHA=${JARVIS_BUILD_SHA}
 EXPOSE 8900
 ENTRYPOINT ["/opt/jarvis/entrypoint.sh"]

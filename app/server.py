@@ -108,6 +108,12 @@ def telegram_disabled():
     return os.environ.get("JMC_NO_TELEGRAM", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+def app_gateway_enabled():
+    """True when the packaged app runs its own gateway for a bot set up for this app. JMC_NO_TELEGRAM stays on
+    there: it switches off the dashboard's own Telegram features (mirroring, topics), not the bot itself."""
+    return os.environ.get("MPA_RUNTIME") == "packaged" and os.environ.get("MPA_GATEWAY") == "1"
+
+
 # --- talking to the crew ---------------------------------------------------
 # The Hermes CLI. Every agent turn the dashboard causes goes through this
 # binary and the real profile behind it — the dashboard never answers as an
@@ -144,6 +150,20 @@ PROJECT_DIR = Path(__file__).resolve().parent
 # runs keep <app>/data. Everything that used to be written beside server.py lives here now.
 DATA_DIR = Path(os.environ.get("JMC_DATA_DIR") or (PROJECT_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _state_path(name):
+    """Where a settings file or folder lives: beside the source, or in DATA_DIR for the packaged app, whose
+    sealed bundle must never change. A bundled default file is copied across the first time."""
+    bundled = PROJECT_DIR / name
+    if os.environ.get("MPA_RUNTIME") != "packaged":
+        return bundled
+    target = DATA_DIR / name
+    if bundled.is_file() and not target.exists():
+        target.write_bytes(bundled.read_bytes())
+    return target
+
+
 ACTIVITY_DB = DATA_DIR / "agent-logs.db"
 
 
@@ -638,7 +658,7 @@ def read_agent_state_db(member, problems):
 
             # A live Telegram thread means a session that actually arrived
             # over Telegram. Measured, not declared.
-            out["telegram"] = not telegram_disabled() and bool(
+            out["telegram"] = (not telegram_disabled() or app_gateway_enabled()) and bool(
                 scalar(
                     conn,
                     "SELECT COUNT(*) FROM sessions WHERE source = 'telegram'",
@@ -1091,6 +1111,11 @@ def read_gateway(problems):
         "file_age_seconds": None,
     }
 
+    # Until a bot is set up, the packaged app runs without a gateway by design: not a fault to report.
+    if os.environ.get("MPA_RUNTIME") == "packaged" and not app_gateway_enabled():
+        gateway["packaged"] = True
+        return gateway
+
     try:
         with open(GATEWAY_STATE_FILE, "r", encoding="utf-8") as handle:
             data = json.load(handle)
@@ -1133,8 +1158,10 @@ def read_gateway(problems):
 # read that file. If the cache is missing or old we say so rather than showing a number
 # that looks current.
 COMMS_POLLER = PROJECT_DIR.parent / "personal" / "comms-poll.py"
-COMMS_CACHE = COMMS_POLLER.parent / "comms-cache.json"
-COMMS_REFRESH = COMMS_POLLER.parent / "comms-refresh.json"
+# The packaged app's bundle is sealed, so its poller state lives in the data folder (see personal/*-poll.py).
+POLLER_STATE_DIR = DATA_DIR / "personal" if os.environ.get("MPA_RUNTIME") == "packaged" else COMMS_POLLER.parent
+COMMS_CACHE = POLLER_STATE_DIR / "comms-cache.json"
+COMMS_REFRESH = POLLER_STATE_DIR / "comms-refresh.json"
 STALE_MIN = 25            # older than this and the chip is marked stale
 SPAWN_THROTTLE_S = 60     # never fork the poller more than once a minute
 COMMS_JOB_TIMEOUT_S = 240 # two bounded provider calls plus process start-up
@@ -1371,7 +1398,7 @@ def maybe_refresh_comms():
 # makes two read-only calls at most every 15 minutes and writes github-cache.json; /api/state
 # only reads that file, and kicks a detached refresh when the reading is old.
 GITHUB_POLLER = COMMS_POLLER.parent / "github-poll.py"
-GITHUB_CACHE = GITHUB_POLLER.parent / "github-cache.json"
+GITHUB_CACHE = POLLER_STATE_DIR / "github-cache.json"
 GITHUB_STALE_MIN = 40
 GITHUB_REFRESH_MIN = 15
 _github_spawn_at = 0.0
@@ -1787,7 +1814,7 @@ _TG_LIVE_TTL = 45
 
 def telegram_live():
     """(state, detail): 'up' | 'down' | 'unknown' | 'disabled'."""
-    if telegram_disabled():
+    if telegram_disabled() and not app_gateway_enabled():
         return "disabled", "Telegram is disabled for this local dashboard."
     now = time.time()
     if _TG_LIVE_CACHE["value"] and now - _TG_LIVE_CACHE["at"] < _TG_LIVE_TTL:
@@ -2198,7 +2225,7 @@ def build_state():
 
     # ---- alerts ----------------------------------------------------------
     alerts = []
-    if gateway["state"] != "running":
+    if gateway["state"] != "running" and not gateway.get("packaged"):
         alerts.append({"level": "high", "text": "Hermes gateway is not confirmed running"})
     if log["unmatched"]:
         alerts.append(
@@ -3187,6 +3214,10 @@ _voice_approval_lock = threading.Lock()
 
 
 def _voice_api_key(member):
+    # The packaged app runs no gateway, so whatever answers on the API port belongs to another Hermes install.
+    # Its copied key would be accepted there. No key means every turn uses the app's own bundled Hermes.
+    if os.environ.get("MPA_RUNTIME") == "packaged":
+        return ""
     try:
         for line in (Path(member['home']) / '.env').read_text().splitlines():
             name, sep, value = line.partition('=')
@@ -3357,13 +3388,13 @@ SERVICE_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
 SERVICE_USER = pwd.getpwuid(os.getuid()).pw_name
 EL_KEY_PATH = SERVICE_HOME / ".jarvis-secrets" / "elevenlabs.key"
 
-VOICE_CONFIG_FILE = PROJECT_DIR / "voice-config.json"
+VOICE_CONFIG_FILE = _state_path("voice-config.json")
 
 # ---------- motion preference -------------------------------------------------------------
 # Kept on the SERVER, not in the browser. localStorage is per-origin, is wiped by "clear site
 # data on exit", and is flushed lazily enough that a restart right after the click loses it -
 # all three of which look identical to the owner: "I turned motion off and it came back".
-MOTION_CONFIG_FILE = PROJECT_DIR / "motion-config.json"
+MOTION_CONFIG_FILE = _state_path("motion-config.json")
 MOTION_KEYS = ("all", "scene", "windows", "citydrift", "turbines", "lights",
                "globe", "particles", "pulses", "transitions", "boot")
 
@@ -3400,7 +3431,7 @@ EL_TIMEOUT = 60
 # speaks — greetings and replies alike — resolves its voice through here, so
 # four agents never end up sharing one voice.
 VOICES_FILE = PROJECT_DIR / "voices.json"
-GREETING_CACHE = PROJECT_DIR / "greetings"
+GREETING_CACHE = _state_path("greetings")
 
 
 def load_voices():
@@ -4725,7 +4756,7 @@ def set_agent_model(member, provider, model):
         return False, f"no config.yaml for {member['name']}"
 
     # Copy aside before touching it.
-    backup_dir = PROJECT_DIR / "backups" / "configs"
+    backup_dir = _state_path("backups") / "configs"
     try:
         backup_dir.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d_%H%M%S", time.gmtime())
@@ -5068,7 +5099,7 @@ def run_cron_action(action, job_id):
 # document. `agent` on the read/delete routes is that same profile key.
 # --------------------------------------------------------------------------
 
-CONTENT_DIR = PROJECT_DIR / "content"
+CONTENT_DIR = _state_path("content")
 # Deleting a document moves it here with a timestamp; nothing is destroyed.
 DELETED_DOCS_DIR = DATA_DIR / "docs-deleted"
 WORDS_PER_MINUTE = 200
@@ -5743,7 +5774,23 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _refused_as_foreign(self) -> bool:
+        """Stops other web pages reaching this server, which has no login on loopback. A wrong Host is DNS
+        rebinding, and a state-changing request from another origin is cross-site forgery. Sends the 403 itself."""
+        host = (self.headers.get("Host") or "").lower()
+        if not GATE_ON and host.rpartition(":")[0 if ":" in host else 2] not in ("127.0.0.1", "localhost", "[::1]"):
+            self._send(403, {"error": "This address is not allowed."})
+            return True
+        origin = (self.headers.get("Origin") or "").lower()
+        if self.command != "GET" and (self.headers.get("Sec-Fetch-Site") == "cross-site"
+                                      or (origin and origin not in ("http://" + host, "https://" + host))):
+            self._send(403, {"error": "Requests from other sites are not allowed."})
+            return True
+        return False
+
     def do_DELETE(self):
+        if self._refused_as_foreign():
+            return
         if GATE_ON and not self._gate():
             return
         path = self.path.split('?', 1)[0].rstrip('/')
@@ -5760,6 +5807,8 @@ class Handler(BaseHTTPRequestHandler):
         if path in ('/api/integrations/wingman/pair', '/api/integrations/wingman/device/result'):
             import wingman_relay
             wingman_relay.handle(self, 'POST', path)
+            return
+        if self._refused_as_foreign():
             return
         if GATE_ON and not self._gate():
             return
@@ -5784,6 +5833,9 @@ class Handler(BaseHTTPRequestHandler):
             if (self.headers.get("Sec-Fetch-Site") == "cross-site"
                     or (origin and origin not in ("http://" + host, "https://" + host))):
                 self._send(403, {"ok": False, "error": "Cross-origin deploy requests are not allowed"})
+                return
+            if os.environ.get("JMC_ALLOW_AZURE_DEPLOY") != "1":
+                self._send(403, {"ok": False, "error": "Azure deploys are off in this local copy."})
                 return
             res = trigger_azure_deploy()
             self._send(200 if res.get("ok") else 409, res)
@@ -6378,7 +6430,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(500, {"ok": False, "error": str(exc)})
                 return
             print(f"document deleted: {key}/{doc_path.name} -> {kept}", flush=True)
-            self._send(200, {"ok": True, "kept": str(kept.relative_to(PROJECT_DIR))})
+            self._send(200, {"ok": True, "kept": os.path.relpath(kept, PROJECT_DIR)})
             return
 
         if path != "/api/upload":
@@ -6414,6 +6466,9 @@ class Handler(BaseHTTPRequestHandler):
             self._send(413, {"ok": False, "error": "file too large"})
             return
 
+        if os.environ.get("MPA_RUNTIME") == "packaged":
+            self._send(403, {"ok": False, "error": "the packaged app's files cannot be replaced"})
+            return
         destination = PROJECT_DIR / name
         try:
             # Write to a temporary file in the same directory, then rename, so
@@ -6540,6 +6595,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.split('?', 1)[0].rstrip('/') == '/api/integrations/wingman/device/next':
             import wingman_relay
             wingman_relay.handle(self, 'GET', '/api/integrations/wingman/device/next')
+            return
+        if self._refused_as_foreign():
             return
         if self.path.split('?', 1)[0].rstrip('/') == '/_mpa/identity':
             # Challenge-response identity for the packaged app. Only a fresh nonce gets an answer, the
@@ -6998,7 +7055,25 @@ class DashboardHTTPServer(ThreadingHTTPServer):
     request_queue_size = 128
 
 
+def _stop_children_then_exit(_signum, _frame):
+    """Quitting the packaged app must not leave a reply, poller or terminal running. The app waits five seconds."""
+    try:
+        import psutil
+        children = psutil.Process().children(recursive=True)
+        for child in children:
+            with contextlib.suppress(psutil.Error):
+                child.terminate()
+        _, alive = psutil.wait_procs(children, timeout=2.5)
+        for child in alive:
+            with contextlib.suppress(psutil.Error):
+                child.kill()
+    finally:
+        os._exit(0)
+
+
 def main():
+    if os.environ.get("MPA_RUNTIME") == "packaged":
+        signal.signal(signal.SIGTERM, _stop_children_then_exit)
     server = DashboardHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     if os.environ.get('JMC_PREVIEW') != '1':

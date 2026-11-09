@@ -1,6 +1,8 @@
 """MCP adapter for the local Wingman broker; each agent gets its own browser group."""
-import json
 import sys
+sys.dont_write_bytecode = True  # first, so nothing below is cached inside the signed bundle
+import packaged_env  # noqa: F401  (Hermes filters this process's environment; see that module)
+import json
 import wingman_connection as wingman
 profile=sys.argv[1] if len(sys.argv)>1 else ''
 for line in sys.stdin.buffer:

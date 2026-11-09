@@ -29,6 +29,11 @@ enum AppPaths {
         supportDirectory.appendingPathComponent("backend.pid")
     }
 
+    /// Holds "1" once a Telegram bot has been set up for this app; see GatewaySupervisor.
+    static var gatewayMarker: URL {
+        supportDirectory.appendingPathComponent("gateway-enabled")
+    }
+
     static func ensureDirectories() throws {
         try FileManager.default.createDirectory(at: logsDirectory, withIntermediateDirectories: true)
     }
