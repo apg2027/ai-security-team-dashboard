@@ -60,7 +60,8 @@ final class VoiceSupervisor: ObservableObject {
             let process = Process()
             let python = runtime.appendingPathComponent("python/bin/python3.14")
             process.executableURL = python
-            process.arguments = ["-I", server.path]
+            // -I ignores PYTHONDONTWRITEBYTECODE. -B keeps the signed bundle immutable.
+            process.arguments = ["-I", "-B", server.path]
             process.currentDirectoryURL = server.deletingLastPathComponent()
             var env = childEnvironment(config: config, runtime: runtime)
             env["MPA_VOICE_PORT"] = String(port)
