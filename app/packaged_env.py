@@ -19,4 +19,8 @@ if (RUNTIME / "site-packages").is_dir() and (RUNTIME / "backend" / "hermes-agent
     os.environ.setdefault("MPA_RUNTIME_ROOT", str(RUNTIME))
     os.environ.setdefault("JMC_DATA_DIR", str(SUPPORT / "data"))
     os.environ.setdefault("HERMES_HOME", str(SUPPORT / "hermes"))
+    # A helper can be the one to start Jobs Manager's backend, which needs these to reach Hermes.
+    os.environ.setdefault("HERMES_SOURCE", str(RUNTIME / "backend" / "hermes-agent"))
+    os.environ.setdefault("JMC_HERMES_BIN", str(RUNTIME / "backend" / "bin" / "hermes"))
+    os.environ.setdefault("JMC_HERMES_PYTHON", str(RUNTIME / "python" / "bin" / "python3.14"))
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"

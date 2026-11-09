@@ -8,6 +8,7 @@ from pathlib import Path
 import connections as c
 
 DATABASE=c.context.DATA_DIR/'connection-actions.db'
+JOBS_PROVIDER='jobsmgr'  # Jobs Manager changes share this review queue; see jobs_tools.py
 
 class ClosingConnection(sqlite3.Connection):
     def __exit__(self,*args):
@@ -153,6 +154,10 @@ def decide(body,decision,profile=None):
         if not action or action['status']!='pending':raise c.ConnectionError('This request is already handled or expired. It will not run again.')
         if decision=='reject':
             conn.execute("UPDATE actions SET status='rejected' WHERE id=?",(key,));conn.commit();return {'id':key,'status':'rejected'}
+        if action['provider']==JOBS_PROVIDER:
+            if profile is not None:raise c.ConnectionError('Owner approval is required.')
+            conn.execute("UPDATE actions SET status='executing' WHERE id=?",(key,));conn.commit()
+            return _run_jobs_change(action)
         requester=None if action['profile']=='operator' else action['profile']
         if profile is not None and (requester!=profile or connection(action['provider'],profile,action['account_label']).get('access')!='full'):raise c.ConnectionError('Owner approval is required.')
         row=connection(action['provider'],requester,action['account_label'])
@@ -175,6 +180,15 @@ def decide(body,decision,profile=None):
     with db() as conn:conn.execute('UPDATE actions SET status=?,result=? WHERE id=?',(status,output[:150000],key))
     c.context.audit('operator' if profile is None else profile,'connection.action_'+status,{'provider':action['provider'],'id':key,'slug':action['slug']})
     return {'id':key,'status':status,'result':output}
+
+def _run_jobs_change(action):
+    """An approved Jobs Manager change. It is already committed as executing, so it can only run once."""
+    import jobs_tools
+    key=action['id']
+    def finish(status,output):
+        with db() as conn:conn.execute('UPDATE actions SET status=?,result=? WHERE id=?',(status,output[:150000],key))
+        c.context.audit('operator','connection.action_'+status,{'provider':action['provider'],'id':key,'slug':action['slug']})
+    return jobs_tools.run_approved(key,action['slug'],json.loads(action['payload']),finish)
 
 def note_path(row,rel):
     if not isinstance(rel,str) or not rel or '\\' in rel:raise c.ConnectionError('Choose a Markdown note path.')

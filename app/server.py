@@ -4941,6 +4941,27 @@ def create_specialist(payload):
     return 200, out
 
 
+def _create_job_agent(key, description, soul):
+    spec = json.dumps({"name": key, "description": description, "soul": soul})
+    completed = subprocess.run([hermes_python(), MODEL_BRIDGE, "create", spec], capture_output=True, text=True,
+                               timeout=180, cwd=str(PROJECT_DIR), env=_bridge_env())
+    result = json.loads(completed.stdout or "{}")
+    if not result.get("ok"):
+        raise ValueError(str(result.get("error") or "Hermes did not create the profile."))
+
+
+def _install_job_agents():
+    """Headhunter, Job Reader and CV Adapter, and the Jobs Manager tools. See job_agents.py."""
+    try:
+        import job_agents
+        created = job_agents.ensure(HERMES_HOME, DATA_DIR, _create_job_agent)
+        if created:
+            refresh_crew()
+            print("job agents created: " + ", ".join(created), flush=True)
+    except Exception as exc:  # noqa: BLE001 - the dashboard runs fine without them
+        print(f"job agents not installed: {type(exc).__name__}: {exc}", flush=True)
+
+
 # --------------------------------------------------------------------------
 # Schedule — the recurring jobs the crew created for itself
 #
@@ -7218,6 +7239,8 @@ def main():
         import development
         development.start_dispatcher(HERMES_BIN)
     threading.Thread(target=_crew_archive_cleanup_loop, name="crew-archive-cleanup", daemon=True).start()
+    if os.environ.get("MPA_RUNTIME") == "packaged" and not GATE_ON and os.environ.get("JMC_PREVIEW") != "1":
+        threading.Thread(target=_install_job_agents, name="job-agents", daemon=True).start()
     # Pre-generate the greetings now, off the request path, so the endpoint
     # only ever serves from the cache. Background so startup is not delayed.
     threading.Thread(target=pregenerate_greetings, daemon=True).start()
