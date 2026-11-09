@@ -15,7 +15,7 @@ import yaml
 import resource_context as context
 from resource_files import write_with_backup
 
-CONFIG = context.ROOT/'data'/'connections.json'
+CONFIG = context.DATA_DIR/'connections.json'
 LOCK = threading.RLock()
 CACHE = {'at':0,'accounts':{},'error':None,'signed_in':False}
 LOGIN = {'pending':False,'url':None,'started':0,'process':None}

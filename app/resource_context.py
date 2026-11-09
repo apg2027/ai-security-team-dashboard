@@ -6,6 +6,12 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+# Writable state. The packaged app sets JMC_DATA_DIR to Application Support, because its
+# bundle is read-only and signed. Source runs keep the historical <app>/data location.
+DATA_DIR = Path(os.environ.get('JMC_DATA_DIR') or (ROOT / 'data'))
+
+def get_data_dir():
+    return DATA_DIR
 
 def get_nx_dir():
     return ROOT
@@ -30,7 +36,7 @@ def hermes_source():
     return Path(os.environ.get('HERMES_SOURCE') or (Path.home()/'.hermes/hermes-agent'))
 
 def audit(actor, action, detail):
-    folder = ROOT/'data'
+    folder = DATA_DIR
     folder.mkdir(exist_ok=True)
     with (folder/'resource-audit.jsonl').open('a') as f:
         f.write(json.dumps(dict(at=time.time(), actor=actor, action=action, detail=detail))+'\n')

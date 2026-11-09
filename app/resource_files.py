@@ -12,9 +12,9 @@ from pathlib import Path
 
 import resource_context as roster
 import resource_context as store
-from resource_context import get_nx_dir
+from resource_context import get_nx_dir, get_data_dir
 
-BACKUPS = get_nx_dir() / "data" / "file-backups"
+BACKUPS = get_data_dir() / "file-backups"
 
 # A fixed list. Never .env, never state.db, never a cache.
 EDITABLE = (

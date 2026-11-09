@@ -13,7 +13,7 @@ import uuid
 import resource_context as context
 import wingman_connection as wingman
 
-DATABASE=context.ROOT/'data'/'wingman-relay.db'
+DATABASE=context.DATA_DIR/'wingman-relay.db'
 SCHEMAS=json.loads((context.ROOT/'wingman_schemas.json').read_text())
 PAIR_TTL=600
 ONLINE_TTL=180

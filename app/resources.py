@@ -55,7 +55,7 @@ def save_doc(req, query, body):
     if version != body.get('version'): raise ApiError(409,'Document changed or already exists. Reopen it before saving.')
     if body.get('status','Saved') not in ('Saved','From chat','In review','Delivered'): raise ApiError(400,'Unknown document status')
     resource_files.write_with_backup(path,text)
-    meta_path=context.ROOT/'data'/'document-status.json'
+    meta_path=context.DATA_DIR/'document-status.json'
     meta=json.loads(meta_path.read_text()) if meta_path.exists() else {}
     status=body.get('status','Saved')
     if status not in ('Saved','From chat','In review','Delivered'): raise ApiError(400,'Unknown document status')

@@ -38,6 +38,34 @@ _LOCAL_RUNTIMES = {
     "node": [shutil.which("node") or "/usr/local/bin/node"],
 }
 
+# Packaged app: the terminal is an app-owned shell. It reads no user dotfiles (zsh -f, bash --noprofile
+# --norc), uses only the bundled Python and Hermes, and sees no Homebrew path. Source runs keep the table above.
+_PACKAGED_ROOT = os.environ.get("MPA_RUNTIME_ROOT", "")
+if _PACKAGED_ROOT:
+    _PACKAGED_BIN = os.path.join(_PACKAGED_ROOT, "backend", "bin")
+    _PACKAGED_PY = os.path.join(_PACKAGED_ROOT, "python", "bin", "python3.14")
+    _LOCAL_RUNTIMES = {
+        "shell": ["/bin/zsh", "-f"],
+        "bash": ["/bin/bash", "--noprofile", "--norc"],
+        "python": [_PACKAGED_PY, "-I"],
+        "node": [],   # Node is not bundled; the dashboard reports the runtime as unavailable instead.
+    }
+
+
+def _packaged_env(base=None):
+    """Environment for a packaged terminal session: bundled tools first, no inherited Homebrew path."""
+    src = dict(os.environ if base is None else base)
+    env = {k: src[k] for k in ("HOME", "USER", "LOGNAME", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE") if k in src}
+    env["PATH"] = os.pathsep.join([_PACKAGED_BIN, "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
+    env["HERMES_HOME"] = src.get("HERMES_HOME", "")
+    env["HERMES_SOURCE"] = os.path.join(_PACKAGED_ROOT, "backend", "hermes-agent")
+    env["PYTHONNOUSERSITE"] = "1"
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["TERM"] = "xterm-256color"
+    env["COLORTERM"] = "truecolor"
+    env["SHELL"] = "/bin/zsh"
+    return env
+
 
 def _runtime_commands(terminal_backend=None):
     """Keep dashboard shells inside the same boundary as Hermes agent shells."""
@@ -246,6 +274,7 @@ def open_session(runtime, cols, rows, sid=None, cwd=None):
             _set_size(s.fd, cols, rows)
             return s, True
     argv = RUNTIMES[runtime]
+    _child_base_env = dict(os.environ)
     # pty.fork, not os.fork + openpty: without a controlling terminal job
     # control is silently off until somebody presses Ctrl-C.
     pid, fd = pty.fork()
@@ -257,6 +286,10 @@ def open_session(runtime, cols, rows, sid=None, cwd=None):
                 os._exit(126)
         os.environ["TERM"] = "xterm-256color"   # or xterm.js renders no colour
         os.environ["COLORTERM"] = "truecolor"
+        if _PACKAGED_ROOT:
+            # Packaged: replace the inherited environment, so the shell sees only bundled tools.
+            os.environ.clear()
+            os.environ.update(_packaged_env(_child_base_env))
         try:
             os.execvp(argv[0], argv)
         except Exception:

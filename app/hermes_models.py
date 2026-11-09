@@ -69,8 +69,30 @@ def _find_hermes_source() -> Path | None:
     return None
 
 
+def _activate_packaged_runtime() -> bool:
+    """Packaged app: the bundle ships Hermes source and exact dependencies, so activation is
+    fixed by location. No facts.json, no PM store, no ~/.hermes, no Desktop path. Returns False
+    when not packaged, so source runs keep the discovery below."""
+    runtime = os.environ.get("MPA_RUNTIME_ROOT")
+    if not runtime:
+        return False
+    root = Path(runtime)
+    source = root / "backend" / "hermes-agent"
+    packages = root / "site-packages"
+    if not (source / "hermes_cli").is_dir() or not packages.is_dir():
+        raise RuntimeError(f"packaged runtime is incomplete under {root}")
+    os.environ["HERMES_SOURCE"] = str(source)
+    os.environ["__HERMES_ACTIVATED"] = "packaged"
+    for entry in (str(packages), str(source)):
+        if entry not in sys.path:
+            sys.path.insert(0, entry)
+    return True
+
+
 def _activate_hermes_runtime():
     """Ensure Hermes source root and its PM dependencies are activated on sys.path."""
+    if _activate_packaged_runtime():
+        return
     source_dir = _find_hermes_source()
     if not source_dir or not source_dir.is_dir():
         fallback_home = os.path.join(os.environ.get("HERMES_HOME", os.path.expanduser("~/.hermes")), "hermes-agent")

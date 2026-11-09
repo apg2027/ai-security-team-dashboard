@@ -9,7 +9,7 @@ import yaml
 import resource_context as context
 from resource_files import write_with_backup
 
-SETTINGS=context.ROOT/'data'/'wingman.json'
+SETTINGS=context.DATA_DIR/'wingman.json'
 READ={'browser_tabs_context','browser_tabs_list','browser_read_page','browser_get_page_text','browser_find','browser_screenshot'}
 CONTROL={'browser_tabs_create','browser_navigate','browser_click','browser_form_input','browser_act'}
 

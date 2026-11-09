@@ -23,6 +23,22 @@ Design rules this file holds to:
 
 from __future__ import annotations
 
+# Packaged app: put the bundled, locked dependency set and Hermes source on sys.path before anything
+# else imports. Done here, at process start, so every module (including connections.py) sees them.
+# Source runs leave sys.path alone and keep their existing discovery.
+def _prepend_packaged_runtime() -> None:
+    import os as _os
+    import sys as _sys
+    root = _os.environ.get("MPA_RUNTIME_ROOT")
+    if not root:
+        return
+    for entry in (_os.path.join(root, "backend", "hermes-agent"), _os.path.join(root, "site-packages")):
+        if entry not in _sys.path:
+            _sys.path.insert(0, entry)
+
+
+_prepend_packaged_runtime()
+
 import contextlib
 import datetime
 import hashlib
@@ -73,8 +89,14 @@ def telegram_disabled():
 def _find_hermes_bin() -> str:
     """The hermes launcher, wherever this install put it. Per-user installs use
     ~/.local/bin/hermes; ROOT installs use the FHS layout at /usr/local/bin/hermes.
-    Resolution order: explicit env override, PATH, then both known homes."""
+    Resolution order: explicit env override, PATH, then both known homes.
+    Packaged apps set MPA_RUNTIME_ROOT and get only the bundled launcher: no PATH, no home."""
     import shutil as _sh
+    if os.environ.get("MPA_RUNTIME_ROOT"):
+        bundled = Path(os.environ["MPA_RUNTIME_ROOT"]) / "backend" / "bin" / "hermes"
+        if bundled.is_file():
+            return str(bundled)
+        raise RuntimeError(f"packaged Hermes launcher missing: {bundled}")
     for cand in (os.environ.get("JMC_HERMES_BIN"),
                  "/opt/hermes/.venv/bin/hermes",
                  _sh.which("hermes"),
@@ -92,7 +114,30 @@ CHAT_TIMEOUT_SECONDS = 300
 SSE_INTERVAL = 3
 
 PROJECT_DIR = Path(__file__).resolve().parent
-ACTIVITY_DB = PROJECT_DIR / "agent-logs.db"
+# Writable state root. The packaged app points JMC_DATA_DIR at Application Support; source
+# runs keep <app>/data. Everything that used to be written beside server.py lives here now.
+DATA_DIR = Path(os.environ.get("JMC_DATA_DIR") or (DATA_DIR))
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+ACTIVITY_DB = DATA_DIR / "agent-logs.db"
+
+
+def _fingerprint(path: Path) -> str:
+    """Short, non-identifying tag for a directory. Lets a supervisor tell which home a
+    listening backend serves without the healthz route revealing the path itself."""
+    import hashlib
+    return hashlib.sha256(str(Path(path).resolve()).encode("utf-8")).hexdigest()[:16]
+
+
+def health_payload() -> dict:
+    """Body for /healthz. `ok` and `version` are the contract older probes read; the rest
+    lets the native app verify it is adopting a backend for the same Hermes home and data."""
+    return {
+        "ok": True,
+        "version": VERSION,
+        "homeFingerprint": _fingerprint(HERMES_HOME),
+        "dataFingerprint": _fingerprint(DATA_DIR),
+        "runtime": os.environ.get("MPA_RUNTIME", "source"),
+    }
 
 # Hermes' own convention: HERMES_HOME when set (the official container image sets it to
 # /opt/data, where ~/.hermes does not exist), else ~/.hermes. Same default as before.
@@ -116,7 +161,7 @@ def _load_token() -> str:
     tok = (os.environ.get("JMC_TOKEN") or "").strip()
     if tok:
         return tok
-    f = PROJECT_DIR / ".jmc-token"
+    f = DATA_DIR / ".jmc-token"
     try:
         tok = f.read_text().strip()
         if tok:
@@ -1383,7 +1428,7 @@ def start_github_refresh(force=False):
         return {"ok": True, "state": "running", "started": True}
 
 
-DEPLOY_STATUS_FILE = PROJECT_DIR / "data" / "deploy-status.json"
+DEPLOY_STATUS_FILE = DATA_DIR / "deploy-status.json"
 AZURE_DEPLOY_RESOURCE_GROUP = os.environ.get("AZURE_RESOURCE_GROUP", "hermes-dev-migration-rg")
 AZURE_DEPLOY_APP = os.environ.get("AZURE_CONTAINER_APP", "hermes-dev-candidate")
 AZURE_DEPLOY_URL = os.environ.get(
@@ -1763,6 +1808,11 @@ def voice_installed():
     no server, no venv, no launch agent. Treating that as "the engine is down" produced a
     high-severity alert, on every page, pointing at a service that was never installed.
     """
+    runtime = os.environ.get("MPA_RUNTIME_ROOT")
+    if runtime:
+        # Packaged: the voice engine is part of the bundle. Installed means its server and voices are present.
+        base = Path(runtime) / "backend" / "voice"
+        return (base / "voice-server.py").exists() and (base / "models").is_dir()
     base = Path(os.environ.get("JMC_VOICE_DIR", str(Path.home() / "jarvis-voice")))
     return (base / "voice-server.py").exists() and (base / ".venv").exists()
 
@@ -2197,7 +2247,7 @@ def member_by_key(key):
 # next dashboard message landed in the job's conversation and the agent had forgotten the owner's (2026-10-19,
 # vault _shared/dashboard-chat-standard.md).
 TALK_SOURCES = ("telegram", "cli", "whatsapp", "discord", "slack", "signal", "matrix", "mattermost", "sms", "email")
-DASHBOARD_CHAT_SESSIONS = PROJECT_DIR / "data" / "dashboard-chat-sessions.json"
+DASHBOARD_CHAT_SESSIONS = DATA_DIR / "dashboard-chat-sessions.json"
 _dashboard_chat_sessions_lock = threading.Lock()
 
 
@@ -4361,12 +4411,20 @@ def hermes_python():
     if _HERMES_PY_CACHE["path"]:
         return _HERMES_PY_CACHE["path"]
 
+    if os.environ.get("MPA_RUNTIME_ROOT"):
+        # Packaged: exactly one interpreter, the bundled pinned Python. Nothing else is probed.
+        bundled = Path(os.environ["MPA_RUNTIME_ROOT"]) / "python" / "bin" / "python3.14"
+        if not bundled.is_file():
+            raise RuntimeError(f"packaged Python missing: {bundled}")
+        _HERMES_PY_CACHE["path"] = str(bundled)
+        return str(bundled)
+
     candidates = []
     if os.environ.get("JMC_HERMES_PYTHON"):
         candidates.append(os.environ["JMC_HERMES_PYTHON"])
 
     # If HERMES_SOURCE or candidate worktree is available, check its runtimes
-    cand_worktree = Path("/Users/developer/worktrees/hermes-dev-migration-20261107")
+    cand_worktree = Path(os.environ.get("MPA_DEV_WORKTREE", "/nonexistent-dev-worktree"))
     source_val = os.environ.get("HERMES_SOURCE")
     source_dir = Path(source_val) if source_val else (cand_worktree if cand_worktree.is_dir() else None)
     if source_dir and source_dir.is_dir():
@@ -4915,7 +4973,7 @@ def run_cron_action(action, job_id):
 
 CONTENT_DIR = PROJECT_DIR / "content"
 # Deleting a document moves it here with a timestamp; nothing is destroyed.
-DELETED_DOCS_DIR = PROJECT_DIR / "data" / "docs-deleted"
+DELETED_DOCS_DIR = DATA_DIR / "docs-deleted"
 WORDS_PER_MINUTE = 200
 # Documents the owner writes on the Library page are filed on their own shelf.
 OWNER_SHELF = "you"
@@ -4992,7 +5050,7 @@ def doc_summary(path):
 
     words = len(text.split())
     sections = sum(1 for line in lines if re.match(r"^#{1,6}\s+\S", line))
-    status_path = PROJECT_DIR / "data" / "document-status.json"
+    status_path = DATA_DIR / "document-status.json"
     try:
         statuses = json.loads(status_path.read_text()) if status_path.exists() else {}
     except (ValueError, OSError):
@@ -6387,7 +6445,7 @@ class Handler(BaseHTTPRequestHandler):
             wingman_relay.handle(self, 'GET', '/api/integrations/wingman/device/next')
             return
         if self.path.split('?', 1)[0].rstrip('/') == '/healthz':
-            self._send(200, {"ok": True, "version": VERSION})
+            self._send(200, health_payload())
             return
         # PWA install files, served BEFORE the token gate. Browsers fetch the manifest without
         # cookies (credentials mode "omit"), so behind the gate a phone on the remote URL got a
@@ -6799,7 +6857,7 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/healthz":
-            self._send(200, {"ok": True, "version": VERSION})
+            self._send(200, health_payload())
             return
 
         self._send(

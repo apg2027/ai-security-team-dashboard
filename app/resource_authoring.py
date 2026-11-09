@@ -16,9 +16,9 @@ from pathlib import Path, PurePosixPath
 
 import yaml
 
-from resource_context import get_nx_dir
+from resource_context import get_nx_dir, get_data_dir
 
-LIBRARY = get_nx_dir() / "data" / "agency-skills"
+LIBRARY = get_data_dir() / "agency-skills"
 MAX_PACKAGE = 8 * 1024 * 1024
 MAX_FILE = 2 * 1024 * 1024
 MAX_FILES = 100

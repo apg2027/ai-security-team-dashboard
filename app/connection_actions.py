@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 import connections as c
 
-DATABASE=c.context.ROOT/'data'/'connection-actions.db'
+DATABASE=c.context.DATA_DIR/'connection-actions.db'
 
 class ClosingConnection(sqlite3.Connection):
     def __exit__(self,*args):
@@ -177,6 +177,6 @@ def write_note(row,slug,payload):
         c.write_with_backup(path,text)
     else:
         if not path.exists():raise c.ConnectionError('Note no longer exists.')
-        archive=c.context.ROOT/'data'/'archived-notes'/uuid.uuid4().hex/path.name
+        archive=c.context.DATA_DIR/'archived-notes'/uuid.uuid4().hex/path.name
         c.write_with_backup(archive,path.read_text());path.unlink()
     return {'path':payload['path'],'saved':slug=='OBSIDIAN_WRITE_NOTE','archived':slug=='OBSIDIAN_DELETE_NOTE'}

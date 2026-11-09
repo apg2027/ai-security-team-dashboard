@@ -9,7 +9,7 @@ import urllib.request
 from pathlib import Path
 import connections as c
 
-REGISTRY = c.context.ROOT/'data'/'connection-apps.json'
+REGISTRY = c.context.DATA_DIR/'connection-apps.json'
 SLUG = re.compile(r'[a-z][a-z0-9_]{0,79}\Z')
 INSTALL = {'running': False, 'error': None}
 LOCK = threading.RLock()
