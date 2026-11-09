@@ -19,6 +19,7 @@ def _prepend_bundled_packages() -> None:
 _prepend_bundled_packages()
 
 import hashlib
+import hmac
 import io
 import json
 import logging
@@ -49,6 +50,7 @@ MAX_CACHE_BYTES = 128 * 1024 * 1024
 ALLOWED_ORIGIN = "https://scylax-mission-control.tailcc419d.ts.net"
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 
+_VOICE_TOKEN: str | None = None
 _voices: dict[str, object] = {}
 _voice_error: str | None = None
 _voice_loading = True
@@ -208,6 +210,10 @@ class VoiceHandler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(payload, separators=(",", ":")).encode(),
                    "application/json; charset=utf-8")
 
+    def _json_body(self, payload: dict) -> None:
+        self._send(200, json.dumps(payload, separators=(",", ":")).encode(),
+                   "application/json; charset=utf-8", {"Cache-Control": "no-store"})
+
     def _check_request(self) -> bool:
         if self.headers.get("Host", "").lower() not in ALLOWED_HOSTS:
             self._json(403, {"error": "Host is not allowed."})
@@ -231,6 +237,19 @@ class VoiceHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if not self._check_request():
+            return
+        if urlsplit(self.path).path == "/_mpa/identity":
+            # Challenge-response: a fresh nonce answered with HMAC(launch token, nonce|pid|scope).
+            from urllib.parse import parse_qs
+            nonce = (parse_qs(urlsplit(self.path).query).get("nonce") or [""])[0]
+            if not _VOICE_TOKEN or not re.fullmatch(r"[0-9a-f]{32,128}", nonce):
+                self._json(404, {"error": "not found"})
+                return
+            mac = hmac.new(_VOICE_TOKEN.encode(), f"{nonce}|{os.getpid()}|voice".encode(),
+                           hashlib.sha256).hexdigest()
+            self.send_response(200)
+            self.send_header("Cache-Control", "no-store")
+            self._json_body({"pid": os.getpid(), "scope": "voice", "nonce": nonce, "mac": mac})
             return
         if urlsplit(self.path).path != "/health":
             self._json(404, {"error": "not found"})
@@ -326,8 +345,21 @@ class VoiceHandler(BaseHTTPRequestHandler):
                      urlsplit(self.path).path)
 
 
+def _read_launch_token() -> None:
+    """Packaged: the app writes {"voiceToken": ...} to stdin, then closes it. Without a token the server
+    still answers /health, but the backend will not trust it (no identity, no voice)."""
+    global _VOICE_TOKEN
+    if os.environ.get("MPA_CHANNEL") != "stdin":
+        return
+    import sys as _sys
+    raw = _sys.stdin.buffer.read(65537)
+    if len(raw) <= 65536:
+        _VOICE_TOKEN = str(json.loads(raw.decode("utf-8") or "{}").get("voiceToken") or "") or None
+
+
 def serve() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    _read_launch_token()
     CACHE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
     threading.Thread(target=_load_voice, name="piper-model-loader", daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), VoiceHandler)
