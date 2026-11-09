@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 
 // Dashboard theme variable -> the variable this app's design tokens are built from (globals.css).
@@ -43,4 +43,28 @@ export function HostThemeSync() {
   }, [setTheme]);
 
   return null;
+}
+
+type HostWindow = Window & { __OWNER_AVATAR__?: string | null };
+
+/** The owner's picture from the dashboard this app is embedded in, kept current when it changes there. */
+export function useHostAvatar(): string | null {
+  const [picture, setPicture] = useState<string | null>(null);
+
+  useEffect(() => {
+    let host: HostWindow;
+    try {
+      if (window.parent === window) return;
+      host = window.parent as HostWindow;
+      void host.document;
+    } catch {
+      return; // not embedded by the dashboard's origin
+    }
+    const read = () => setPicture(host.__OWNER_AVATAR__ ?? null);
+    read();
+    host.addEventListener('scylax:avatars', read);
+    return () => host.removeEventListener('scylax:avatars', read);
+  }, []);
+
+  return picture;
 }

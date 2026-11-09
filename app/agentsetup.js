@@ -113,6 +113,21 @@
     return out;
   }
 
+  function wirePortrait() {
+    var box = $("as-portrait");
+    if (!box) return;
+    box.addEventListener("click", function (event) {
+      var button = event.target.closest("[data-as-picture]"), a = currentAgent();
+      if (!button || !a) return;
+      var subject = "agents/" + a.profile;
+      var work = button.dataset.asPicture === "choose" ? window.ScylaxAvatars.choose(subject) : window.ScylaxAvatars.remove(subject);
+      work.then(function (url) { renderPortrait(url ? "Picture saved" : "Back to the original"); },
+                function (e) { renderPortrait(e.message, true); });
+    });
+    window.addEventListener("scylax:avatars", function () { renderAgents(); renderPortrait(); });
+  }
+  wirePortrait();
+
   function load() {
     return api("/api/files/tree").then(function (d) {
       state.agents = d.agents || [];
@@ -173,14 +188,30 @@
       var initials = (a.short || a.name || "?").slice(0, 2).toUpperCase();
       return '<li><button type="button" class="as-agent' + (on ? " on" : "") + '" data-as-agent="' + esc(a.profile) + '"' +
         (on ? ' aria-current="true"' : "") + '>' +
-        '<span class="as-agent-badge">' + esc(initials) + "</span>" +
+        '<span class="as-agent-badge">' + (customPicture(a) ? '<img src="' + esc(customPicture(a)) + '" alt="">' : esc(initials)) + "</span>" +
         '<span class="as-agent-text"><b>' + esc(a.name) + "</b><small>" + esc(a.role || a.profile) + "</small></span>" +
         '<span class="as-count" title="Editable files">' + editable(a) + "</span></button></li>";
     }).join("");
   }
 
+  function customPicture(agent) {
+    return (window.__CUSTOM_PORTRAITS__ || {})[agent.profile] || "";
+  }
+
+  function renderPortrait(note, isError) {
+    var a = currentAgent(), box = $("as-portrait");
+    if (!box) return;
+    if (!a) { box.innerHTML = ""; return; }
+    box.innerHTML = '<img class="as-portrait-img" src="' + esc(window.AV(a.profile)) + '" alt="">' +
+      '<div class="as-portrait-text"><b>Picture</b><span class="as-portrait-actions">' +
+      '<button type="button" data-as-picture="choose">' + (customPicture(a) ? "Change" : "Upload") + "</button>" +
+      (customPicture(a) ? '<button type="button" data-as-picture="remove">Reset</button>' : "") + "</span>" +
+      (note ? '<small class="as-portrait-note' + (isError ? " error" : "") + '">' + esc(note) + "</small>" : "") + "</div>";
+  }
+
   function renderFiles() {
     var a = currentAgent();
+    renderPortrait();
     if (!a) { $("as-files").innerHTML = ""; return; }
     $("as-files-title").textContent = a.name + " files";
     var q = query("as-file-search"), n = 0;

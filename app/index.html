@@ -45,6 +45,7 @@ document.documentElement.dataset.mode=["dark","light","system"].includes(_a.mode
 document.documentElement.dataset.resolvedMode=document.documentElement.dataset.mode==="light"||(document.documentElement.dataset.mode==="system"&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";
 }catch(e){document.documentElement.dataset.mode="dark";document.documentElement.dataset.resolvedMode="dark";}</script>
 <script>window.__PORTRAITS__ = {default:"/avatar-default.webp",dev:"/avatar-dev.webp",research:"/avatar-research.webp",assistant:"/avatar-assistant.webp"};</script>
+<script src="/avatars-map.js"></script>
 </head>
 <body>
 <script>try{var _m=JSON.parse(localStorage.getItem("Scylax-motion")||"{}");if(_m.all)document.documentElement.classList.add("m-off");Object.keys(_m).forEach(function(k){if(k!=="all"&&_m[k])document.documentElement.classList.add("m-no-"+k)});var _no={};Object.keys(_m).forEach(function(k){if(k!=="all")_no[k]=!!_m[k]});window.__MOTION__={off:!!_m.all,no:_no};}catch(e){window.__MOTION__={off:false,no:{}};}</script>
@@ -1190,6 +1191,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           </div>
           <div class="as-col">
             <div class="as-col-head"><h2 id="as-files-title">Files</h2><span class="as-count" id="as-files-count"></span></div>
+            <div class="as-portrait" id="as-portrait"></div>
             <label class="as-search"><span aria-hidden="true">⌕</span><input id="as-file-search" type="search" placeholder="Search files…" aria-label="Search files" autocomplete="off"></label>
             <div id="as-files"></div>
           </div>
@@ -1392,10 +1394,14 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           </div>
           <div class="set-hero-side">
             <span class="set-owner">
-              <span class="set-owner-badge" id="set-owner-badge">·</span>
+              <button type="button" class="set-owner-badge" id="set-owner-badge" aria-label="Change your picture" title="Change your picture">·</button>
               <span>
                 <span class="set-owner-name" id="set-owner-name">Owner</span>
                 <span class="set-eyebrow set-owner-role">Owner</span>
+                <span class="set-owner-photo">
+                  <button type="button" id="set-owner-photo">Add picture</button>
+                  <button type="button" id="set-owner-photo-remove" hidden>Remove</button>
+                </span>
               </span>
             </span>
             <span class="set-saved" id="set-saved" aria-live="polite">&nbsp;</span>
@@ -1904,6 +1910,7 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
 <script src="network.js"></script>
   <script src="office.js"></script>
   <script src="agent-watch.js"></script>
+  <script src="avatars.js"></script>
   <script src="settings.js"></script>
   <script src="jev.js"></script>
   <script src="agentsetup.js"></script>

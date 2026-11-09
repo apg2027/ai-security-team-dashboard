@@ -1515,7 +1515,7 @@ function setHomeAgent(key) {
   if (!CREW.some((c) => c.key === key)) return;
   HOME_AGENT = key;
   const img = document.getElementById("globe-portrait-img");
-  if (img) img.setAttribute("href", key === "default" ? "/avatar-default-cutout.png" : AV(key));
+  if (img) img.setAttribute("href", key === "default" && !window.__CUSTOM_PORTRAITS__?.default ? "/avatar-default-cutout.png" : AV(key));
   greetAsAgent(key);
   renderHomeCrew();
 }

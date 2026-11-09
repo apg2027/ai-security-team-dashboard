@@ -89,6 +89,7 @@ import urllib.request
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import avatars
 
 # --------------------------------------------------------------------------
 # Paths and constants
@@ -5693,6 +5694,43 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_avatar(self, path):
+        subject = avatars.subject_from_image(path)
+        target = avatars.file_for(DATA_DIR, subject) if subject else None
+        if not target or not target.is_file():
+            self._send(404, {"error": "not found"})
+            return
+        image = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(image)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # A versioned address never changes meaning, because a new picture gets a new version.
+        versioned = "v=" in self.path.partition("?")[2]
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable" if versioned else "no-store")
+        self.end_headers()
+        self.wfile.write(image)
+
+    def _change_avatar(self, path):
+        """POST stores a picture and DELETE goes back to the built-in one. See avatars.py."""
+        subject = avatars.subject_from_api(path)
+        maybe_refresh_crew()
+        if not subject or (subject != avatars.OWNER and not member_by_key(avatars.agent_key(subject))):
+            self._send(404, {"error": "There is no such profile."})
+            return
+        if self.command == "DELETE":
+            avatars.remove(DATA_DIR, subject)
+            self._send(200, {"ok": True, "url": None})
+            return
+        body, problem = self._read_body()
+        if problem:
+            self._send(400, {"error": problem})
+            return
+        try:
+            self._send(200, {"ok": True, "url": avatars.save(DATA_DIR, subject, body)})
+        except ValueError as exc:
+            self._send(400, {"error": str(exc)})
+
     def _send_static(self, rel, roots):
         """Serve a file from one of a few fixed folders under the project (Spatial mode's scripts and
         its self-hosted MediaPipe bundle). `rel` comes from the URL, so it is resolved and then
@@ -5903,7 +5941,9 @@ class Handler(BaseHTTPRequestHandler):
         if self._jobsmgr("DELETE"):
             return
         path = self.path.split('?', 1)[0].rstrip('/')
-        if path == '/api/integrations/wingman':
+        if path.startswith('/api/avatars/'):
+            self._change_avatar(path)
+        elif path == '/api/integrations/wingman':
             import connections
             connections.handle(self, 'DELETE', path)
         else:
@@ -6473,6 +6513,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"ok": True, "key": key, "name": member["name"], "telegram": topic})
             return
 
+        if path.startswith("/api/avatars/"):
+            self._change_avatar(path)
+            return
+
         if path == "/api/crew/create":
             origin = self.headers.get("Origin")
             host = self.headers.get("Host", "")
@@ -6815,6 +6859,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, {"error": "Preview integrations are disabled"})
             return
 
+        if path == "/avatars-map.js":
+            maybe_refresh_crew()
+            self._send(200, avatars.startup_script(DATA_DIR, [member["key"] for member in CREW]),
+                       content_type="application/javascript; charset=utf-8")
+            return
+        if path.startswith("/avatars/"):
+            self._send_avatar(path)
+            return
+
         if path == "/api/crew/telegram":
             # For the Create a specialist dialog: can it also make a Telegram topic, and where.
             # No token, no ids beyond the group's own: just what the checkbox needs.
@@ -6946,7 +6999,7 @@ class Handler(BaseHTTPRequestHandler):
         # styles.css deliberately: the Docs tab fetches it, and without the route
         # the fetch 404s and the tab falls back to the copy baked into the page —
         # so the file you edit never appears and nothing tells you why.
-        if path in ("/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/favicon.svg", "/sw.js", "/docs.md"):
+        if path in ("/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/favicon.svg", "/sw.js", "/docs.md"):
             name = path.lstrip("/")
             if name == "docs.md" and not (PROJECT_DIR / "docs.md").exists():
                 # No file written yet: serve the manual the design carries, so the

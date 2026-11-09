@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
+import { useHostAvatar } from '@/components/HostThemeSync';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -141,7 +142,8 @@ function SidebarUserBlock({
 }) {
   const { user, isLoading } = useAuth();
   const [avatarFailed, setAvatarFailed] = useState(false);
-  const avatarSrc = profile?.picture ?? user?.picture ?? null;
+  const hostAvatar = useHostAvatar();
+  const avatarSrc = hostAvatar ?? profile?.picture ?? user?.picture ?? null;
 
   useEffect(() => {
     setAvatarFailed(false);

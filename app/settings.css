@@ -189,3 +189,13 @@
 }
 .set-link-note { margin: .55rem 0 0; font: 300 12px/1.6 var(--font-sans); color: rgba(255,255,255,0.45); max-width: 52ch; }
 .set-seg-item:disabled { opacity: .35; cursor: not-allowed; }
+
+/* The owner's picture */
+button.set-owner-badge { border: 0; padding: 0; cursor: pointer; overflow: hidden; }
+button.set-owner-badge:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
+.set-owner-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.set-owner-photo { display: flex; gap: 10px; margin-top: 4px; }
+.set-owner-photo button {
+  border: 0; padding: 0; background: none; cursor: pointer; font-size: 0.72rem; color: var(--hud);
+}
+.set-owner-photo button:hover { text-decoration: underline; }

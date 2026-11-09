@@ -181,3 +181,22 @@
 /* the warning on instruction and memory files: same card, informative rather than alarming */
 .as-gate.calm .as-gate-card { border-color: rgba(114,215,255,0.3); }
 .as-gate.calm .as-gate-card .set-eyebrow { color: var(--hud); }
+
+/* An agent's picture */
+.as-agent-badge { overflow: hidden; }
+.as-agent-badge img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.as-portrait { display: flex; align-items: center; gap: 12px; padding: 4px 2px 12px; }
+.as-portrait:empty { display: none; }
+.as-portrait-img {
+  flex: none; width: 52px; height: 52px; border-radius: 12px; object-fit: cover;
+  border: 1px solid rgba(213,179,123,0.45);
+}
+.as-portrait-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.as-portrait-text b { font-weight: 500; font-size: 0.88rem; }
+.as-portrait-actions { display: flex; gap: 12px; }
+.as-portrait-actions button {
+  border: 0; padding: 0; background: none; cursor: pointer; font-size: 0.76rem; color: var(--hud);
+}
+.as-portrait-actions button:hover { text-decoration: underline; }
+.as-portrait-note { font-size: 0.72rem; color: #7FE3B0; }
+.as-portrait-note.error { color: #FFB4A3; }
