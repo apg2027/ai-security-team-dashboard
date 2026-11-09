@@ -14,9 +14,56 @@ enum CommandLineTools {
             return migrate(options, mode: .sync)
         case "--plan-hermes":
             return plan(options)
+        case "--ownership-selftest":
+            return OwnershipSelfTest.run(options)
         case "--bridge-selftest":
             BridgeSelfTest.run(options)
             return nil
+        case "--backup-data":
+            return dataCommand("backup") { loc in
+                let destination = options["dest"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+                    ?? DataMaintenance.defaultBackupsFolder(loc)
+                let folder = try DataMaintenance.backup(loc, to: destination, commit: BuildInfo.commit)
+                return OperationResult(operation: "backup", ok: true,
+                                       message: "Backup saved. It contains your assistant's data, including saved credentials. Keep it private.",
+                                       path: folder.path, rollbackPoint: nil, entries: nil)
+            }(options)
+        case "--restore-data":
+            return dataCommand("restore") { loc in
+                guard let from = options["from"] else { throw DataError.invalidBackup("pass --from <backup folder>") }
+                return try DataMaintenance.restore(from: URL(fileURLWithPath: from, isDirectory: true), into: loc,
+                                                   options: maintenanceOptions(options))
+            }(options)
+        case "--rollback-data":
+            return dataCommand("rollback") { loc in
+                try DataMaintenance.rollBack(loc, options: maintenanceOptions(options))
+            }(options)
+        case "--recover-data":
+            return dataCommand("recover") { loc in
+                let note = DataMaintenance.recoverIfNeeded(loc)
+                return OperationResult(operation: "recover", ok: true,
+                                       message: note ?? "Nothing to recover.", path: nil, rollbackPoint: nil, entries: nil)
+            }(options)
+        case "--diagnostics":
+            let loc = dataLocations(options)
+            do {
+                let data = try DataMaintenance.diagnosticsData(loc, commit: BuildInfo.commit)
+                if let out = options["out"] {
+                    let url = URL(fileURLWithPath: out)
+                    try data.write(to: url, options: .atomic)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+                    emit(OperationResult(operation: "diagnostics", ok: true,
+                                         message: "Diagnostics written. Credentials and chat content are excluded.",
+                                         path: url.path, rollbackPoint: nil, entries: nil))
+                } else {
+                    print(String(decoding: data, as: UTF8.self))
+                }
+                return 0
+            } catch {
+                emit(OperationResult(operation: "diagnostics", ok: false, message: error.localizedDescription,
+                                     path: nil, rollbackPoint: nil, entries: nil))
+                return 1
+            }
         default:
             return nil
         }
@@ -70,6 +117,32 @@ enum CommandLineTools {
         } catch {
             fputs("plan failed: \(error.localizedDescription)\n", stderr)
             return 1
+        }
+    }
+
+    private static func dataLocations(_ options: [String: String]) -> DataLocations {
+        DataLocations(support: options["support"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+                      ?? AppPaths.supportDirectory)
+    }
+
+    private static func maintenanceOptions(_ options: [String: String]) -> MaintenanceOptions {
+        MaintenanceOptions(failAt: options["fail-at"], ignoreAppRunning: false)
+    }
+
+    /// Runs one maintenance operation and prints a JSON result. Exit code 0 only when the operation succeeded.
+    private static func dataCommand(_ name: String, _ work: @escaping (DataLocations) throws -> OperationResult)
+        -> ([String: String]) -> Int32? {
+        return { options in
+            let loc = dataLocations(options)
+            do {
+                let result = try work(loc)
+                emit(result)
+                return result.ok ? 0 : 1
+            } catch {
+                emit(OperationResult(operation: name, ok: false, message: error.localizedDescription,
+                                     path: nil, rollbackPoint: nil, entries: nil))
+                return 1
+            }
         }
     }
 
