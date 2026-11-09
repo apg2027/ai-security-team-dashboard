@@ -7,22 +7,34 @@ The checkout's config holds live keys, and its loader lets .env overwrite the pr
 loader is blocked, and only the keys in ALLOWED_KEYS are passed on. The database is fixed here on purpose:
 nothing can point this no-login server at a hosted database, and Stripe, email and Telegram have no
 credentials to act with.
+
+AI features use the same Hermes models as the dashboard, through the `hermes chat` command. CVs and job
+adverts are untrusted text, so every call runs with no tools: the model can only answer, never act.
 """
 import json
 import os
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+# Taken before isolate_configuration() clears the environment: Hermes needs what the dashboard gave it.
+HERMES_ENVIRONMENT = dict(os.environ)
 
 BACKEND = Path(os.environ.get("JOBSMGR_BACKEND_DIR") or Path.home() / "LinkedIn-Job-Scout" / "backend")
 DATABASE_NAME = "jobsmgr_local"
 DATABASE_URL = f"postgresql:///{DATABASE_NAME}"     # the local Postgres socket; no host can be supplied
 PORT = 8979
 OWNER_SUB = "local|owner"
-# Job search, LinkedIn scraping and AI scoring/tailoring. Each only runs when you press something in the app.
+HERMES_TIMEOUT_SECONDS = 150            # inside the bridge's 180s limit for AI routes
+# "none" names no toolset, so no tool is offered. Tagged "tool" so these stay out of your chat history.
+HERMES_ARGUMENTS = (
+    "chat", "--query-file", "-", "--format", "stream-json", "--toolsets", "none", "--max-turns", "1",
+    "--ignore-rules", "--reasoning", "none", "--source", "tool",
+)
+# Job search and LinkedIn scraping. Each only runs when you press something in the app.
 ALLOWED_KEYS = (
-    "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "JOOBLE_API_KEY", "AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY",
-    "AZURE_OPENAI_AUTH_MODE", "AZURE_OPENAI_DEPLOYMENT", "AZURE_OPENAI_API_VERSION", "AZURE_OPENAI_BASE_URL",
-    "BRIGHTDATA_API_TOKEN", "BRIGHTDATA_UNLOCKER_ZONE", "BRIGHTDATA_BROWSER_ZONE", "BRIGHTDATA_BROWSER_API_WS_URL",
+    "ADZUNA_APP_ID", "ADZUNA_APP_KEY", "JOOBLE_API_KEY", "BRIGHTDATA_API_TOKEN", "BRIGHTDATA_UNLOCKER_ZONE", "BRIGHTDATA_BROWSER_ZONE", "BRIGHTDATA_BROWSER_API_WS_URL",
     "BRIGHTDATA_BROWSER_API_HOST", "BRIGHTDATA_BROWSER_API_PORT", "BRIGHTDATA_BROWSER_API_USERNAME",
     "BRIGHTDATA_BROWSER_API_PASSWORD", "BRIGHTDATA_LINKEDIN_PROFILES_DATASET_ID", "LINKEDIN_JOBS_PROVIDER",
     "THEIRSTACK_API_TOKEN",
@@ -46,7 +58,7 @@ def isolate_configuration():
     os.environ.clear()
     os.environ.update(kept)
     os.environ.update(allowed)
-    os.environ.update({"DATABASE_URL": DATABASE_URL, "ENVIRONMENT": "development"})
+    os.environ.update({"DATABASE_URL": DATABASE_URL, "ENVIRONMENT": "development", "ENABLE_MAGIC_UPLOAD_API": "1"})
     if "THEIRSTACK_API_TOKEN" not in allowed:       # without a key its boards would error instead of being skipped
         os.environ["DISABLE_THEIRSTACK"] = "1"
 
@@ -71,6 +83,64 @@ def isolate_configuration():
     settings = lib.config.settings
     if settings.database_url != DATABASE_URL or any(getattr(settings, name) for name in MUST_BE_EMPTY):
         sys.exit("Backend configuration was not isolated; refusing to start.")
+
+
+def _hermes_answer(prompt):
+    """One question to the default Hermes model, with no tools. Raises RuntimeError if there is no answer."""
+    binary = HERMES_ENVIRONMENT.get("JMC_HERMES_BIN") or str(Path(__file__).resolve().parent.parent / "scripts" / "local-bin" / "hermes")
+    try:
+        completed = subprocess.run(
+            [binary, *HERMES_ARGUMENTS], input=prompt, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=HERMES_TIMEOUT_SECONDS, cwd=tempfile.gettempdir(), env=HERMES_ENVIRONMENT,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise RuntimeError(f"Hermes could not be reached ({type(exc).__name__})") from exc
+    result = None
+    for line in completed.stdout.splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue                            # Hermes prints a plain warning about the "none" toolset
+        if isinstance(event, dict) and event.get("type") == "result":
+            result = event
+    answer = str((result or {}).get("text") or "").strip()
+    if completed.returncode != 0 or not result or result.get("exit_code") != 0 or not answer:
+        raise RuntimeError("Hermes did not return an answer")
+    return answer
+
+
+def _parse_json(answer):
+    text = answer.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1].rsplit("```", 1)[0]
+    try:
+        return json.loads(text)
+    except ValueError:
+        return json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+
+def hermes_generate_response(system_prompt, user_prompt, temperature=0.7, max_tokens=1000):
+    return {"text": _hermes_answer(f"{system_prompt}\n\n{user_prompt}"), "tokens_used": 0, "model": "hermes"}
+
+
+def hermes_generate_structured_response(system_prompt, user_prompt, response_schema, temperature=0.3, max_tokens=2000):
+    schema = json.dumps(response_schema.get("schema", response_schema))
+    prompt = (f"{system_prompt}\n\n{user_prompt}\n\nReply with only one JSON object matching this JSON Schema, "
+              f"with no commentary and no markdown:\n{schema}")
+    for attempt in range(2):
+        answer = _hermes_answer(prompt)
+        try:
+            return {"parsed": _parse_json(answer), "tokens_used": 0, "model": "hermes"}
+        except ValueError:
+            if attempt:
+                raise RuntimeError("Hermes did not return valid JSON") from None
+
+
+def use_hermes_models():
+    """Must run before the backend's routes are imported, since they copy these two names at import."""
+    import lib.openai_client
+    lib.openai_client.generate_response = hermes_generate_response
+    lib.openai_client.generate_structured_response = hermes_generate_structured_response
 
 
 def correct_migrations():
@@ -136,6 +206,7 @@ def build_app():
 
 def main():
     isolate_configuration()
+    use_hermes_models()
     correct_migrations()
     ensure_database()
     import uvicorn

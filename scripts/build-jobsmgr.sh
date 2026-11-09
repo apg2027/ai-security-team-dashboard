@@ -11,7 +11,7 @@ cd "$SRC"
 if [[ ! node_modules/.package-lock.json -nt package-lock.json ]]; then
   npm ci --no-audit --no-fund
 fi
-NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_BASE_PATH=/jobsmgr npm run build
+NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_BASE_PATH=/jobsmgr NEXT_PUBLIC_ENABLE_MAGIC_UPLOAD=true npm run build
 
 mkdir -p "$OUT"
 rsync -a --delete "$SRC/out/" "$OUT/"
