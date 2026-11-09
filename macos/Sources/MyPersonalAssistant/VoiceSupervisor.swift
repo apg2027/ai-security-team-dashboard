@@ -21,7 +21,10 @@ final class VoiceSupervisor: ObservableObject {
     private var childPID: pid_t = 0
     private var logHandle: FileHandle?
     private var identity: ChildIdentity?
-    private var pidFileURL: URL { AppPaths.supportDirectory.appendingPathComponent("voice.pid.json") }
+    /// One record per voice child, named by its pid. A later launch reaps every record it finds, so an
+    /// engine left running by an earlier instance is found and stopped by identity, and is never overwritten.
+    private var recordsDirectory: URL { AppPaths.supportDirectory.appendingPathComponent("voice-children", isDirectory: true) }
+    private var pidFileURL: URL { recordsDirectory.appendingPathComponent("\(childPID).json") }
 
     /// Starts the voice engine from the bundle. Returns after the start attempt; `verifiedPort` is set only
     /// when the child answered the identity challenge.
@@ -32,7 +35,11 @@ final class VoiceSupervisor: ObservableObject {
             status = "the voice engine is not in this bundle"
             return
         }
-        _ = StaleChild.reapIfOwned(recordFile: pidFileURL)
+        // Reap every recorded voice child from any earlier launch, not only the most recent one.
+        try? FileManager.default.createDirectory(at: recordsDirectory, withIntermediateDirectories: true)
+        for record in (try? FileManager.default.contentsOfDirectory(at: recordsDirectory, includingPropertiesForKeys: nil)) ?? [] {
+            _ = StaleChild.reapIfOwned(recordFile: record)
+        }
 
         guard let port = PortRange.firstFree(BackendConfig.packagedVoicePorts) else {
             // Fail closed: every voice port is busy. Nothing is started and nothing is reused.
@@ -102,28 +109,30 @@ final class VoiceSupervisor: ObservableObject {
         verifiedPort = nil
     }
 
-    /// Stops only the voice child this supervisor started, only while it is still the owned process.
+    /// Stops only the voice child this supervisor started. Quit must not leave an engine running, so:
+    /// the child is signalled only while its kernel identity still matches, and the record is removed only
+    /// after the process is confirmed gone. If it cannot be confirmed gone, the record stays so the next launch
+    /// reaps it instead of losing track of it.
     func stopForQuit() {
         guard childPID > 0 else { return }
         let pid = childPID
-        // Ownership is checked before every signal, and again before escalation.
-        let owned = identity?.isOwned() == true
-        if owned {
+        let record = recordFileForStopped(pid)
+        if identity?.isOwned() == true {
             kill(pid, SIGTERM)
             var status: Int32 = 0
-            var reaped = false
             for _ in 0..<30 {
-                if waitpid(pid, &status, WNOHANG) == pid || kill(pid, 0) != 0 {
-                    reaped = true
-                    break
-                }
+                if waitpid(pid, &status, WNOHANG) == pid || kill(pid, 0) != 0 { break }
                 usleep(100_000)
             }
-            if !reaped, identity?.isOwned() == true {
+            if kill(pid, 0) == 0, identity?.isOwned() == true {
                 kill(pid, SIGKILL)
-                _ = waitpid(pid, &status, 0)
+                for _ in 0..<20 where kill(pid, 0) == 0 {
+                    usleep(100_000)
+                    _ = waitpid(pid, &status, WNOHANG)
+                }
             }
         }
+        let gone = kill(pid, 0) != 0
         child = nil
         childPID = 0
         identity = nil
@@ -131,8 +140,16 @@ final class VoiceSupervisor: ObservableObject {
         voiceToken = nil
         try? logHandle?.close()
         logHandle = nil
-        try? FileManager.default.removeItem(at: pidFileURL)
-        status = "stopped"
+        if gone {
+            try? FileManager.default.removeItem(at: record)
+            status = "stopped"
+        } else {
+            status = "the voice engine (pid \(pid)) did not stop; it will be reaped on the next launch"
+        }
+    }
+
+    private func recordFileForStopped(_ pid: pid_t) -> URL {
+        recordsDirectory.appendingPathComponent("\(pid).json")
     }
 
     /// The voice server's own environment: bundled Python only, its models and cache under Application Support.
