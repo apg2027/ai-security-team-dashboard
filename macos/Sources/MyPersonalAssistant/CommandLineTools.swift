@@ -2,6 +2,7 @@ import Foundation
 
 /// Non-GUI entry points on the same binary. Used by the test scripts and for support.
 /// Each returns a process exit code. None of them starts the backend or a window.
+@MainActor
 enum CommandLineTools {
     static func handle(_ arguments: [String]) -> Int32? {
         guard let command = arguments.dropFirst().first else { return nil }
@@ -13,6 +14,9 @@ enum CommandLineTools {
             return migrate(options, mode: .sync)
         case "--plan-hermes":
             return plan(options)
+        case "--bridge-selftest":
+            BridgeSelfTest.run(options)
+            return nil
         default:
             return nil
         }

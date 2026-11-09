@@ -4,7 +4,8 @@ import WebKit
 
 /// Hosts the existing dashboard. Only the backend's own loopback origin is trusted:
 /// it may use the microphone and is the only origin allowed to navigate inside the view.
-/// Every other page is handed to the default browser. No native bridge is exposed to any page.
+/// Every other page is handed to the default browser. Native features are reachable only through
+/// `NativeBridge`, which checks the trusted origin on every message.
 struct DashboardWebView: NSViewRepresentable {
     let url: URL
     let generation: Int
@@ -19,6 +20,7 @@ struct DashboardWebView: NSViewRepresentable {
         configuration.websiteDataStore = .default()
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.isElementFullscreenEnabled = true
+        context.coordinator.bridge.install(into: configuration)
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
@@ -40,11 +42,13 @@ struct DashboardWebView: NSViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
         let trustedURL: URL
+        let bridge: NativeBridge
         var loadedGeneration = -1
         private var destinations: [ObjectIdentifier: URL] = [:]
 
         init(trustedURL: URL) {
             self.trustedURL = trustedURL
+            self.bridge = NativeBridge(trustedOrigin: trustedURL)
         }
 
         private func isTrusted(_ url: URL?) -> Bool {
@@ -68,6 +72,14 @@ struct DashboardWebView: NSViewRepresentable {
             decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
         ) {
             let url = navigationAction.request.url
+            // Downloads from the dashboard (for example a blob: export) go to the native save panel.
+            // Only a download started by the trusted origin's own page is accepted.
+            if navigationAction.shouldPerformDownload,
+               let source = navigationAction.sourceFrame.securityOrigin as WKSecurityOrigin?,
+               isTrusted(origin: source) {
+                decisionHandler(.download)
+                return
+            }
             if url == nil || url?.absoluteString == "about:blank" || isTrusted(url) {
                 decisionHandler(.allow)
                 return

@@ -23,6 +23,10 @@ enum PortProbe {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return false }
         defer { close(fd) }
+        // Match the server's own bind: a port whose old connections are in TIME_WAIT is still bindable
+        // with SO_REUSEADDR, and must not be reported busy.
+        var reuse: Int32 = 1
+        setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, socklen_t(MemoryLayout<Int32>.size))
 
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)

@@ -145,6 +145,12 @@ struct BackendConfig {
         env["JMC_VOICE_PORT"] = String(voicePort)
         env["JMC_BIND"] = "127.0.0.1"
         env["JMC_NO_TELEGRAM"] = "1"
+        // The ElevenLabs key lives in the Keychain. It is handed to the backend in memory only, so it is
+        // never written to a file by the app and is absent when nothing is stored.
+        if let key = (try? KeychainStore(service: "local.mypersonalassistant.app").get(account: "elevenlabs")) ?? nil,
+           !key.isEmpty {
+            env["MPA_ELEVENLABS_KEY"] = key
+        }
         if let runtimeRoot {
             // Packaged: every executable comes from the bundle, and the Hermes launcher is the bundled one.
             env["MPA_RUNTIME_ROOT"] = runtimeRoot.path
