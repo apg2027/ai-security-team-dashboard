@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import uuid
 from pathlib import Path
 
 # Taken before isolate_configuration() clears the environment: Hermes needs what the dashboard gave it.
@@ -182,8 +183,9 @@ def ensure_database():
 
 
 def build_app():
-    from fastapi import Request
+    from fastapi import Depends, Request
 
+    import job_postings
     from api.deps import get_current_user
     from lib.db import fetch_one
     from main import app
@@ -210,6 +212,11 @@ def build_app():
         }
 
     app.dependency_overrides[get_current_user] = local_user
+
+    @app.post("/api/v1/jobs/{job_id}/posting")
+    def fetch_job_posting(job_id: uuid.UUID, user: dict = Depends(get_current_user)) -> dict:
+        return job_postings.retrieve(str(job_id), user["profile_id"])
+
     return app
 
 

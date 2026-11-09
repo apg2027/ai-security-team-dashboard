@@ -3,6 +3,7 @@
 Runs at every packaged start and changes only what is missing. An existing profile is never overwritten, and an
 agent the owner deletes stays deleted, because a created agent is remembered in job-agents.json.
 """
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -17,6 +18,8 @@ RUNTIME = Path(__file__).with_name("jobs_runtime.py")
 # A new profile is cloned from the default one, and these servers would act under the default agent's grants.
 INHERITED_SERVERS = ("scylax-connections", "scylax-wingman")
 COORDINATOR_SKILL = "jobs-manager"
+# Text this app shipped earlier. A copy still matching gets the current text; a copy the owner edited is left alone.
+RETIRED_SKILLS = {"job-scout-job-reader": ("f424a26f69c32c631cb037794b1446b845d25d63a9075fe9bbc88fc453401143",)}
 
 
 def _home(hermes_home, profile):
@@ -61,6 +64,15 @@ def _install_skill(home, name):
     c.write_with_backup(target, source.read_text(encoding="utf-8"))
 
 
+def _refresh_skill(home, name):
+    source = ASSETS / "skills" / name / "SKILL.md"
+    target = home / "skills" / "jobs" / name / "SKILL.md"
+    if home.is_symlink() or target.is_symlink() or not target.is_file():
+        return
+    if hashlib.sha256(target.read_bytes()).hexdigest() in RETIRED_SKILLS.get(name, ()):
+        c.write_with_backup(target, source.read_text(encoding="utf-8"))
+
+
 def ensure(hermes_home, data_dir, create):
     """create(key, description, soul) makes a Hermes profile. Returns the agents created by this call."""
     marker = Path(data_dir) / "job-agents.json"
@@ -82,6 +94,9 @@ def ensure(hermes_home, data_dir, create):
             _install_skill(home, skill)
         known.add(key)
         marker.write_text(json.dumps({"created": sorted(known)}, indent=2))
+    for role in roles:
+        for skill in role["skills"]:
+            _refresh_skill(_home(hermes_home, role["id"]), skill)
     default_home = _home(hermes_home, "default")
     _install_skill(default_home, COORDINATOR_SKILL)
     for profile in ("default", *(role["id"] for role in roles)):

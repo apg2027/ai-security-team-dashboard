@@ -14,6 +14,8 @@ def call(name, arguments):
         return jobs_tools.request_change(arguments, profile)
     if name == "jobs_manager_change_status":
         return jobs_tools.change_status(arguments, profile)
+    if name == jobs_tools.POSTING_TOOL:
+        return jobs_tools.fetch_posting(arguments, profile)
     return jobs_tools.read(name, arguments)
 
 
