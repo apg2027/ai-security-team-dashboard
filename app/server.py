@@ -2312,6 +2312,21 @@ def _remember_dashboard_session(member, cli_stderr, cli_stdout="", user_text="")
         match = re.search(r"hermes --resume\s+([A-Za-z0-9_-]+)", cli_stdout or "")
     if not match:
         match = re.search(r"(?m)^Session:\s*([A-Za-z0-9_-]+)\s*$", cli_stdout or "")
+    if not match and user_text:
+        # Oneshot mode prints only the answer, so there is no session line to read. Fall back to the
+        # newest oneshot session whose user message is exactly the text that was just sent.
+        try:
+            with ro_connect(Path(member["home"]) / "state.db") as conn:
+                row = conn.execute(
+                    "SELECT s.id FROM sessions s JOIN messages m ON m.session_id = s.id "
+                    "WHERE s.source = 'oneshot' AND m.role = 'user' AND m.content = ? "
+                    "ORDER BY s.started_at DESC LIMIT 1",
+                    (user_text,),
+                ).fetchone()
+        except sqlite3.Error:
+            row = None
+        if row:
+            match = re.match(r"(.+)", row[0])
     if not match:
         return
     session_id = match.group(1)
