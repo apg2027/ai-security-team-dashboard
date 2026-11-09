@@ -1,8 +1,16 @@
 import AppKit
 import SwiftUI
+import Darwin
 
 @main
 struct MyPersonalAssistantApp: App {
+    init() {
+        // Command-line tools run and exit here, before any window or backend starts.
+        if let code = CommandLineTools.handle(CommandLine.arguments) {
+            exit(code)
+        }
+    }
+
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @ObservedObject private var model = AppModel.shared
 
