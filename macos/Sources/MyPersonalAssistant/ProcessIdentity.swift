@@ -51,10 +51,16 @@ struct ChildIdentity: Codable, Equatable {
     }
 
     /// Records the identity of a child this process just started.
-    static func capture(pid: pid_t, executable: String, argv: [String]) -> ChildIdentity? {
+    /// Records what the kernel reports for this pid right now, so the later comparison is between two kernel
+    /// readings, not between a kernel reading and the argument list the caller passed to Process (which the
+    /// kernel does not reproduce exactly). `expectedArguments` must be a suffix of the live argv, or nil is returned:
+    /// the child is not the process we started.
+    static func capture(pid: pid_t, expectedArguments: [String]) -> ChildIdentity? {
         guard let live = read(pid: pid) else { return nil }
+        guard live.argv.count >= expectedArguments.count,
+              Array(live.argv.suffix(expectedArguments.count)) == expectedArguments else { return nil }
         return ChildIdentity(pid: pid, startSeconds: live.start.0, startMicros: live.start.1,
-                             executable: executable, argv: argv)
+                             executable: live.executable, argv: live.argv)
     }
 
     /// True only when the live process at `pid` is exactly the one recorded here.
