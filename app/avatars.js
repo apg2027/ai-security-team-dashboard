@@ -8,6 +8,7 @@
   var EDGE = 512;
   var MAX_INPUT_BYTES = 40 * 1024 * 1024;
   var CUTOUT = "/avatar-default-cutout.png";
+  var picker = null;
 
   function small(key) { return "/avatar-" + key + "-sm.webp"; }
 
@@ -100,12 +101,17 @@
   /* Opens the file chooser. Resolves when a picture is saved, and stays pending if the owner cancels. */
   function choose(subject) {
     return new Promise(function (resolve, reject) {
-      var input = document.createElement("input");
+      if (picker) picker.remove();              // left behind if the last chooser was cancelled
+      var input = picker = document.createElement("input");
       input.type = "file";
       input.accept = "image/*";
+      input.hidden = true;
       input.addEventListener("change", function () {
-        if (input.files && input.files[0]) upload(subject, input.files[0]).then(resolve, reject);
+        var file = input.files && input.files[0];
+        input.remove();
+        if (file) upload(subject, file).then(resolve, reject);
       });
+      document.body.appendChild(input);         // WebKit can drop the change event of a detached input
       input.click();
     });
   }
