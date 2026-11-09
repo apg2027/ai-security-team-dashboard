@@ -526,30 +526,24 @@ def ro_connect(path):
     gateway happened to hold open worked. Fall back to `mode=rw`, which may create the sidecar
     but still cannot CREATE THE DATABASE, and every statement here is a SELECT.
     """
+    # WAL-visible read first, as the docstring above requires. An `immutable=1` open ignores the WAL, so the
+    # newest committed rows (still in the -wal file until a checkpoint) were invisible: transcripts came back
+    # empty and the dashboard could not link a turn to its session.
     try:
         conn = sqlite3.connect(
-            f"file:{path}?immutable=1",
+            f"file:{path}?mode=ro",
             uri=True,
-            timeout=2.0,
+            timeout=2.0,            # a busy writer must not hang the endpoint
             check_same_thread=False,
         )
         conn.execute("SELECT 1").fetchone()      # prove it really opened
     except sqlite3.Error:
-        try:
-            conn = sqlite3.connect(
-                f"file:{path}?mode=ro",
-                uri=True,
-                timeout=2.0,            # a busy writer must not hang the endpoint
-                check_same_thread=False,
-            )
-            conn.execute("SELECT 1").fetchone()
-        except sqlite3.Error:
-            conn = sqlite3.connect(
-                f"file:{path}?mode=rw",
-                uri=True,
-                timeout=2.0,
-                check_same_thread=False,
-            )
+        conn = sqlite3.connect(
+            f"file:{path}?mode=rw",
+            uri=True,
+            timeout=2.0,
+            check_same_thread=False,
+        )
     try:
         conn.row_factory = sqlite3.Row
         yield conn
