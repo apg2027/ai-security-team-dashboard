@@ -4,6 +4,7 @@ sys.dont_write_bytecode = True  # first, so nothing below is cached inside the s
 import packaged_env  # noqa: F401  (Hermes filters this process's environment; see that module)
 import json
 import connections
+import connection_tasks
 
 profile=sys.argv[1] if len(sys.argv)>1 else ''
 
@@ -31,6 +32,7 @@ def tools():
       tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'}},['slug','arguments']),
       tool('scylax_connection_request_action','Prepare a service action. In approval mode the owner reviews it in Integrations. Full access executes immediately. Do not resubmit an executing, uncertain or completed request.',{'slug':{'type':'string'},'arguments':{'type':'object'},'summary':{'type':'string','maxLength':500}},['slug','arguments']),
       {'name':'scylax_connection_action_status','description':'Check the submitted action without repeating it.','inputSchema':{'type':'object','properties':{'id':{'type':'string'}},'required':['id'],'additionalProperties':False}},
+      *connection_tasks.tools(providers),
     ]
 
 def handle(message):
@@ -53,6 +55,7 @@ def handle(message):
                 if body.get('provider')=='obsidian' and body.get('operation')=='note':
                     import hashlib
                     result['data']['version']=hashlib.sha256(result['data']['text'].encode()).hexdigest()
+            elif name in connection_tasks.HANDLERS:result=connection_tasks.HANDLERS[name](body,profile)
             elif name=='scylax_connection_search':result=connection_actions.search(body,profile)
             elif name=='scylax_connection_schema':result=connection_actions.schema(body,profile)
             elif name=='scylax_connection_execute_read':result=connection_actions.execute_read(body,profile)

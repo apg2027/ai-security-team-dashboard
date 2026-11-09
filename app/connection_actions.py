@@ -25,7 +25,12 @@ def db():
     DATABASE.chmod(0o600)
     return conn
 
-def connection(provider,profile=None,label=None):
+def read_connection(provider,profile=None,label=None):
+    """connection() for reads: trust a recent account list, but confirm with Composio before refusing."""
+    try:return connection(provider,profile,label,fresh=False)
+    except c.ConnectionError:return connection(provider,profile,label)
+
+def connection(provider,profile=None,label=None,fresh=True):
     """The connection as the labelled account, or the main account when no label is given."""
     if provider not in c.providers():raise c.ConnectionError('Unknown connection.')
     row=c.load().get(provider,{})
@@ -34,7 +39,7 @@ def connection(provider,profile=None,label=None):
         if profile not in row.get('agents',[]):raise c.ConnectionError('This agent is not assigned to this connection.')
         if provider in ('gmail','googlecalendar') and profile not in ('default','assistant'):raise c.ConnectionError('Mail and calendar are limited to Scylax and Assistant.')
     if provider!='obsidian':
-        catalog=c.accounts(True)
+        catalog=c.accounts(True) if fresh else c.accounts_for_read()
         account=c.selected(provider,c.load(),catalog)
         if not account or account['status']!='ACTIVE' or account['id']!=row.get('account'):raise c.ConnectionError('Selected account is unavailable. Refresh and save the connection.')
         view=c.account_view(provider,row,label)
@@ -54,7 +59,7 @@ def slug_for(provider,slug):
     return slug
 
 def search(body,profile=None):
-    provider=body.get('provider');connection(provider,profile,body.get('account'))
+    provider=body.get('provider');read_connection(provider,profile,body.get('account'))
     query=body.get('query','')
     if not isinstance(query,str) or not 1<=len(query.strip())<=1000:raise c.ConnectionError('Enter a search of 1–1000 characters.')
     if provider=='obsidian':return {'tools':[{'slug':'OBSIDIAN_WRITE_NOTE','description':'Create or update a note'},{'slug':'OBSIDIAN_DELETE_NOTE','description':'Archive a note'}]}
@@ -75,15 +80,15 @@ def search(body,profile=None):
 
 
 def schema(body,profile=None):
-    provider=body.get('provider');connection(provider,profile);slug=slug_for(provider,body.get('slug'))
+    provider=body.get('provider');read_connection(provider,profile);slug=slug_for(provider,body.get('slug'))
     if provider=='obsidian':return {'slug':slug,'inputSchema':{'type':'object','properties':{'path':{'type':'string'},'text':{'type':'string'},'version':{'type':['string','null']}},'required':['path','version']+(['text'] if slug.endswith('WRITE_NOTE') else []),'additionalProperties':False}}
-    result=c.run(['execute',slug,'--get-schema','--account',connection(provider,profile,body.get('account'))['account']])
+    result=c.run(['execute',slug,'--get-schema','--account',read_connection(provider,profile,body.get('account'))['account']])
     if not isinstance(result,dict) or not isinstance(result.get('inputSchema'),dict):raise c.ConnectionError('Action schema was not returned.')
     return {'slug':slug,'inputSchema':result['inputSchema']}
 
 def execute_read(body,profile=None):
     """Use Alfred's read-action allowlist, with this connection's exact account."""
-    provider=body.get('provider');row=connection(provider,profile,body.get('account'))
+    provider=body.get('provider');row=read_connection(provider,profile,body.get('account'))
     slug=slug_for(provider,body.get('slug'))
     action=slug[len(provider)+1:]
     if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):

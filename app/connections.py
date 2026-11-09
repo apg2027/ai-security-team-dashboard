@@ -18,6 +18,7 @@ from resource_files import write_with_backup
 CONFIG = context.DATA_DIR/'connections.json'
 LOCK = threading.RLock()
 CACHE = {'at':0,'accounts':{},'error':None,'signed_in':False}
+READ_ACCOUNTS_SECONDS = 60
 LOGIN = {'pending':False,'url':None,'started':0,'process':None}
 PROVIDERS = {
  'github':('GitHub','Repositories, issues and pull requests.'),
@@ -98,8 +99,40 @@ def accounts(fresh=False):
                 d=run(['connections','list'])
                 if not isinstance(d,dict):raise ConnectionError('Unexpected connection catalog.')
                 CACHE.update(at=time.monotonic(),accounts=d,error=None,signed_in=True)
+                _save_recent_accounts(d)
             except ConnectionError as e:CACHE.update(at=time.monotonic(),accounts={},error=str(e),signed_in=signed_in)
         return CACHE['accounts']
+
+def _recent_accounts_file():
+    return CONFIG.with_name('connection-accounts-recent.json')
+
+def _save_recent_accounts(catalog):
+    """Share the account list across processes: each agent turn can start its own tool process."""
+    target=_recent_accounts_file();staging=target.with_name(f'.{target.name}.{os.getpid()}.{threading.get_ident()}')
+    try:
+        descriptor=os.open(staging,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+        with os.fdopen(descriptor,'w',encoding='utf-8') as stream:json.dump({'at':time.time(),'accounts':catalog},stream)
+        os.replace(staging,target)
+    except OSError:
+        try:staging.unlink()
+        except OSError:pass
+
+def forget_recent_accounts():
+    CACHE['at']=0
+    try:_recent_accounts_file().unlink()
+    except OSError:pass
+
+def accounts_for_read():
+    """An account list up to READ_ACCOUNTS_SECONDS old, for reads only.
+
+    Pausing, removing and agent assignment are still checked from settings on every call, and the provider
+    rejects a revoked account itself. Anything that changes data keeps asking accounts(True)."""
+    try:
+        saved=json.loads(_recent_accounts_file().read_text(encoding='utf-8'))
+        age=time.time()-float(saved['at'])
+        if 0<=age<=READ_ACCOUNTS_SECONDS and isinstance(saved['accounts'],dict) and saved['accounts']:return saved['accounts']
+    except (OSError,ValueError,KeyError,TypeError):pass
+    return accounts(True)
 
 def safe_accounts(provider,all_accounts):
     return [{'id':str(a.get('id','')),'label':str(a.get('alias') or a.get('display_name') or a.get('name') or a.get('word_id') or 'Connected account'), 'status':str(a.get('status','UNKNOWN'))} for a in all_accounts.get(provider,[]) if isinstance(a,dict) and a.get('id')]
@@ -399,7 +432,7 @@ def connect(body):
         args+=['--alias',alias]
     result=run(args,allow_link=True)
     url=authorization_url(result)
-    CACHE['at']=0
+    forget_recent_accounts()
     if not url:raise ConnectionError('No authorization link was returned. Refresh connections before trying again.')
     return {'url':url}
 
@@ -471,7 +504,7 @@ def login(body=None):
         finally:
             with LOCK:
                 LOGIN.update(pending=False, url=None, process=None)
-                CACHE['at'] = 0
+                forget_recent_accounts()
     threading.Thread(target=poll, daemon=True, name='composio-login-poll').start()
     return {'url': url, 'pending': True}
 
@@ -510,10 +543,13 @@ def read(body,profile=None):
     if profile is not None and (profile not in row.get('agents',[]) or (provider in ('gmail','googlecalendar') and profile not in ('default','assistant'))):raise ConnectionError('This agent is not assigned to the connection.')
     q=urllib.parse.quote
     if provider=='obsidian':return vault_read(row,operation,query)
-    catalog=accounts(True);account=selected(provider,settings,catalog)
-    if body.get('account'):
+    def pick(catalog):
+        if not body.get('account'):return selected(provider,settings,catalog)
         wanted=account_view(provider,row,body['account'])['account']
-        account=next((a for a in safe_accounts(provider,catalog) if a['id']==wanted),None)
+        return next((a for a in safe_accounts(provider,catalog) if a['id']==wanted),None)
+    account=pick(accounts_for_read())
+    # A recent list can miss an account that was only just reconnected, so confirm before refusing.
+    if not account or account['status']!='ACTIVE':account=pick(accounts(True))
     if not account or account['status']!='ACTIVE':raise ConnectionError('Choose an active account first.')
     if profile is not None and provider in MULTI_ACCOUNT and account_view(provider,row,body.get('account')).get('access')=='home_only':raise ConnectionError('This account is not available to agents.')
     url='';payload=None;headers=[];method='GET'

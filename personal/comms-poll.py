@@ -500,12 +500,12 @@ def poll_all_mail(linked, previous=None):
         if result.get("connected"):
             succeeded += 1
             partial |= bool(result.get("partial"))
-            entry = {"unread": result["unread"], "items": result["items"]}
+            entry = {"unread": result["unread"], "items": result["items"], "partial": bool(result.get("partial"))}
         else:
             partial = True
             errors.append(f"{label}: {_bounded(result.get('error'), 120, 'unavailable')}")
             old = saved.get(label) if isinstance(saved.get(label), dict) else {}
-            entry = {"unread": old.get("unread") or 0, "items": old.get("items") or []}
+            entry = {"unread": old.get("unread") or 0, "items": old.get("items") or [], "partial": True}
         by_account[label] = entry
         unread += entry["unread"]
         items += [{**row, "account_label": label} for row in entry["items"]]
@@ -538,7 +538,7 @@ def poll_all_calendars(linked, selection, previous=None):
             partial = True
             errors.append(f"{label}: {_bounded(result.get('error'), 120, 'unavailable')}")
             result = old
-        by_account[label] = {key: result.get(key) for key in ("items", "calendar_sources", "today", "week", "timezone")}
+        by_account[label] = {key: result.get(key) for key in ("items", "calendar_sources", "today", "week", "timezone", "partial")}
         for key, source in (result.get("calendar_sources") or {}).items():
             if isinstance(source, dict):
                 sources[f"{label}/{key}"] = {**source, "name": f"{label} · {source.get('name') or key}"}

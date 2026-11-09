@@ -188,10 +188,33 @@ class PollerTests(Base):
         self.assertTrue(result["items"][0]["calendar_name"].startswith("personal · "))
         self.assertEqual(result["week"], 2)
 
+    def test_each_inbox_records_whether_its_count_is_a_floor(self):
+        def fake(account):
+            return {"connected": True, "unread": 500 if account == "ca_home" else 2, "items": [], "partial": account == "ca_home"}
+        with mock.patch.object(poller, "poll_mail", side_effect=fake):
+            result = poller.poll_all_mail(self.LINKED)
+        self.assertFalse(result["by_account"]["business"]["partial"])
+        self.assertTrue(result["by_account"]["personal"]["partial"])
+
     def test_settings_list_every_account(self):
         self.add_personal()
         self.assertEqual([a["label"] for a in poller.linked_accounts("gmail")], ["business", "personal"])
         self.assertEqual(poller.accounts_key(poller.linked_accounts("gmail")), "ca_work|ca_home")
+
+
+class HomeDisplayTests(unittest.TestCase):
+    def test_home_receives_one_count_per_account_in_order(self):
+        import server
+        payload = {"connected": True, "unread": 502, "by_account": {
+            "business": {"unread": 2, "partial": False}, "personal": {"unread": 500, "partial": True}}}
+        self.assertEqual(server._cap("mail", {}, payload, 1.0)["accounts"], [
+            {"label": "business", "count": 2, "partial": False}, {"label": "personal", "count": 500, "partial": True}])
+
+    def test_calendars_count_their_meetings_and_one_account_lists_nothing(self):
+        import server
+        payload = {"connected": True, "week": 3, "by_account": {"business": {"week": 2}, "personal": {"week": 1}}}
+        self.assertEqual([a["count"] for a in server._cap("calendar", {}, payload, 1.0)["accounts"]], [2, 1])
+        self.assertEqual(server._cap("mail", {}, {"connected": True, "unread": 4}, 1.0)["accounts"], [])
 
 
 class AgentToolTests(Base):
