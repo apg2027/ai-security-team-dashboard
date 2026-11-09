@@ -7,13 +7,20 @@ import connections
 
 profile=sys.argv[1] if len(sys.argv)>1 else ''
 
+def visible(provider):
+    """The accounts agents may use. Empty when none are open to them."""
+    return [a for a in connections.linked_accounts(provider) if a['access']!='home_only']
+
 def permitted():
-    return [key for key,row in connections.load().items() if profile in row.get('agents',[]) and not row.get('paused') and not row.get('removed')]
+    return [key for key,row in connections.load().items() if profile in row.get('agents',[]) and not row.get('paused') and not row.get('removed')
+            and (key not in connections.MULTI_ACCOUNT or visible(key) or not connections.linked_accounts(key))]
 
 def tools():
     providers=permitted()
     if not providers:return []
     common={'provider':{'type':'string','enum':providers}}
+    labels=sorted({a['label'] for p in providers if p in connections.MULTI_ACCOUNT and len(connections.linked_accounts(p))>1 for a in visible(p)})
+    if labels:common['account']={'type':'string','description':'Gmail and Calendar only: which account to use ('+', '.join(labels)+'). Reads default to the first; changes must name one.'}
     def tool(name,description,props,required):
         return {'name':name,'description':description,'inputSchema':{'type':'object','properties':{**common,**props},'required':['provider',*required],'additionalProperties':False}}
     return [
@@ -39,9 +46,9 @@ def handle(message):
             if name=='scylax_connection_status':
                 if body:raise ValueError('This tool takes no arguments.')
                 state=connections.snapshot()
-                result={'connections':[{k:v for k,v in item.items() if k in ('id','name','status','access')} for item in state['connections'] if profile in item.get('agents',[])]}
+                result={'connections':[{**{k:v for k,v in item.items() if k in ('id','name','status','access')},**({'accounts':[{'label':a['label'],'access':a['access']} for a in visible(item['id'])]} if item.get('extra_accounts') else {})} for item in state['connections'] if profile in item.get('agents',[]) and item['id'] in permitted()]}
             elif name in ('scylax_connection_read','jarvis_connection_read'):
-                if set(body)-{'provider','operation','query'}:raise ValueError('Invalid arguments.')
+                if set(body)-{'provider','operation','query','account'}:raise ValueError('Invalid arguments.')
                 result=connections.read(body,profile=profile)
                 if body.get('provider')=='obsidian' and body.get('operation')=='note':
                     import hashlib

@@ -1270,7 +1270,8 @@ def read_capabilities():
         selection = connections.calendar_selection()
         current_revision = selection["revision"]
         if (calendar.get("selection_revision") not in (None, current_revision)
-                or (selection["account"] and calendar.get("account_id") not in (None, selection["account"]))):
+                or (selection["account"] and calendar.get("account_id")
+                    not in (None, selection.get("account_key") or selection["account"]))):
             out["calendar"].update(items=[], count=None, superseded=True,
                                    refresh_state="pending")
     except (OSError, ValueError, TypeError):

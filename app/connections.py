@@ -114,6 +114,68 @@ def selected(provider,settings,catalog):
         if len(active)==1:account=active[0]['id']
     return next((a for a in rows if a['id']==account),None)
 
+MULTI_ACCOUNT=('gmail','googlecalendar')
+MAX_EXTRA_ACCOUNTS=3
+# home_only: shown on Home, but agents cannot read or act on it.
+MULTI_ACCOUNT_ACCESS=('home_only','read_only','approval','full')
+ACCOUNT_LABEL=re.compile(r'^[A-Za-z0-9][A-Za-z0-9 _-]{0,29}$')
+
+def linked_accounts(provider,settings=None):
+    """Every account a service uses, main account first. Each has its own label and access level."""
+    row=(load() if settings is None else settings).get(provider) or {}
+    linked=[]
+    if row.get('account'):linked.append({'account':row['account'],'label':row.get('label') or 'Main','access':row.get('access','read_only'),'primary':True})
+    if provider in MULTI_ACCOUNT:
+        for extra in row.get('extra_accounts') or []:
+            if isinstance(extra,dict) and isinstance(extra.get('account'),str):
+                linked.append({'account':extra['account'],'label':str(extra.get('label') or 'Other'),'access':extra.get('access','read_only'),'primary':False})
+    return linked
+
+def account_view(provider,row,label=None):
+    """The connection as one account: its id and access replace the main account's when a label names another."""
+    if not row.get('extra_accounts'):
+        if label and provider in MULTI_ACCOUNT and str(label).casefold()!=(row.get('label') or 'Main').casefold():
+            raise ConnectionError(f'No account is labelled "{str(label)[:30]}".')
+        return row
+    linked=linked_accounts(provider,{provider:row})
+    chosen=linked[0] if not label else next((a for a in linked if a['label'].casefold()==str(label).casefold()),None)
+    if not chosen:raise ConnectionError('Choose one of these accounts: '+', '.join(a['label'] for a in linked)+'.')
+    view={key:value for key,value in row.items() if key!='extra_accounts'}
+    view.update(account=chosen['account'],access=chosen['access'],label=chosen['label'])
+    return view
+
+def save_extra_account(body):
+    provider=body.get('provider');account=body.get('account')
+    if provider not in MULTI_ACCOUNT:raise ConnectionError('Extra accounts are available for Gmail and Calendar.')
+    if not isinstance(account,str) or not account:raise ConnectionError('Choose an account.')
+    with LOCK:
+        data=load();row=dict(data.get(provider) or {})
+        if not row.get('account'):raise ConnectionError('Save the main account first.')
+        extras=[dict(e) for e in row.get('extra_accounts') or [] if isinstance(e,dict)]
+        if body.get('remove'):
+            extras=[e for e in extras if e.get('account')!=account]
+        else:
+            if account==row['account']:raise ConnectionError('That is already the main account.')
+            if not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
+            existing=next((e for e in extras if e.get('account')==account),{})
+            label=body.get('label') or existing.get('label');main=body.get('main_label') or row.get('label') or 'Main'
+            if not isinstance(label,str) or not isinstance(main,str) or not ACCOUNT_LABEL.fullmatch(label.strip()) or not ACCOUNT_LABEL.fullmatch(main.strip()):raise ConnectionError('Labels use up to 30 letters, numbers, spaces, hyphens or underscores.')
+            label,main=label.strip(),main.strip()
+            access=body.get('access',existing.get('access','read_only'))
+            if access not in MULTI_ACCOUNT_ACCESS:raise ConnectionError('Choose a valid access level.')
+            others=[e for e in extras if e.get('account')!=account]
+            if label.casefold() in {main.casefold()}|{str(e.get('label')).casefold() for e in others}:raise ConnectionError('Give each account a different label.')
+            if len(others)>=MAX_EXTRA_ACCOUNTS:raise ConnectionError(f'Up to {MAX_EXTRA_ACCOUNTS} extra accounts.')
+            extras=others+[{'account':account,'label':label,'access':access}]
+            row['label']=main
+        if extras:row['extra_accounts']=extras
+        else:row.pop('extra_accounts',None)
+        data[provider]=row;save_settings(data)
+        context.audit('operator','connection.extra_account',{'provider':provider,'removed':bool(body.get('remove'))})
+    import server
+    server.start_comms_refresh(force=True)
+    return snapshot()
+
 def local_vaults():
     registry=Path.home()/'Library/Application Support/obsidian/obsidian.json'
     try:
@@ -141,7 +203,8 @@ def snapshot(fresh=False):
           'accounts':safe_accounts(key,catalog),'account':account['id'] if account else '',
           'agents':saved.get('agents',[]),'vault':saved.get('vault','') if key=='obsidian' else '',
           'vault_name':vault_name(saved['vault']) if key=='obsidian' and saved.get('vault') else '',
-          'access':saved.get('access','read_only')})
+          'access':saved.get('access','read_only'),'label':saved.get('label') or 'Main',
+          'extra_accounts':[{**a,'status':next((r['status'] for r in safe_accounts(key,catalog) if r['id']==a['account']),'MISSING')} for a in linked_accounts(key,settings) if not a['primary']]})
     import wingman_connection
     import connection_catalogue
     return {'connections':result,'wingman':wingman_connection.pairing_status(),'vaults':[] if cloud_vault() else local_vaults(),'cloud_vault':cloud_vault(),'agents':[{'id':a['profile'],'name':a['name']} for a in context.roster()['agents']],
@@ -164,6 +227,7 @@ def save_settings(data):
 def calendar_selection():
     row=load().get('googlecalendar',{})
     return {'account':row.get('account',''), 'revision':int(row.get('calendar_revision') or 0),
+            'account_key':'|'.join(a['account'] for a in linked_accounts('googlecalendar')),
             'calendars':row.get('calendars') or [{'id':'primary','name':'Primary'}]}
 
 def discover_calendars():
@@ -278,7 +342,7 @@ def configure(body):
             if not isinstance(agents,list) or any(not isinstance(a,str) or a not in known for a in agents):raise ConnectionError('Choose known agents.')
             if provider in ('gmail','googlecalendar') and any(a not in ('default','assistant') for a in agents):raise ConnectionError('Mail and calendar access is limited to Scylax and Assistant.')
             access=body.get('access',old.get('access','read_only'))
-            if access not in ('read_only','approval','full'):raise ConnectionError('Choose a valid access level.')
+            if access not in (MULTI_ACCOUNT_ACCESS if provider in MULTI_ACCOUNT else MULTI_ACCOUNT_ACCESS[1:]):raise ConnectionError('Choose a valid access level.')
             row['access']=access
             row['agents']=list(dict.fromkeys(agents));row['removed']=False
             if provider=='obsidian' and cloud_vault():
@@ -294,6 +358,9 @@ def configure(body):
                 account=body.get('account','')
                 if not isinstance(account,str) or not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
                 row['account']=account
+                if row.get('extra_accounts'):  # an account cannot be both main and extra
+                    row['extra_accounts']=[e for e in row['extra_accounts'] if e.get('account')!=account]
+                    if not row['extra_accounts']:row.pop('extra_accounts')
                 if provider=='googlecalendar' and account!=old.get('account'):
                     row.pop('calendars',None)
                     row['calendar_revision']=int(old.get('calendar_revision') or 0)+1
@@ -443,8 +510,12 @@ def read(body,profile=None):
     if profile is not None and (profile not in row.get('agents',[]) or (provider in ('gmail','googlecalendar') and profile not in ('default','assistant'))):raise ConnectionError('This agent is not assigned to the connection.')
     q=urllib.parse.quote
     if provider=='obsidian':return vault_read(row,operation,query)
-    account=selected(provider,settings,accounts(True))
+    catalog=accounts(True);account=selected(provider,settings,catalog)
+    if body.get('account'):
+        wanted=account_view(provider,row,body['account'])['account']
+        account=next((a for a in safe_accounts(provider,catalog) if a['id']==wanted),None)
     if not account or account['status']!='ACTIVE':raise ConnectionError('Choose an active account first.')
+    if profile is not None and provider in MULTI_ACCOUNT and account_view(provider,row,body.get('account')).get('access')=='home_only':raise ConnectionError('This account is not available to agents.')
     url='';payload=None;headers=[];method='GET'
     if provider=='github':
         if operation=='repositories':url='https://api.github.com/user/repos?per_page=30&sort=updated'
@@ -570,6 +641,7 @@ def handle(req,method,path):
             result=connection_actions.execute_read(body)
         elif path=='/api/connections/configure':result=configure(body)
         elif path=='/api/connections/calendars':result=save_calendars(body)
+        elif path=='/api/connections/extra':result=save_extra_account(body)
         elif path=='/api/connections/github/repos':result=save_github_repos(body)
         elif path=='/api/connections/connect':result=connect(body)
         elif path=='/api/connections/login':result=login(body if isinstance(body,dict) else {})

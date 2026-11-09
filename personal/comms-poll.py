@@ -271,6 +271,26 @@ def selected_account(provider):
         return ""
 
 
+def linked_accounts(provider):
+    """Every account to read for a service, main first. Each has the label the owner gave it."""
+    try:
+        settings = json.loads(CONNECTIONS.read_text())
+        row = settings.get(provider) if isinstance(settings, dict) else None
+    except (OSError, json.JSONDecodeError):
+        row = None
+    row = row if isinstance(row, dict) else {}
+    linked = [{"account": selected_account(provider), "label": str(row.get("label") or "Main")}]
+    for extra in row.get("extra_accounts") or []:
+        if isinstance(extra, dict) and isinstance(extra.get("account"), str):
+            linked.append({"account": extra["account"], "label": str(extra.get("label") or "Other")})
+    return linked
+
+
+def accounts_key(linked):
+    """Identifies the set of accounts behind a reading. One account keeps its plain id."""
+    return "|".join(item["account"] for item in linked)
+
+
 def calendar_selection():
     try:
         settings = json.loads(CONNECTIONS.read_text())
@@ -468,6 +488,84 @@ def poll_calendar(account="", selection=None, previous=None):
             "calls_made": calls_made}
 
 
+def poll_all_mail(linked, previous=None):
+    """One combined inbox reading. A failed account keeps its last reading and is reported."""
+    if len(linked) == 1:
+        return poll_mail(linked[0]["account"])
+    saved = (previous or {}).get("by_account") or {}
+    by_account, items, unread, errors, partial, succeeded = {}, [], 0, [], False, 0
+    for item in linked:
+        label = item["label"]
+        result = poll_mail(item["account"])
+        if result.get("connected"):
+            succeeded += 1
+            partial |= bool(result.get("partial"))
+            entry = {"unread": result["unread"], "items": result["items"]}
+        else:
+            partial = True
+            errors.append(f"{label}: {_bounded(result.get('error'), 120, 'unavailable')}")
+            old = saved.get(label) if isinstance(saved.get(label), dict) else {}
+            entry = {"unread": old.get("unread") or 0, "items": old.get("items") or []}
+        by_account[label] = entry
+        unread += entry["unread"]
+        items += [{**row, "account_label": label} for row in entry["items"]]
+    if not succeeded:
+        return {"connected": False, "error": "; ".join(errors)}
+    items.sort(key=lambda row: str(row.get("at") or ""), reverse=True)
+    shown = items[:MAIL_DETAIL * len(linked)]
+    return {"connected": True, "unread": unread, "capped": unread > len(shown), "partial": partial,
+            "query": MAIL_QUERY, "items": shown, "by_account": by_account,
+            "error": "; ".join(errors) if errors else None}
+
+
+def poll_all_calendars(linked, selection, previous=None):
+    """One combined agenda. Extra accounts read their primary calendar; a failed one keeps its last reading."""
+    if len(linked) == 1:
+        return poll_calendar(linked[0]["account"], selection, previous)
+    saved = (previous or {}).get("by_account") or {}
+    by_account, sources, events, errors, calls, partial, succeeded = {}, {}, [], [], 0, False, None
+    for index, item in enumerate(linked):
+        label = item["label"]
+        old = saved.get(label) if isinstance(saved.get(label), dict) else {}
+        result = poll_calendar(item["account"], selection if index == 0 else None, old)
+        calls += result.get("calls_made", 0)
+        if result.get("connected"):
+            succeeded = succeeded or result
+            partial |= bool(result.get("partial"))
+            if result.get("error"):
+                errors.append(f"{label}: {_bounded(result['error'], 120, 'unavailable')}")
+        else:
+            partial = True
+            errors.append(f"{label}: {_bounded(result.get('error'), 120, 'unavailable')}")
+            result = old
+        by_account[label] = {key: result.get(key) for key in ("items", "calendar_sources", "today", "week", "timezone")}
+        for key, source in (result.get("calendar_sources") or {}).items():
+            if isinstance(source, dict):
+                sources[f"{label}/{key}"] = {**source, "name": f"{label} · {source.get('name') or key}"}
+        # "primary" means something different in each account, so ids are made unique per account.
+        events += [{**event, "uid": f"{label}:{event['uid']}", "account_label": label,
+                    "calendar_name": f"{label} · {event.get('calendar_name') or 'Calendar'}"}
+                   for event in result.get("items") or [] if isinstance(event, dict) and event.get("uid")]
+    if not succeeded:
+        return {"connected": False, "error": "; ".join(errors) or "no calendar reading", "calls_made": calls}
+    try:
+        zone = ZoneInfo(succeeded.get("timezone"))
+    except (ZoneInfoNotFoundError, ValueError, TypeError):
+        zone = datetime.now().astimezone().tzinfo
+
+    def instant(event):
+        if event.get("all_day"):
+            return datetime.combine(_valid_ymd(event["start"]), datetime.min.time(), zone).timestamp()
+        return _valid_datetime(event["start"]).timestamp()
+    events.sort(key=lambda event: (instant(event), event["uid"]))
+    count = lambda key: sum(int(entry.get(key) or 0) for entry in by_account.values())
+    return {"connected": True, "today": count("today"), "week": len(events), "upcoming_count": len(events),
+            "next": events[0] if events else None, "items": events, "calendar_sources": sources,
+            "by_account": by_account, "partial": partial, "error": "; ".join(errors) if errors else None,
+            "timezone": succeeded.get("timezone"), "window_start": succeeded.get("window_start"),
+            "window_end": succeeded.get("window_end"), "calls_made": calls}
+
+
 def load_cache():
     try:
         return json.loads(CACHE.read_text())
@@ -517,24 +615,24 @@ def main():
     mail_calls = 0
     cal_calls = 0
     if poll_mail_now:
-        mail_account = selected_account("gmail")
-        mail_result = poll_mail(mail_account)
+        mail_accounts = linked_accounts("gmail")
+        mail_result = poll_all_mail(mail_accounts, mail)
         attempted_at = datetime.now(timezone.utc).isoformat()
-        mail = merge_source(mail, mail_result, attempted_at, mail_account)
+        mail = merge_source(mail, mail_result, attempted_at, accounts_key(mail_accounts))
         mail_calls = 1
         atomic_json(REFRESH, {"schema_version": 1, "id": job_id, "state": "running",
                               "pid": os.getpid(), "started_at": started_at,
                               "sources": {"mail": mail["refresh_state"],
                                           "calendar": "pending" if poll_calendar_now else "current"}})
     if poll_calendar_now:
-        calendar_account = selected_account("googlecalendar")
+        calendar_accounts = linked_accounts("googlecalendar")
         selection, revision = calendar_selection()
-        cal_result = poll_calendar(calendar_account, selection, cal)
+        cal_result = poll_all_calendars(calendar_accounts, selection, cal)
         _, current_revision = calendar_selection()
         if current_revision != revision:
             cal_result = {"connected": False, "error": "calendar selection changed during refresh"}
         attempted_at = datetime.now(timezone.utc).isoformat()
-        cal = merge_source(cal, cal_result, attempted_at, calendar_account,
+        cal = merge_source(cal, cal_result, attempted_at, accounts_key(calendar_accounts),
                            selection_revision=current_revision)
         cal_calls = cal_result.get("calls_made", 0)
     out = {
