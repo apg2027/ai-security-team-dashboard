@@ -4209,6 +4209,26 @@ function mdLite(src) {
   var tabs  = Array.prototype.slice.call(document.querySelectorAll("[data-nav]"));
   if (!views.length || !tabs.length) return;
 
+  // Loads the embedded app on first visit only, so moving between tabs keeps its place.
+  var jobsManagerRequested = false;
+  function openJobsManager() {
+    var frame = document.getElementById("jobsmgr-frame");
+    var note = document.getElementById("jobsmgr-note");
+    if (!frame || !note || jobsManagerRequested) return;
+    jobsManagerRequested = true;
+    function explain(text) { note.textContent = text; note.hidden = false; jobsManagerRequested = false; }
+    note.textContent = "Starting Jobs Manager…";
+    note.hidden = false;
+    fetch("/auth/jobsmgr/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (status) {
+      if (!status.available) return explain("Jobs Manager is only available from the dashboard running on this Mac.");
+      if (!status.built) return explain("Jobs Manager hasn't been built yet. Run scripts/build-jobsmgr.sh, then come back to this page.");
+      if (!status.backend) return explain("Jobs Manager's local backend didn't start. Check that Postgres is running and that ~/LinkedIn-Job-Scout/backend is set up, then try this page again.");
+      note.hidden = true;
+      frame.hidden = false;
+      frame.src = "/jobsmgr/dashboard/";
+    }).catch(function () { explain("Jobs Manager couldn't be loaded. Try this page again."); });
+  }
+
   function show(name) {
     // Control was renamed Settings; old #control links and bookmarks still land there.
     if (name === "control") name = "settings";
@@ -4230,13 +4250,14 @@ function mdLite(src) {
       t.classList.toggle("active", navName === name);
     });
     var controlButton = document.getElementById("nav-tools-toggle");
-    if (controlButton) controlButton.classList.toggle("active", name === "terminal" || name === "agent-setup" || name === "spatial");
+    if (controlButton) controlButton.classList.toggle("active", name === "terminal" || name === "agent-setup" || name === "spatial" || name === "jobsmgr");
     // Settings and its Help item: the Settings tab is active on its page, and Help lights up on its own page.
     var helpItem = document.querySelector('#nav-settings-menu [data-nav="docs"]');
     if (helpItem) helpItem.classList.toggle("active", name === "docs");
     var settingsToggle = document.getElementById("nav-settings-toggle");
     if (settingsToggle) settingsToggle.classList.toggle("active", name === "settings" || name === "docs");
     if (name === "agent-setup" && window.agentSetupEnter) window.agentSetupEnter();
+    if (name === "jobsmgr") openJobsManager();
     // re-run the entry animation so a swap feels deliberate, not instant
     var el = document.querySelector('[data-view="' + name + '"]');
     if (el) { el.classList.remove("view-in"); void el.offsetWidth; el.classList.add("view-in"); }

@@ -1,0 +1,23 @@
+{
+  "extends": [
+    "next/core-web-vitals",
+    "next/typescript"
+  ],
+  "overrides": [
+    {
+      "files": [
+        "components/marketing/**/*.{ts,tsx}",
+        "app/(marketing)/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "no-restricted-syntax": [
+          "error",
+          {
+            "selector": "Literal[value=/bg-white|text-black|#[0-9a-fA-F]{3,8}/]",
+            "message": "Use semantic marketing tokens instead of literal color values."
+          }
+        ]
+      }
+    }
+  ]
+}

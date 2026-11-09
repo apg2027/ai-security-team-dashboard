@@ -4475,6 +4475,11 @@ html.m-no-particles #particles { display: none !important; }
 #terminal-command { box-sizing:border-box; width:100%; padding:1rem; resize:vertical; color:#e8edf5; background:#09111d; border:1px solid rgba(255,255,255,.18); font:14px/1.5 ui-monospace,monospace; }
 #terminal-output { min-height:260px; max-height:60vh; overflow:auto; padding:1rem; color:#d6e4d8; background:#080d14; border:1px solid rgba(255,255,255,.12); white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.5 ui-monospace,monospace; }
 #terminal-screen { height:60vh; min-height:320px; padding:12px; background:#080d14; border:1px solid rgba(255,255,255,.15); }
+/* The embedded app scrolls itself, so it takes the whole stage rather than the band above the skyline. */
+.stage:has(> [data-view="jobsmgr"]:not([hidden])) { height:calc(100vh - var(--header-h)); overflow:hidden; -webkit-mask-image:none; mask-image:none; }
+.jobsmgr-frame { display:block; width:100%; height:calc(100vh - var(--header-h)); border:0; }
+.jobsmgr-frame[hidden] { display:none; }
+.jobsmgr-note { margin:0; padding:3rem 1.5rem; text-align:center; }
 .term-toolbar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:1rem 0; }
 .term-toolbar button,.term-toolbar select,.term-toolbar input { padding:.5rem; color:#e5eaf2; background:#152235; border:1px solid rgba(255,255,255,.2); border-radius:4px; }
 #term-status { color:rgba(255,255,255,.65); font-size:.8rem; }

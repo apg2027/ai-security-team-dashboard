@@ -39,3 +39,6 @@ node_modules/
 
 # User-specific profile data stays local to this copy.
 personal/personal
+
+# Built by scripts/build-jobsmgr.sh.
+app/jobsmgr_static/

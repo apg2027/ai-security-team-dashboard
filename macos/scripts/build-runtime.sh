@@ -61,6 +61,9 @@ rsync -a \
   "$HERMES_SRC/" "$OUT/backend/hermes-agent/"
 find "$OUT/backend/hermes-agent" -name '.env' -o -name 'auth.json' | grep . && { echo "secret file leaked into runtime" >&2; exit 4; } || true
 
+echo "==> Building the Jobs Manager UI"
+"$REPO/scripts/build-jobsmgr.sh"
+
 echo "==> Copying dashboard backend"
 rsync -a \
   --exclude '__pycache__/' --exclude '*.pyc' --exclude 'test_*.py' --exclude 'node_modules/' \

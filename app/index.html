@@ -328,6 +328,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           </button>
           <div class="nav-tools-menu" id="nav-tools-menu" hidden>
             <button type="button" class="nav-tools-item" data-nav="agent-setup">Agent setup</button>
+            <button type="button" class="nav-tools-item" data-nav="jobsmgr">Jobs Manager</button>
             <button type="button" class="nav-tools-item" data-nav="spatial">Spatial mode</button>
             <button type="button" class="nav-tools-item" data-nav="terminal">Terminal</button>
           </div>
@@ -1248,6 +1249,10 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <div id="terminal-screen" aria-label="Interactive terminal"></div>
           <div class="term-toolbar"><div id="term-commands"></div><form id="term-save"><input name="label" placeholder="Command name" maxlength="40" required><input name="command" placeholder="Quick command" maxlength="500" required><button>Save command</button></form></div>
         </div>
+      </section>
+      <section class="view" data-view="jobsmgr" hidden>
+        <p class="jobsmgr-note" id="jobsmgr-note" role="status" hidden></p>
+        <iframe class="jobsmgr-frame" id="jobsmgr-frame" title="Jobs Manager" hidden></iframe>
       </section>
       <section class="view" data-view="schedule" hidden>
       <div class="page-shell">

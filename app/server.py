@@ -5793,12 +5793,40 @@ class Handler(BaseHTTPRequestHandler):
             return
         if GATE_ON and not self._gate():
             return
+        if self._jobsmgr("DELETE"):
+            return
         path = self.path.split('?', 1)[0].rstrip('/')
         if path == '/api/integrations/wingman':
             import connections
             connections.handle(self, 'DELETE', path)
         else:
             self._send(404, {'error': 'Unknown connection route.'})
+
+    def _jobsmgr(self, method):
+        """True when the request belonged to Jobs Manager, which has then answered it."""
+        import jobsmgr_bridge
+        if not jobsmgr_bridge.owns(self.path):
+            return False
+        jobsmgr_bridge.handle(self, method, GATE_ON)
+        return True
+
+    def _jobsmgr_only(self, method):
+        """PATCH and PUT exist only for the Jobs Manager API."""
+        if self._refused_as_foreign():
+            return
+        if GATE_ON and not self._gate():
+            return
+        if not self._jobsmgr(method):
+            self._send(404, {"error": "Unknown route."})
+
+    def do_PATCH(self):
+        self._jobsmgr_only("PATCH")
+
+    def do_PUT(self):
+        self._jobsmgr_only("PUT")
+
+    def do_HEAD(self):
+        self._jobsmgr_only("HEAD")
 
     def do_POST(self):
         # Pairing uses a single-use code; relay calls authenticate the device.
@@ -5811,6 +5839,8 @@ class Handler(BaseHTTPRequestHandler):
         if self._refused_as_foreign():
             return
         if GATE_ON and not self._gate():
+            return
+        if self._jobsmgr("POST"):
             return
         try:
             self._do_POST()
@@ -6637,6 +6667,8 @@ class Handler(BaseHTTPRequestHandler):
             print(f"do_GET failed: {type(exc).__name__}: {exc}", flush=True)
 
     def _do_GET(self):
+        if self._jobsmgr("GET"):
+            return
         path = self.path.split("?", 1)[0].rstrip("/") or "/"
         if path.startswith('/preview/'):
             import development
