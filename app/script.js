@@ -4612,7 +4612,7 @@ function chipRows(kind) {
       title: `Unread in inbox${cap.capped ? ` · showing ${items.length} of ${cap.count}` : ""}`,
       note: cap.age_min != null ? `checked ${cap.age_min < 1 ? "just now" : Math.round(cap.age_min) + " min ago"}` : "",
       rows: items.map((m) => ({
-        when: fmtTime(m.at), who: m.from, what: m.subject, sub: m.snippet, href: m.url,
+        when: fmtTime(m.at), who: m.account_label ? `${m.account_label} · ${m.from}` : m.from, what: m.subject, sub: m.snippet, href: m.url,
         // subjects are ellipsised in the row, so the tooltip carries the full one
         tip: m.addr ? `${m.subject}\n${m.addr}` : m.subject,
       })),

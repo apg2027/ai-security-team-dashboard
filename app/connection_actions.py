@@ -18,12 +18,15 @@ def db():
     DATABASE.parent.mkdir(parents=True,exist_ok=True)
     conn=sqlite3.connect(DATABASE,timeout=15,factory=ClosingConnection)
     conn.row_factory=sqlite3.Row
-    conn.execute('CREATE TABLE IF NOT EXISTS actions (id TEXT PRIMARY KEY, created REAL, expires REAL, status TEXT, provider TEXT, profile TEXT, slug TEXT, payload TEXT, fingerprint TEXT, summary TEXT, result TEXT)')
+    conn.execute('CREATE TABLE IF NOT EXISTS actions (id TEXT PRIMARY KEY, created REAL, expires REAL, status TEXT, provider TEXT, profile TEXT, slug TEXT, payload TEXT, fingerprint TEXT, summary TEXT, result TEXT, account_label TEXT)')
+    if 'account_label' not in [column[1] for column in conn.execute('PRAGMA table_info(actions)')]:
+        conn.execute('ALTER TABLE actions ADD COLUMN account_label TEXT')
     conn.execute("UPDATE actions SET status='expired' WHERE status='pending' AND expires<?",(time.time(),));conn.commit()
     DATABASE.chmod(0o600)
     return conn
 
-def connection(provider,profile=None):
+def connection(provider,profile=None,label=None):
+    """The connection as the labelled account, or the main account when no label is given."""
     if provider not in c.providers():raise c.ConnectionError('Unknown connection.')
     row=c.load().get(provider,{})
     if not row or row.get('paused') or row.get('removed'):raise c.ConnectionError('Connection is not available.')
@@ -31,8 +34,13 @@ def connection(provider,profile=None):
         if profile not in row.get('agents',[]):raise c.ConnectionError('This agent is not assigned to this connection.')
         if provider in ('gmail','googlecalendar') and profile not in ('default','assistant'):raise c.ConnectionError('Mail and calendar are limited to Scylax and Assistant.')
     if provider!='obsidian':
-        account=c.selected(provider,c.load(),c.accounts(True))
+        catalog=c.accounts(True)
+        account=c.selected(provider,c.load(),catalog)
         if not account or account['status']!='ACTIVE' or account['id']!=row.get('account'):raise c.ConnectionError('Selected account is unavailable. Refresh and save the connection.')
+        view=c.account_view(provider,row,label)
+        if not any(a['id']==view['account'] and a['status']=='ACTIVE' for a in c.safe_accounts(provider,catalog)):raise c.ConnectionError('That account is unavailable. Refresh and save the connection.')
+        if profile is not None and view.get('access')=='home_only':raise c.ConnectionError('This account is not available to agents.')
+        return view
     elif not row.get('vault'):raise c.ConnectionError('Select a vault first.')
     return row
 
@@ -46,7 +54,7 @@ def slug_for(provider,slug):
     return slug
 
 def search(body,profile=None):
-    provider=body.get('provider');connection(provider,profile)
+    provider=body.get('provider');connection(provider,profile,body.get('account'))
     query=body.get('query','')
     if not isinstance(query,str) or not 1<=len(query.strip())<=1000:raise c.ConnectionError('Enter a search of 1–1000 characters.')
     if provider=='obsidian':return {'tools':[{'slug':'OBSIDIAN_WRITE_NOTE','description':'Create or update a note'},{'slug':'OBSIDIAN_DELETE_NOTE','description':'Archive a note'}]}
@@ -69,13 +77,13 @@ def search(body,profile=None):
 def schema(body,profile=None):
     provider=body.get('provider');connection(provider,profile);slug=slug_for(provider,body.get('slug'))
     if provider=='obsidian':return {'slug':slug,'inputSchema':{'type':'object','properties':{'path':{'type':'string'},'text':{'type':'string'},'version':{'type':['string','null']}},'required':['path','version']+(['text'] if slug.endswith('WRITE_NOTE') else []),'additionalProperties':False}}
-    result=c.run(['execute',slug,'--get-schema','--account',connection(provider,profile)['account']])
+    result=c.run(['execute',slug,'--get-schema','--account',connection(provider,profile,body.get('account'))['account']])
     if not isinstance(result,dict) or not isinstance(result.get('inputSchema'),dict):raise c.ConnectionError('Action schema was not returned.')
     return {'slug':slug,'inputSchema':result['inputSchema']}
 
 def execute_read(body,profile=None):
     """Use Alfred's read-action allowlist, with this connection's exact account."""
-    provider=body.get('provider');row=connection(provider,profile)
+    provider=body.get('provider');row=connection(provider,profile,body.get('account'))
     slug=slug_for(provider,body.get('slug'))
     action=slug[len(provider)+1:]
     if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
@@ -83,7 +91,7 @@ def execute_read(body,profile=None):
     payload=body.get('arguments',{})
     if not isinstance(payload,dict) or len(json.dumps(payload).encode())>100000:
         raise c.ConnectionError('Read arguments must be an object under 100 KB.')
-    definition=schema({'provider':provider,'slug':slug},profile)['inputSchema']
+    definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
     if any(key not in payload for key in definition.get('required',[])):
         raise c.ConnectionError('Fill in the required read fields.')
     result=c.run(['execute',slug,'--account',row['account'],'-d',json.dumps(payload)],timeout=60)
@@ -91,14 +99,19 @@ def execute_read(body,profile=None):
 
 def validate(body,profile=None):
     if not isinstance(body,dict):raise c.ConnectionError('Action must be an object.')
-    provider=body.get('provider');row=connection(provider,profile)
-    if row.get('access','read_only')=='read_only':raise c.ConnectionError('This connection is read only. Change its access level before requesting actions.')
+    provider=body.get('provider')
+    linked=c.linked_accounts(provider) if provider in c.MULTI_ACCOUNT else []
+    # With several accounts, an agent must say which one, so a change cannot land on the wrong calendar or inbox.
+    if profile is not None and len(linked)>1 and not body.get('account'):raise c.ConnectionError('Say which account to use: '+', '.join(a['label'] for a in linked)+'.')
+    row=connection(provider,profile,body.get('account'))
+    if row.get('access','read_only') in ('read_only','home_only'):raise c.ConnectionError('This connection is read only. Change its access level before requesting actions.')
     slug=slug_for(provider,body.get('slug'));payload=body.get('arguments',{})
     if not isinstance(payload,dict) or len(json.dumps(payload,sort_keys=True).encode())>100000:raise c.ConnectionError('Action arguments must be an object under 100 KB.')
     summary=body.get('summary') or slug.replace('_',' ').title()
     if not isinstance(summary,str) or len(summary)>500:raise c.ConnectionError('Action description must be under 500 characters.')
+    if len(linked)>1:summary=f"{row['label']}: {summary}"  # the review card names the account
     # CLI also validates the complete tool schema immediately before remote execution.
-    definition=schema({'provider':provider,'slug':slug},profile)['inputSchema']
+    definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
     missing=[key for key in definition.get('required',[]) if key not in payload]
     if missing:raise c.ConnectionError('Missing action fields: '+', '.join(missing))
     if provider=='obsidian':note_path(row,payload.get('path'))
@@ -106,13 +119,13 @@ def validate(body,profile=None):
 
 def stage(body,profile=None):
     provider,row,slug,payload,summary=validate(body,profile)
-    key=uuid.uuid4().hex;now=time.time()
+    key=uuid.uuid4().hex;now=time.time();label=body.get('account') or None
     with db() as conn:
         conn.execute('BEGIN IMMEDIATE')
-        existing=conn.execute("SELECT id,status FROM actions WHERE provider=? AND profile=? AND slug=? AND payload=? AND fingerprint=? AND created>? AND status NOT IN ('rejected','expired') ORDER BY created DESC LIMIT 1",(provider,profile or 'operator',slug,json.dumps(payload,sort_keys=True),fingerprint(row),now-3600)).fetchone()
+        existing=conn.execute("SELECT id,status FROM actions WHERE provider=? AND profile=? AND slug=? AND payload=? AND fingerprint=? AND created>? AND status NOT IN ('rejected','expired') AND COALESCE(account_label,'')=? ORDER BY created DESC LIMIT 1",(provider,profile or 'operator',slug,json.dumps(payload,sort_keys=True),fingerprint(row),now-3600,label or '')).fetchone()
         if existing:return {'id':existing['id'],'status':existing['status'],'message':'This exact request already exists. Check its status instead of repeating it.'}
         if conn.execute("SELECT COUNT(*) FROM actions WHERE status='pending'").fetchone()[0]>=100:raise c.ConnectionError('Review existing requests before adding more.')
-        conn.execute('INSERT INTO actions VALUES (?,?,?,?,?,?,?,?,?,?,?)',(key,now,now+3600,'pending',provider,profile or 'operator',slug,json.dumps(payload,sort_keys=True),fingerprint(row),summary,None))
+        conn.execute('INSERT INTO actions (id,created,expires,status,provider,profile,slug,payload,fingerprint,summary,result,account_label) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',(key,now,now+3600,'pending',provider,profile or 'operator',slug,json.dumps(payload,sort_keys=True),fingerprint(row),summary,None,label))
     c.context.audit(profile or 'operator','connection.action_requested',{'provider':provider,'id':key,'slug':slug})
     if profile is not None and row.get('access')=='full':return decide({'id':key},'approve',profile=profile)
     return {'id':key,'status':'pending','message':'Ready for review in the Home dashboard popup.'}
@@ -122,7 +135,7 @@ def list_actions():
         pending=conn.execute("SELECT * FROM actions WHERE status='pending' ORDER BY created DESC").fetchall()
         recent=conn.execute("SELECT * FROM actions WHERE status!='pending' ORDER BY created DESC LIMIT 20").fetchall()
         rows=[*pending,*recent]
-    return [{'id':r['id'],'provider':r['provider'],'profile':r['profile'],'slug':r['slug'],'summary':r['summary'],'status':r['status'],'created':r['created'],'arguments':json.loads(r['payload']),'result':r['result']} for r in rows]
+    return [{'id':r['id'],'provider':r['provider'],'account':r['account_label'],'profile':r['profile'],'slug':r['slug'],'summary':r['summary'],'status':r['status'],'created':r['created'],'arguments':json.loads(r['payload']),'result':r['result']} for r in rows]
 
 def decide(body,decision,profile=None):
     if decision not in ('approve','reject'):raise c.ConnectionError('Choose approve or reject.')
@@ -136,9 +149,9 @@ def decide(body,decision,profile=None):
         if decision=='reject':
             conn.execute("UPDATE actions SET status='rejected' WHERE id=?",(key,));conn.commit();return {'id':key,'status':'rejected'}
         requester=None if action['profile']=='operator' else action['profile']
-        if profile is not None and (requester!=profile or connection(action['provider'],profile).get('access')!='full'):raise c.ConnectionError('Owner approval is required.')
-        row=connection(action['provider'],requester)
-        if fingerprint(row)!=action['fingerprint'] or row.get('access','read_only')=='read_only':raise c.ConnectionError('Connection access changed. Reject this request and prepare a new one.')
+        if profile is not None and (requester!=profile or connection(action['provider'],profile,action['account_label']).get('access')!='full'):raise c.ConnectionError('Owner approval is required.')
+        row=connection(action['provider'],requester,action['account_label'])
+        if fingerprint(row)!=action['fingerprint'] or row.get('access','read_only') in ('read_only','home_only'):raise c.ConnectionError('Connection access changed. Reject this request and prepare a new one.')
         conn.execute("UPDATE actions SET status='executing' WHERE id=?",(key,));conn.commit()
     except Exception:
         conn.rollback();raise
