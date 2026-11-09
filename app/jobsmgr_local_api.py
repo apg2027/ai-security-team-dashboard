@@ -26,7 +26,10 @@ DATABASE_NAME = "jobsmgr_local"
 DATABASE_URL = f"postgresql:///{DATABASE_NAME}"     # the local Postgres socket; no host can be supplied
 PORT = 8979
 OWNER_SUB = "local|owner"
-HERMES_TIMEOUT_SECONDS = 150            # inside the bridge's 180s limit for AI routes
+HERMES_ATTEMPT_SECONDS = 85             # two attempts stay inside the bridge's 180s limit for AI routes
+# Google's model sometimes stalls for minutes with no output, and a retry usually answers quickly. Hermes
+# otherwise waits 180s. This is the value voice_runtime.py uses for the same stall.
+HERMES_STALL_RETRY_SECONDS = "20"
 # "none" names no toolset, so no tool is offered. Tagged "tool" so these stay out of your chat history.
 HERMES_ARGUMENTS = (
     "chat", "--query-file", "-", "--format", "stream-json", "--toolsets", "none", "--max-turns", "1",
@@ -88,13 +91,19 @@ def isolate_configuration():
 def _hermes_answer(prompt):
     """One question to the default Hermes model, with no tools. Raises RuntimeError if there is no answer."""
     binary = HERMES_ENVIRONMENT.get("JMC_HERMES_BIN") or str(Path(__file__).resolve().parent.parent / "scripts" / "local-bin" / "hermes")
-    try:
-        completed = subprocess.run(
-            [binary, *HERMES_ARGUMENTS], input=prompt, capture_output=True, text=True, encoding="utf-8",
-            errors="replace", timeout=HERMES_TIMEOUT_SECONDS, cwd=tempfile.gettempdir(), env=HERMES_ENVIRONMENT,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise RuntimeError(f"Hermes could not be reached ({type(exc).__name__})") from exc
+    environment = {**HERMES_ENVIRONMENT, "HERMES_STREAM_STALE_TIMEOUT": HERMES_STALL_RETRY_SECONDS}
+    for attempt in range(2):
+        try:
+            completed = subprocess.run(
+                [binary, *HERMES_ARGUMENTS], input=prompt, capture_output=True, text=True, encoding="utf-8",
+                errors="replace", timeout=HERMES_ATTEMPT_SECONDS, cwd=tempfile.gettempdir(), env=environment,
+            )
+            break
+        except subprocess.TimeoutExpired:
+            if attempt:
+                raise RuntimeError("Hermes took too long to answer. Please try again.") from None
+        except OSError as exc:
+            raise RuntimeError(f"Hermes could not be started ({type(exc).__name__})") from exc
     result = None
     for line in completed.stdout.splitlines():
         try:

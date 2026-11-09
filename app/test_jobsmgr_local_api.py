@@ -64,9 +64,26 @@ class HermesRouteTests(unittest.TestCase):
             self.run_with(result)
             with self.assertRaises(RuntimeError):
                 api.hermes_generate_response("s", "u")
-        self.run_with(subprocess.TimeoutExpired("hermes", 1))
+        self.run_with(OSError("missing"))
         with self.assertRaises(RuntimeError):
             api.hermes_generate_response("s", "u")
+
+    def test_a_stalled_call_is_retried_once(self):
+        stalled = subprocess.TimeoutExpired("hermes", 1)
+        run = self.run_with(stalled, finished("recovered"))
+        self.assertEqual(api.hermes_generate_response("s", "u")["text"], "recovered")
+        self.assertEqual(run.call_count, 2)
+        self.run_with(stalled, stalled)
+        with self.assertRaisesRegex(RuntimeError, "too long"):
+            api.hermes_generate_response("s", "u")
+
+    def test_two_attempts_fit_inside_the_proxy_limit(self):
+        self.assertLess(api.HERMES_ATTEMPT_SECONDS * 2, 180)
+
+    def test_hermes_gives_up_on_a_stalled_stream_quickly(self):
+        run = self.run_with(finished())
+        api.hermes_generate_response("s", "u")
+        self.assertEqual(run.call_args.kwargs["env"]["HERMES_STREAM_STALE_TIMEOUT"], "20")
 
 
 if __name__ == "__main__":
