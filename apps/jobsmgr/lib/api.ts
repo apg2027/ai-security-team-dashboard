@@ -485,8 +485,8 @@ export async function triggerScan(
       method: 'POST',
       timeoutMs: 30_000,
     });
+    // The local JobsMgr backend does not issue scan sessions, so a missing one is not an error here.
     scanSessionId = beginRes.scan_session_id ?? '';
-    if (!scanSessionId) throw { message: 'The search service is not ready. Please try again later.' };
     enabledBoards = normalizeEnabledBoards(
       (_enabledBoards && _enabledBoards.length > 0)
         ? _enabledBoards

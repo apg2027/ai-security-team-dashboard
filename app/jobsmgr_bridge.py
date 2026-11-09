@@ -179,6 +179,8 @@ def _timeout(method, api_path):
         return 300
     if method == "POST" and (operation.startswith(LONG_POST_PREFIXES) or operation in LONG_POSTS):
         return 180
+    if method == "POST":
+        return 130                          # scoring a scan runs inside the request; the UI allows 120s
     return 15
 
 

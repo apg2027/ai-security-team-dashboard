@@ -123,6 +123,11 @@ class BridgeTests(unittest.TestCase):
     def test_an_oversized_upload_is_refused(self):
         self.assertEqual(self.call("POST", "/api/jobsmgr/v1/x", Content_Length=str(bridge.MAX_BODY + 1))[0], 413)
 
+    def test_slow_operations_get_time_to_finish(self):
+        self.assertGreaterEqual(bridge._timeout("POST", "/api/v1/scan/score"), 120)
+        self.assertEqual(bridge._timeout("POST", "/api/v1/tailor/execute"), 300)
+        self.assertEqual(bridge._timeout("GET", "/api/v1/jobs/"), 15)
+
     def test_an_unreachable_api_is_reported(self):
         with mock.patch.object(bridge, "API_BASE", "http://127.0.0.1:1/base"):
             self.assertEqual(self.call("GET", "/api/jobsmgr/v1/jobs")[0], 502)
