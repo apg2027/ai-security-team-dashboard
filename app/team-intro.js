@@ -10,16 +10,16 @@
   "use strict";
 
   var AGENTS = [
-    { name: "Signal",  role: "Threat intelligence",       at: 0,     colour: "#F6BE58" },
-    { name: "Scout",   role: "Cloud security",            at: 6,     colour: "#62D6CE" },
-    { name: "Gate",    role: "Identity security",         at: 12,    colour: "#8CB8F4" },
-    { name: "Watch",   role: "Detection engineering",     at: 18,    colour: "#BC9AF2" },
-    { name: "Relay",   role: "Incident response",         at: 24,    colour: "#F08D87" },
-    { name: "Trace",   role: "AI product security",       at: 30,    colour: "#75D7ED" },
-    { name: "Patch",   role: "Code & pipeline security",  at: 36,    colour: "#93D293" },
-    { name: "Proof",   role: "Security verification",     at: 42,    colour: "#9CBCE9" },
-    { name: "Ledger",  role: "Compliance & audit",        at: 48,    colour: "#E6D49F" },
-    { name: "Steward", role: "Risk management",           at: 58.54, colour: "#DEAA81" }
+    { name: "Signal",  role: "Threat intelligence",       at: 0,      colour: "#F6BE58" },
+    { name: "Scout",   role: "Cloud security",            at: 7.625,  colour: "#62D6CE" },
+    { name: "Gate",    role: "Identity security",         at: 13.625, colour: "#8CB8F4" },
+    { name: "Watch",   role: "Detection engineering",     at: 19.625, colour: "#BC9AF2" },
+    { name: "Relay",   role: "Incident response",         at: 25.625, colour: "#F08D87" },
+    { name: "Trace",   role: "AI product security",       at: 31.625, colour: "#75D7ED" },
+    { name: "Patch",   role: "Code & pipeline security",  at: 37.625, colour: "#93D293" },
+    { name: "Proof",   role: "Security verification",     at: 43.625, colour: "#9CBCE9" },
+    { name: "Ledger",  role: "Compliance & audit",        at: 49.625, colour: "#E6D49F" },
+    { name: "Steward", role: "Risk management",           at: 60.167, colour: "#DEAA81" }
   ];
   var STORE_KEY = "scylax.teamIntro.compact";
 
