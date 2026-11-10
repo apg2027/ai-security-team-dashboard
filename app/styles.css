@@ -4139,6 +4139,10 @@ html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) {
   font: 400 1.35rem/1 var(--font-display);
   letter-spacing: .12em;
 }
+.brand-glyph-a {
+  width: .71em; height: .73em; margin-inline-end: .12em;
+  vertical-align: baseline; overflow: visible; fill: currentColor;
+}
 .brand-descriptor {
   font: 600 .625rem/1.15 var(--font-display);
   letter-spacing: .14em;
@@ -4148,6 +4152,10 @@ html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .bra
   color: #88afb6;
   -webkit-text-stroke: .45px #dcfaff;
   text-shadow: 0 0 13px rgb(120 228 243 / .38);
+}
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .brand-glyph-a {
+  stroke: #dcfaff; stroke-width: .45px; stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px rgb(120 228 243 / .38));
 }
 .topbar .brand-sub {
   color: color-mix(in srgb, var(--foreground) 62%, var(--chrome-surface));
