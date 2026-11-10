@@ -60,18 +60,19 @@
     }
   }
   window.renderConversationShell = render;
-  function toggle(next) {
+  function toggle(next, key) {
     open = next;
     dismissed = !next && (activeVoice() || activeChat());
     if (open) {
-      if (!openedBefore && activeVoice()) CHAT_AGENT = HOME_AGENT;
+      if (!key && !openedBefore && activeVoice()) CHAT_AGENT = HOME_AGENT;
       openedBefore = true;
-      loadChat(CHAT_AGENT);
+      loadChat(key || CHAT_AGENT);
       render();
       input.focus();
       log.scrollTop = log.scrollHeight;
     } else { render(); launcher.focus(); }
   }
+  window.openScylaxConversation = key => toggle(true, key);
   launcher.addEventListener('click', () => toggle(!open));
   root.querySelector('[data-conversation-close]').addEventListener('click', () => toggle(false));
   root.addEventListener('keydown', event => {
