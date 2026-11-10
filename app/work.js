@@ -454,11 +454,13 @@
     board.setAttribute('aria-busy', String(!loaded));
   }
 
-  async function refresh() {
+  // fresh: skip the server's board cache (the Refresh button). Ordinary loads reuse it while
+  // the board is unchanged, which is what keeps opening the board fast.
+  async function refresh(fresh = false) {
     if (loading) return loading;
     loading = (async () => {
       try {
-        const response = await fetch('/api/work?board=' + encodeURIComponent(currentBoard), { cache: 'no-store' });
+        const response = await fetch('/api/work?board=' + encodeURIComponent(currentBoard) + (fresh ? '&fresh=1' : ''), { cache: 'no-store' });
         const data = await response.json();
         if (!response.ok) throw Error(data.error || 'Could not read the Hermes board');
         tasks = data.tasks || [];
@@ -1254,7 +1256,7 @@
 
   /* ------------------------------------------------------------------ page wiring */
   $('work-new').addEventListener('click', () => openComposer('task'));
-  $('work-refresh').addEventListener('click', e => busy(e.currentTarget, async () => { notes.clear(); await refresh(); say('Board refreshed.', 'ok'); }));
+  $('work-refresh').addEventListener('click', e => busy(e.currentTarget, async () => { notes.clear(); await refresh(true); say('Board refreshed.', 'ok'); }));
   chips.addEventListener('click', e => { const c = e.target.closest('[data-filter]'); if (c) { filter = c.dataset.filter; render(); } });
   search.addEventListener('input', () => { query = search.value; render(); });
   board.addEventListener('click', e => {

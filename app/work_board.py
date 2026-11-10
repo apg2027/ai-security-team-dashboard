@@ -20,6 +20,9 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
 
 PROFILE = {"default", "dev", "research", "assistant"}
@@ -217,17 +220,110 @@ def list_boards(binary: str) -> list[dict[str, Any]]:
     return boards
 
 
-def snapshot(binary: str, board: str = "default") -> dict[str, Any]:
-    """Complete board snapshot with tasks, missions, boards list, and dynamic agents."""
-    board_slug = board if board and SLUG.fullmatch(board) else "default"
-    try:
-        raw = _run(binary, "kanban", "list", "--json", board=board_slug)
-        data = json.loads(raw)
-    except Exception:
-        data = []
+# ---- Snapshot cache -------------------------------------------------------------------
+# Every `hermes kanban ...` call starts a fresh Python process, which costs about 2.5 s in the
+# packaged app (and ~1 s with bytecode). Opening the board ran two of them back to back, and
+# Home, Reviews and the Work view all ask for the same board, so the first open after launch
+# queued several of these behind each other. The cache below keeps the last card list per
+# board and reuses it while the board's database is unchanged, and lets simultaneous
+# requests share one Hermes run instead of each starting their own.
+TASKS_MAX_AGE = 30.0     # seconds: re-read even an unchanged board, for time-based fields
+BOARDS_MAX_AGE = 60.0    # seconds: the board list only changes through mutate() or the CLI
+UNVERIFIED_MAX_AGE = 2.0 # seconds: no database file to check, so only dedupe bursts
 
-    tasks = data if isinstance(data, list) else data.get("tasks", [])
-    boards = list_boards(binary)
+_cache_lock = threading.Lock()
+_board_locks: dict[str, threading.Lock] = {}
+_task_cache: dict[str, tuple[Any, float, list]] = {}   # board -> (db signature, time, tasks)
+_boards_cache: list[Any] = [None, 0.0, None]           # [signature, time, boards]
+_boards_lock = threading.Lock()
+
+
+def _lock_for(board: str) -> threading.Lock:
+    with _cache_lock:
+        return _board_locks.setdefault(board, threading.Lock())
+
+
+def _db_signature(board: str) -> Optional[tuple]:
+    """Size and modification time of the board's SQLite file and its write-ahead log. Any
+    write through Hermes (an agent, the CLI, this dashboard) changes one of them."""
+    db = _board_db_path(board)
+    parts = []
+    for path in (db, db.with_name(db.name + "-wal")):
+        try:
+            st = path.stat()
+            parts.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            if path is db:
+                return None
+            parts.append(None)
+    return tuple(parts)
+
+
+def _boards_signature() -> Optional[tuple]:
+    root = _hermes_home() / "boards"
+    try:
+        return (root.stat().st_mtime_ns, tuple(sorted(p.name for p in root.iterdir())))
+    except OSError:
+        return None
+
+
+def invalidate_cache() -> None:
+    """Forget every cached board; the next snapshot asks Hermes again."""
+    with _cache_lock:
+        _task_cache.clear()
+        _boards_cache[:] = [None, 0.0, None]
+
+
+def _list_tasks(binary: str, board: str, fresh: bool = False) -> list:
+    asked = time.monotonic()
+    with _lock_for(board):   # one Hermes run per board at a time; waiters reuse its result
+        signature = _db_signature(board)
+        cached = _task_cache.get(board)
+        if cached and cached[1] >= asked:
+            return cached[2]   # read by another request after this one arrived: fresh enough
+        if cached and not fresh:
+            sig, at, tasks = cached
+            age = time.monotonic() - at
+            if signature is not None:
+                valid = sig == signature and age < TASKS_MAX_AGE
+            else:   # no database file to check: only absorb a burst of requests
+                valid = sig is None and age < UNVERIFIED_MAX_AGE
+            if valid:
+                return tasks
+        raw = _run(binary, "kanban", "list", "--json", board=board)
+        data = json.loads(raw)
+        tasks = data if isinstance(data, list) else data.get("tasks", [])
+        # Signature taken before the run: a write during it makes the next request re-read.
+        _task_cache[board] = (signature, time.monotonic(), tasks)
+        return tasks
+
+
+def _cached_boards(binary: str, fresh: bool = False) -> list[dict[str, Any]]:
+    with _boards_lock:
+        signature = _boards_signature()
+        sig, at, boards = _boards_cache
+        if boards is not None and not fresh and sig == signature and time.monotonic() - at < BOARDS_MAX_AGE:
+            return boards
+        boards = list_boards(binary)
+        _boards_cache[:] = [signature, time.monotonic(), boards]
+        return boards
+
+
+def snapshot(binary: str, board: str = "default", fresh: bool = False) -> dict[str, Any]:
+    """Complete board snapshot with tasks, missions, boards list, and dynamic agents.
+
+    Cards and the board list come from the cache above when still valid; when both need
+    Hermes, the two runs go in parallel. `fresh=True` (the Refresh button) skips the cache."""
+    board_slug = board if board and SLUG.fullmatch(board) else "default"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        boards_future = pool.submit(_cached_boards, binary, fresh)
+        try:
+            tasks = _list_tasks(binary, board_slug, fresh)
+        except Exception:
+            tasks = []
+        boards = boards_future.result()
+    # Callers annotate cards in place (mission_id, mission_role): give each a copy.
+    tasks = [dict(t) if isinstance(t, dict) else t for t in tasks]
     agents = _agents()
     profiles = sorted(_profiles())
 
@@ -329,7 +425,15 @@ def download_attachment(binary: str, attachment_id: Any, board: str = "default")
 
 
 def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[str, Any]:
-    """Execute board actions: lifecycle, dependencies, attachments, bulk, and boards."""
+    """Execute board actions: lifecycle, dependencies, attachments, bulk, and boards.
+    Whatever happens, the snapshot cache is dropped so the next read shows the change."""
+    try:
+        return _mutate(binary, data, board)
+    finally:
+        invalidate_cache()
+
+
+def _mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[str, Any]:
     if not isinstance(data, dict):
         raise WorkError("Body must be an object")
 

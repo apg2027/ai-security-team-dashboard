@@ -7187,8 +7187,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/work":
             import work_board
             try:
-                board = (self._query().get("board") or ["default"])[0]
-                self._send(200, work_board.snapshot(HERMES_BIN, board=board))
+                query = self._query()
+                board = (query.get("board") or ["default"])[0]
+                fresh = (query.get("fresh") or ["0"])[0] == "1"
+                self._send(200, work_board.snapshot(HERMES_BIN, board=board, fresh=fresh))
             except (ValueError, OSError) as exc:
                 self._send(502, {"error": str(exc)[:300]})
             return
