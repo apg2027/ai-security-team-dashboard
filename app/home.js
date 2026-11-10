@@ -249,7 +249,7 @@
   function render() {
     const now = new Date();
     $('home-date').textContent = now.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'}).toUpperCase();
-    $('home-greeting').textContent = `Good ${now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'}.`;
+    $('home-greeting').textContent = `Good ${now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'}, Mubarak.`;
     const caps = snapshot?.capabilities || {}, calendar = caps.calendar || {}, mail = caps.mail || {};
     const reviews = tasks.filter(t => ['review','blocked'].includes(t.status));
     const active = tasks.filter(t => !['done','cancelled','canceled','archived'].includes(t.status));
