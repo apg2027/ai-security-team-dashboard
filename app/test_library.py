@@ -40,6 +40,18 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(full["total"], 1)
         self.assertEqual(full["shelves"][-1]["docs"][0]["title"], "Plan")
 
+    def test_agents_are_told_where_their_shelf_is(self):
+        member = server.CREW[0]
+        self.write(member["key"], "brief.md", "# Weekly brief\n\nText.")
+        brief = server.library_brief(member)
+        self.assertIn(str(server.CONTENT_DIR / member["key"]), brief)
+        self.assertIn("1 Markdown files", brief)
+        self.assertIn("brief.md: Weekly brief", brief)
+        self.assertIn("not your skills", brief)
+        combined = server._with_library(member, "Speak briefly.")
+        self.assertTrue(combined.startswith("Speak briefly.\n\n"))
+        self.assertIn("Weekly brief", combined)
+
     def test_delete_moves_the_document_aside_with_a_timestamp(self):
         first = server.soft_delete_doc("you", self.write("you", "plan.md", "first"))
         second = server.soft_delete_doc("you", self.write("you", "plan.md", "second"))

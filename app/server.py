@@ -3220,6 +3220,9 @@ def run_agent_turn(member, text, route_out=None):
         if "HERMES_HOME" not in env:
             env["HERMES_HOME"] = str(HERMES_HOME)
         env["HERMES_ACCEPT_HOOKS"] = "1"
+        library = _with_library(member)
+        if library:
+            env["HERMES_EPHEMERAL_SYSTEM_PROMPT"] = library
         completed = subprocess.run(
             command,
             capture_output=True,
@@ -3374,7 +3377,8 @@ def stream_agent_turn(member, text):
             return
     events = voice_runtime.session_events(_voice_api_url(member,
         '/api/sessions/' + urllib.parse.quote(session_id, safe='') + '/chat/stream'), key, text,
-        timeout=CHAT_TIMEOUT_SECONDS, instructions=voice_runtime.VOICE_INSTRUCTION, opener=_voice_api_opener())
+        timeout=CHAT_TIMEOUT_SECONDS, instructions=_with_library(member, voice_runtime.VOICE_INSTRUCTION),
+        opener=_voice_api_opener())
     tokens = []
     try:
         for kind, data in events:
@@ -3426,7 +3430,7 @@ def _stream_cli_agent_turn(member, text, prepared=None):
     env = dict(os.environ)
     env.setdefault("HERMES_HOME", str(HERMES_HOME))
     env["HERMES_ACCEPT_HOOKS"] = "1"
-    env["HERMES_EPHEMERAL_SYSTEM_PROMPT"] = voice_runtime.VOICE_INSTRUCTION
+    env["HERMES_EPHEMERAL_SYSTEM_PROMPT"] = _with_library(member, voice_runtime.VOICE_INSTRUCTION)
     env["HERMES_STREAM_STALE_TIMEOUT"] = voice_runtime.STALL_RETRY_SECONDS
     with tempfile.TemporaryFile(mode="w+t") as stderr:
         try:
@@ -5430,6 +5434,48 @@ def content_shelves(problems):
         shelves.append({"agent": member["key"], "count": len(docs), "docs": docs})
     # `total` decides whether the Library draws its empty state.
     return {"total": total, "shelves": shelves}
+
+
+LIBRARY_BRIEF_TITLES = 25
+
+
+def library_brief(member):
+    """Per-turn note telling an agent where its Library shelf is.
+
+    Without it an agent asked about "the library" or "my documents" has no idea the dashboard keeps a
+    shelf of Markdown files for it, and answers about its skills instead. The note carries absolute paths
+    (the native API gateway does not run in this folder) and the newest titles, so the agent can answer at
+    once and use its file tools for the rest. It is applied per turn, never stored in the session."""
+    shelf = CONTENT_DIR / member["key"]
+    try:
+        files = [p for p in shelf.iterdir() if p.is_file() and p.suffix.lower() == ".md"] if shelf.is_dir() else []
+        files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        files = []
+    lines = [
+        f"Your Library shelf: the owner's dashboard has a Library page of documents, and the ones tagged to you "
+        f"({member['name']}) are the {len(files)} Markdown files in {shelf}/ . When the owner mentions the "
+        f"library, your documents or your files, they mean this folder, not your skills. You have read and "
+        f"write access: use your file and terminal tools to list, search, read and edit these files, and save "
+        f"any new document there as one .md file whose first line is '# Title'. The owner's own documents are "
+        f"in {CONTENT_DIR / OWNER_SHELF}/ and other crew members' shelves are the other folders in {CONTENT_DIR}/ .",
+    ]
+    if files:
+        lines.append(f"Newest {min(len(files), LIBRARY_BRIEF_TITLES)} on your shelf:")
+        for path in files[:LIBRARY_BRIEF_TITLES]:
+            summary = doc_summary(path)
+            title = summary["title"] if summary else path.stem
+            lines.append(f"- {path.name}: {title}")
+    return "\n".join(lines)
+
+
+def _with_library(member, instruction=None):
+    """`instruction` followed by the agent's Library note; the note alone when there is no instruction."""
+    try:
+        brief = library_brief(member)
+    except Exception:
+        return instruction
+    return f"{instruction}\n\n{brief}" if instruction else brief
 
 
 # --------------------------------------------------------------------------
