@@ -21,15 +21,16 @@
   --fs-lg: calc(var(--home-fs) * 1.36);
 }
 .home-page {
+  --home-accent: var(--hud-amber);
   --home-line: color-mix(in srgb, var(--foreground) 7%, transparent);
   --home-card-line: color-mix(in srgb, var(--foreground) 14%, transparent);
-  --home-card-line-hi: color-mix(in srgb, var(--hud-amber) 46%, transparent);
+  --home-card-line-hi: color-mix(in srgb, var(--home-accent) 46%, transparent);
   --home-card-bg:
     linear-gradient(155deg, color-mix(in srgb, var(--foreground) 6%, transparent), transparent 72%),
     color-mix(in srgb, var(--background) 94%, var(--foreground));
   --home-card-shadow: 0 12px 32px -24px rgb(0 0 0 / .65);
-  --home-tile: color-mix(in srgb, var(--hud-amber) 11%, transparent);
-  --home-tile-line: color-mix(in srgb, var(--hud-amber) 24%, transparent);
+  --home-tile: color-mix(in srgb, var(--home-accent) 11%, transparent);
+  --home-tile-line: color-mix(in srgb, var(--home-accent) 24%, transparent);
   --home-bad: #FF8A8A;
   --home-good: #7FE3B0;
   --home-radius: 16px;
@@ -57,7 +58,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 /* ---------- 1. Greeting ---------- */
 .home-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; padding: .5rem 0 1.35rem; }
 .home-heading > div:first-child { min-width: 0; }
-.home-eyebrow { display: block; font: 600 var(--fs-2xs)/1.6 var(--font-sans); letter-spacing: .14em; color: var(--hud-amber); margin: 0 0 .6rem; }
+.home-eyebrow { display: block; font: 600 var(--fs-2xs)/1.6 var(--font-sans); letter-spacing: .14em; color: var(--home-accent, var(--hud-amber)); margin: 0 0 .6rem; }
 .home-heading h1 {
   font: 500 clamp(34px, 3.1vw, 60px)/1.06 var(--font-display); letter-spacing: -.045em; margin: 0 0 .6rem;
   color: var(--foreground);
@@ -68,7 +69,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 .home-heading-actions { display: flex; align-items: center; gap: .6rem; flex-shrink: 0; }
 #home-updated { order: -1; font: 400 var(--fs-2xs)/1.45 var(--font-mono); color: var(--hud-dim); max-width: 145px; text-align: right; }
 
-/* One button system: a solid champagne call to action, glass for everything secondary. */
+/* A solid accent for the primary action and glass for secondary controls. */
 .home-primary, .home-icon-button, .home-heading-actions .home-review-button {
   display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
   min-height: 44px; padding: 0 1.15rem; border-radius: 13px; cursor: pointer; white-space: nowrap;
@@ -77,11 +78,11 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 }
 .home-primary {
   color: var(--background);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--hud-amber) 78%, #fff), var(--hud-amber));
-  border: 1px solid color-mix(in srgb, var(--hud-amber) 70%, #fff);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .38), 0 12px 30px -14px color-mix(in srgb, var(--hud-amber) 80%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--home-accent) 78%, #fff), var(--home-accent));
+  border: 1px solid color-mix(in srgb, var(--home-accent) 70%, #fff);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .38), 0 12px 30px -14px color-mix(in srgb, var(--home-accent) 80%, transparent);
 }
-.home-primary:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 16px 36px -14px var(--hud-amber); }
+.home-primary:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 16px 36px -14px var(--home-accent); }
 .home-primary:active { transform: translateY(0); }
 .home-icon-button, .home-heading-actions .home-review-button {
   color: var(--foreground);
@@ -115,7 +116,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
   content: ""; position: absolute; inset: 24% auto 24% -3px; width: 1px; background: var(--home-card-line);
 }
 .home-launch-item:hover { border-color: var(--home-card-line-hi); background: var(--home-tile); }
-.home-launch-item:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+.home-launch-item:focus-visible { outline: 2px solid var(--home-accent); outline-offset: 2px; }
 .home-launch-glyph {
   display: grid; place-items: center; width: 22px; height: 22px; flex: none;
   color: var(--hud-dim);
@@ -124,7 +125,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 .home-launch-glyph svg { width: 18px; height: 18px; stroke-width: 1.6; }
 .home-launch-item:is(:hover,:focus-visible) .home-launch-glyph { color: var(--foreground); }
 .home-launch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-launch-count { margin-left: auto; padding: .22rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--hud-amber) 16%, transparent); box-shadow: inset 0 0 0 1px var(--home-tile-line); color: var(--hud-amber); font: 600 var(--fs-2xs)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
+.home-launch-count { margin-left: auto; padding: .22rem .55rem; border-radius: 999px; background: var(--home-tile); box-shadow: inset 0 0 0 1px var(--home-tile-line); color: var(--home-accent); font: 600 var(--fs-2xs)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
 
 /* ---------- 2. Command row ---------- */
 [data-view="home"] .home-grid {
@@ -165,7 +166,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
   mask-image: radial-gradient(ellipse at 50% 46%, black 10%, transparent 77%);
 }
 [data-view="home"] .col-mid .kicker { font: 600 var(--fs-2xs)/1 var(--font-mono); letter-spacing: .16em; margin-bottom: 1.55rem; color: color-mix(in srgb, var(--hud) 86%, var(--foreground)); }
-[data-view="home"] .col-mid .kicker::before, [data-view="home"] .col-mid .kicker::after { width: 40px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--hud-amber) 70%, transparent)); }
+[data-view="home"] .col-mid .kicker::before, [data-view="home"] .col-mid .kicker::after { width: 40px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--home-accent) 70%, transparent)); }
 [data-view="home"] .col-mid .kicker::after { transform: scaleX(-1); }
 /* The kicker's bottom margin is headroom for the crew ring, which reaches half a face past the
    wrap. Auto block margins centre the assistant in whatever height the side columns give the row. */
@@ -184,7 +185,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 }
 [data-view="home"] .globe-wrap::before {
   inset: 6.5%;
-  background: conic-gradient(from 0deg, transparent 0 62%, color-mix(in srgb, var(--hud-amber) 85%, transparent) 82%, color-mix(in srgb, var(--hud) 70%, transparent) 92%, transparent 100%);
+  background: conic-gradient(from 0deg, transparent 0 62%, color-mix(in srgb, var(--home-accent) 85%, transparent) 82%, color-mix(in srgb, var(--hud) 70%, transparent) 92%, transparent 100%);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
           mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
   animation: home-orbit 16s linear infinite;
@@ -222,6 +223,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
   transition: border-color .2s, box-shadow .2s, transform .2s var(--home-ease);
 }
 [data-view="home"] .chip.amber { --chip-c: var(--hud-amber); }
+[data-view="home"] .chip:has([data-cap="mail"]) { --chip-c: var(--home-accent); }
 [data-view="home"] .chip.cyan { --chip-c: var(--hud); }
 [data-view="home"] .chip.builds { --chip-c: var(--home-good); }
 [data-view="home"] .chip.builds.failing { --chip-c: #FF7B7B; border-color: color-mix(in srgb, #FF7B7B 42%, transparent); }
@@ -258,7 +260,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 }
 .home-section::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
-  background: radial-gradient(440px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--hud-amber) 8%, transparent), transparent 62%);
+  background: radial-gradient(440px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--home-accent) 8%, transparent), transparent 62%);
   transition: opacity .35s ease;
 }
 .home-section:hover { border-color: color-mix(in srgb, var(--foreground) 16%, transparent); }
@@ -290,7 +292,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
   flex: none; padding: .42rem .8rem; border-radius: 999px; color: color-mix(in srgb, var(--foreground) 82%, var(--hud-dim));
   background: color-mix(in srgb, var(--foreground) 5%, transparent); box-shadow: inset 0 0 0 1px var(--home-card-line);
 }
-.home-section-head > .home-text-button:hover { color: var(--foreground); background: color-mix(in srgb, var(--hud-amber) 13%, transparent); box-shadow: inset 0 0 0 1px var(--home-card-line-hi); }
+.home-section-head > .home-text-button:hover { color: var(--foreground); background: var(--home-tile); box-shadow: inset 0 0 0 1px var(--home-card-line-hi); }
 .home-empty { font: 400 var(--fs-sm)/1.7 var(--font-sans); color: var(--hud-dim); padding: .6rem 0 .4rem; margin: 0; text-wrap: balance; }
 /* A card with nothing in it centres its one line under a small marker instead of leaving the
    sentence stranded in the top-left corner of a tall card. */
@@ -319,9 +321,9 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 .home-item-title { display: block; font-size: var(--fs-md); line-height: 1.45; font-weight: 500; letter-spacing: -.005em; overflow-wrap: anywhere; }
 .home-item-meta { display: block; font-size: var(--fs-xs); line-height: 1.6; color: var(--hud-dim); margin-top: .25rem; }
 .home-item-arrow { color: var(--hud-dim); font-size: var(--fs-sm); padding-top: .15rem; opacity: .7; transition: color .15s, transform .2s var(--home-ease), opacity .15s; }
-.home-item:hover .home-item-arrow { color: var(--hud-amber); opacity: 1; transform: translate(2px, -2px); }
-.home-number { color: var(--hud-amber); font: 500 var(--fs-xs)/1.9 var(--font-display); min-width: 22px; font-variant-numeric: tabular-nums; }
-.home-count { flex: none; display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 .5rem; border-radius: 999px; font: 600 var(--fs-xs)/1 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--hud-amber); background: var(--home-tile); box-shadow: inset 0 0 0 1px var(--home-tile-line); }
+.home-item:hover .home-item-arrow { color: var(--home-accent); opacity: 1; transform: translate(2px, -2px); }
+.home-number { color: var(--home-accent); font: 500 var(--fs-xs)/1.9 var(--font-display); min-width: 22px; font-variant-numeric: tabular-nums; }
+.home-count { flex: none; display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 .5rem; border-radius: 999px; font: 600 var(--fs-xs)/1 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--home-accent); background: var(--home-tile); box-shadow: inset 0 0 0 1px var(--home-tile-line); }
 /* Status pill above a row title. home.js sets data-tone so a blocker reads differently from a review. */
 .home-badge {
   display: inline-flex; align-items: center; gap: .4rem; margin: 0 0 .4rem; padding: .16rem .55rem .16rem .5rem; border-radius: 999px;
@@ -343,7 +345,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 .home-shortcuts > button:last-child { border-bottom-color: transparent; }
 .home-shortcuts > button > span:last-child { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--hud-dim); background: color-mix(in srgb, var(--foreground) 5%, transparent); box-shadow: inset 0 0 0 1px var(--home-card-line); font-size: var(--fs-xs); transition: color .15s, background .15s, transform .2s var(--home-ease); }
 .home-shortcuts > button:hover { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
-.home-shortcuts > button:hover > span:last-child { color: var(--background); background: var(--hud-amber); transform: rotate(45deg); }
+.home-shortcuts > button:hover > span:last-child { color: var(--background); background: var(--home-accent); transform: rotate(45deg); }
 
 /* ---------- 3. Deck ---------- */
 /* GitHub is the long list, so it takes a wide left column and the two short cards stack beside
@@ -377,6 +379,64 @@ body.convo-open .home-attention { visibility: hidden; }
 #home-task-body { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--fs-md)/1.8 var(--font-sans); color: var(--hud-dim); }
 .home-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1.6rem; }
 .home-page button:focus-visible { outline: 2px solid var(--hud); outline-offset: 4px; }
+
+/* The dark Midnight Home borrows graphite, cyan light and circuit traces from the intro. */
+.home-circuit { display: none; }
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) {
+  --home-splash-cyan: #78e4f3;
+  --home-splash-graphite: #0b1115;
+}
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .app:has(.view[data-view="home"]:not([hidden])) {
+  background: var(--home-splash-graphite);
+}
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .app:has(.view[data-view="home"]:not([hidden])) .topbar {
+  background: color-mix(in srgb, var(--home-splash-graphite) 93%, transparent);
+  border-bottom-color: color-mix(in srgb, var(--home-splash-cyan) 19%, transparent);
+}
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .nav-tab[data-nav="home"].active {
+  color: #e7f5f7;
+  background: color-mix(in srgb, var(--home-splash-cyan) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--home-splash-cyan) 30%, transparent);
+}
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .nav-tab[data-nav="home"].active svg { color: var(--home-splash-cyan); }
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .home-page {
+  --home-accent: var(--home-splash-cyan);
+  --hud: var(--home-splash-cyan);
+  --background: var(--home-splash-graphite);
+  --foreground: #edf6f8;
+  --hud-dim: #a7bbc2;
+  --home-card-line: #293d46;
+  --home-card-bg: linear-gradient(155deg, #17232a, #10191e 65%);
+  --home-radius: 12px;
+  color: var(--foreground);
+}
+:where(html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"])) .home-page::before {
+  background: radial-gradient(ellipse at 50% 12%, #254751 0%, #14252d 41%, transparent 76%);
+}
+:where(html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"])) .home-heading h1 {
+  text-shadow: 0 0 30px rgb(120 228 243 / .19);
+}
+:where(html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"])) .home-launch-glyph { color: var(--home-accent); }
+:where(html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"])) [data-view="home"] .col-mid {
+  background: radial-gradient(ellipse at 50% 43%, #17414b, #101d23 55%, #0c1419 86%);
+  border-color: color-mix(in srgb, var(--hud) 27%, var(--background));
+  box-shadow: inset 0 1px 0 rgb(205 243 250 / .12), var(--home-card-shadow);
+}
+:where(html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"])) [data-view="home"] .col-mid::before {
+  background: radial-gradient(ellipse, rgb(95 212 230 / .17), transparent 70%);
+  mask-image: none;
+}
+:where(html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"])) .home-circuit {
+  display: block; position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%;
+  border-radius: inherit; overflow: hidden; pointer-events: none;
+}
+.home-circuit-traces { fill: none; stroke: var(--hud); stroke-opacity: .22; stroke-linejoin: round; }
+.home-circuit-traces path { vector-effect: non-scaling-stroke; }
+.home-circuit-nodes { fill: var(--hud); fill-opacity: .52; }
+:where(html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"])) .home-page .globe.portrait {
+  --globe-rim-cool: var(--home-accent);
+  --globe-rim-warm: #cceff4;
+}
 html[data-resolved-mode="light"] .home-page {
   --background: #e9eef4; --foreground: #182536; --hud-dim: #4d6277;
   --hud: #386b91; --hud-amber: #91632b;
@@ -568,7 +628,7 @@ html[data-resolved-mode="light"] .home-gh-row[data-gh-state="failing"] .home-gh-
   transition: border-color .15s, background .15s;
 }
 .home-more[hidden] { display: none; }
-.home-more:hover, .home-more:focus-visible { border-color: var(--home-card-line-hi); background: color-mix(in srgb, var(--hud-amber) 12%, var(--background)); }
+.home-more:hover, .home-more:focus-visible { border-color: var(--home-card-line-hi); background: color-mix(in srgb, var(--home-accent) 12%, var(--background)); }
 .home-more-text, .home-more-count { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .3s var(--home-ease), opacity .2s, margin .3s var(--home-ease), padding .3s var(--home-ease); }
 .home-more:hover .home-more-text, .home-more:focus-visible .home-more-text { max-width: 18em; margin: 0 .6rem 0 .55rem; opacity: 1; }
 .home-more:not(:hover):not(:focus-visible) .home-more-count { padding-inline: 0; border-width: 0; }
@@ -576,7 +636,7 @@ html[data-resolved-mode="light"] .home-gh-row[data-gh-state="failing"] .home-gh-
 .home-more:has(.home-more-count:not([hidden]))::after { content: ""; position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--home-bad); box-shadow: 0 0 0 2px var(--background); }
 .home-more-count { padding: .12rem .55rem; border-radius: 999px; font: 600 var(--fs-2xs)/1.5 var(--font-sans); white-space: nowrap; color: var(--home-bad); background: color-mix(in srgb, var(--home-bad) 10%, transparent); border: 1px solid color-mix(in srgb, var(--home-bad) 40%, transparent); }
 .home-more-count[hidden] { display: none; }
-.home-more-arrow { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--background); background: var(--hud-amber); font-size: 13px; animation: home-more-nudge 2.2s ease-in-out infinite; }
+.home-more-arrow { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--background); background: var(--home-accent); font-size: 13px; animation: home-more-nudge 2.2s ease-in-out infinite; }
 @keyframes home-more-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes home-more-nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(3px); } }
 body.convo-open .home-more { display: none; }
