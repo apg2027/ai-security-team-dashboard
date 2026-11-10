@@ -1,0 +1,23 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dashboard-preview",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd app && JMC_PORT=8897 JMC_NO_TELEGRAM=1 exec python3 server.py"
+      ],
+      "port": 8897
+    },
+    {
+      "name": "dashboard-preview-alt",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd app && JMC_PORT=8899 JMC_NO_TELEGRAM=1 exec python3 server.py"
+      ],
+      "port": 8899
+    }
+  ]
+}
