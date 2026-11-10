@@ -52,6 +52,44 @@ def _read_record(path):
         return None
 
 
+def _retired_path(home):
+    # Not *.json, so it is never mistaken for an archive record.
+    return Path(home) / "crew-archive" / "retired-core.state"
+
+
+def retired_profiles(home):
+    """Core agents the owner archived. They stay out of the crew, even after the archive is purged."""
+    try:
+        value = json.loads(_retired_path(home).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    return {str(key) for key in value} if isinstance(value, list) else set()
+
+
+def _set_retired(home, profile, retired):
+    current = retired_profiles(home)
+    updated = current | {profile} if retired else current - {profile}
+    if updated != current:
+        _archive_dir(home)
+        _write_json(_retired_path(home), sorted(updated))
+
+
+def former_names(home):
+    """Display names of every agent ever archived, kept after an archive is purged. Their old activity stays in
+    the log, and is history rather than a sign of something wrong."""
+    path = Path(home) / "crew-archive" / "former-names.state"
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+        saved = {str(name) for name in value} if isinstance(value, list) else set()
+    except (OSError, ValueError):
+        saved = set()
+    current = {str(record["name"]) for record in map(_read_record, path.parent.glob("*.json"))
+               if record and record.get("name")}
+    if current - saved:
+        _write_json(path, sorted(saved | current))
+    return saved | current
+
+
 def _purge(home, now):
     folder = _archive_dir(home)
     removed = []
@@ -84,7 +122,10 @@ def list_archives(home, now=None):
     return sorted(records, key=lambda row: row["archived_at"], reverse=True)
 
 
-def archive_profile(home, profile, name, code, routes=None, now=None, delete_profile=None):
+def archive_profile(home, profile, name, code, routes=None, now=None, delete_profile=None,
+                    core=False, extra=None):
+    """Back up a profile privately, then remove it. A core agent keeps its credentials, because restoring it
+    has to bring back a working agent, and is recorded so it stays out of the crew."""
     home = Path(home)
     profile = str(profile)
     if not PROFILE_KEY.fullmatch(profile):
@@ -99,7 +140,7 @@ def archive_profile(home, profile, name, code, routes=None, now=None, delete_pro
     record_path = archive_dir / (archive_id + ".json")
 
     def safe_member(info):
-        if Path(info.name).name in EXCLUDED_NAMES or info.issym() or info.islnk():
+        if (Path(info.name).name in EXCLUDED_NAMES and not core) or info.issym() or info.islnk():
             return None
         return info if info.isfile() or info.isdir() else None
 
@@ -110,11 +151,13 @@ def archive_profile(home, profile, name, code, routes=None, now=None, delete_pro
         record = {"id": archive_id, "profile": profile, "name": str(name), "code": str(code),
                   "routes": routes if isinstance(routes, dict) else {},
                   "archived_at": archived_at, "purge_at": archived_at + RETENTION_SECONDS,
-                  "status": "archived"}
+                  "status": "archived", **(extra if isinstance(extra, dict) else {})}
         _write_json(record_path, record)
         if delete_profile is not None:
             delete_profile(profile)
         shutil.rmtree(source, ignore_errors=True)
+        if core:
+            _set_retired(home, profile, True)
         return record
     except Exception:
         # A profile delete may report a cleanup error after the profile itself is gone. Keep the
@@ -142,7 +185,10 @@ def restore_profile(home, archive_id, now=None):
     archive_path = folder / (archive_id + ".tar.gz")
     destination = home / "profiles" / record["profile"]
     if destination.exists():
-        raise ValueError("a profile with that name already exists")
+        # Hermes can leave an empty folder behind for an archived agent. Only real content blocks a restore.
+        if any(item.is_symlink() or not item.is_dir() for item in destination.rglob("*")):
+            raise ValueError("a profile with that name already exists")
+        shutil.rmtree(destination)
     staging = Path(tempfile.mkdtemp(prefix=".restore-", dir=str(destination.parent)))
     try:
         with tarfile.open(archive_path, "r:gz") as bundle:
@@ -158,12 +204,13 @@ def restore_profile(home, archive_id, now=None):
         extracted = staging / record["profile"]
         if not extracted.is_dir():
             raise ValueError("archive profile is incomplete")
-        for item in extracted.rglob("*"):
-            if item.is_file():
-                item.chmod(0o600)
+        for item in members:
+            if item.isfile():  # private, but a script an agent runs has to stay runnable
+                (staging / item.name).chmod(0o700 if item.mode & 0o100 else 0o600)
         extracted.rename(destination)
         archive_path.unlink(missing_ok=True)
         record_path.unlink(missing_ok=True)
+        _set_retired(home, record["profile"], False)
         return record
     finally:
         shutil.rmtree(staging, ignore_errors=True)

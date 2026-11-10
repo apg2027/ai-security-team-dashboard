@@ -67,7 +67,10 @@ _TIMING_NUMBERS = ('pause_wait_ms', 'silence_wait_ms', 'transcription_ms', 'firs
                    'first_synthesis_ms', 'first_synthesis_duration_ms', 'first_audio_ready_ms',
                    'first_playback_ms', 'total_ms')
 _TIMING_LABELS = {'outcome': ('completed', 'cancelled', 'failed'),
-                  'input_mode': ('browser', 'google', 'studio')}
+                  'input_mode': ('browser', 'google', 'studio'),
+                  'wake': ('started', 'heard', 'matched', 'ended', 'start-failed', 'error-not-allowed',
+                           'error-service-not-allowed', 'error-no-speech', 'error-aborted', 'error-audio-capture',
+                           'error-network', 'error-language-not-supported', 'error-unknown')}
 _TIMING_MAX_BYTES = 512 * 1024
 _timing_lock = threading.Lock()
 
@@ -157,6 +160,22 @@ def proven_opener(port, command):
             raise urllib.error.HTTPError(request.full_url, response.status, response.reason, response.headers, response)
         return response
     return open_request
+
+
+def create_session(url, key, opener=None, timeout=10):
+    """Start an empty conversation on the running Hermes, so a first turn avoids a cold start."""
+    request = urllib.request.Request(url, data=b'{}', method='POST',
+        headers={'Authorization': 'Bearer ' + key, 'Content-Type': 'application/json'})
+    try:
+        with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
+            body = json.loads(response.read())
+    except (OSError, ValueError, urllib.error.URLError):
+        raise Unavailable() from None
+    session = body.get('session') if isinstance(body, dict) else None
+    session_id = (session or body or {}).get('id') if isinstance(session or body, dict) else None
+    if not isinstance(session_id, str) or not session_id:
+        raise Unavailable()
+    return session_id
 
 
 def session_events(url, key, text, timeout=300, instructions=None, opener=None):

@@ -37,6 +37,19 @@ def load():
     if not isinstance(data,dict):raise ValueError('Wingman settings are invalid.')
     return data
 
+def release_agent(profile):
+    cfg=load()
+    if profile not in cfg.get('agents',[]):return False
+    cfg['agents']=[a for a in cfg['agents'] if a!=profile]
+    write_with_backup(SETTINGS,json.dumps(cfg,indent=2));SETTINGS.chmod(0o600)
+    return True
+
+def regrant_agent(profile):
+    cfg=load()
+    if not cfg or profile in cfg.get('agents',[]):return
+    cfg['agents']=[*cfg.get('agents',[]),profile]
+    write_with_backup(SETTINGS,json.dumps(cfg,indent=2));SETTINGS.chmod(0o600)
+
 def port_number(value):
     if isinstance(value,bool):raise ValueError('Choose a valid local bridge port.')
     try:port=int(value)

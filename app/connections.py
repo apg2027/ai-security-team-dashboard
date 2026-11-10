@@ -209,6 +209,33 @@ def save_extra_account(body):
     server.start_comms_refresh(force=True)
     return snapshot()
 
+def release_agent(profile):
+    """Take an archived agent off every connection, so saving a connection cannot trip over its missing profile.
+    Returns what it held, for regrant_agent."""
+    with LOCK:
+        data=load();held=[]
+        for key,row in data.items():
+            if isinstance(row,dict) and profile in row.get('agents',[]):
+                row['agents']=[a for a in row['agents'] if a!=profile];held.append(key)
+        if held:save_settings(data)
+    import wingman_connection
+    return {'connections':held,'wingman':wingman_connection.release_agent(profile)}
+
+def regrant_agent(profile,grants):
+    """Give a restored agent back what it held, unless the connection was removed while it was away."""
+    grants=grants if isinstance(grants,dict) else {}
+    with LOCK:
+        data=load();changed=False
+        for key in grants.get('connections') or []:
+            row=data.get(key)
+            if isinstance(row,dict) and not row.get('removed') and profile not in row.get('agents',[]):
+                row['agents']=[*row.get('agents',[]),profile];changed=True
+        if changed:
+            save_settings(data);sync_profiles(data,[profile])
+    if grants.get('wingman'):
+        import wingman_connection
+        wingman_connection.regrant_agent(profile)
+
 def local_vaults():
     registry=Path.home()/'Library/Application Support/obsidian/obsidian.json'
     try:

@@ -23,54 +23,66 @@
   },
   "defaults": {
     "kokoro": "bm_lewis",
-    "elevenlabs": "onwK4e9ZLuTAKqWW03F9"
+    "elevenlabs": "onwK4e9ZLuTAKqWW03F9",
+    "google": "en-GB-Neural2-B"
   },
   "agents": {
     "gate": {
       "spoken_name": "Gate",
-      "greeting": "Hey {name}, Gate here. Whose access are we checking?"
+      "greeting": "Hey {name}, Gate here. Whose access are we checking?",
+      "google": "en-GB-Neural2-O"
     },
     "ledger": {
       "spoken_name": "Ledger",
-      "greeting": "Hey {name}, Ledger here. What evidence do you need?"
+      "greeting": "Hey {name}, Ledger here. What evidence do you need?",
+      "google": "en-GB-Neural2-C"
     },
     "patch": {
       "spoken_name": "Patch",
-      "greeting": "Hey {name}, Patch here. What needs fixing?"
+      "greeting": "Hey {name}, Patch here. What needs fixing?",
+      "google": "en-US-Neural2-D"
     },
     "proof": {
       "spoken_name": "Proof",
-      "greeting": "Hey {name}, Proof here. What should I verify?"
+      "greeting": "Hey {name}, Proof here. What should I verify?",
+      "google": "en-GB-Neural2-F"
     },
     "relay": {
       "spoken_name": "Relay",
-      "greeting": "Hey {name}, Relay here. What's happening?"
+      "greeting": "Hey {name}, Relay here. What's happening?",
+      "google": "en-US-Neural2-A"
     },
     "scout": {
       "spoken_name": "Scout",
-      "greeting": "Hey {name}, Scout here. What are we investigating?"
+      "greeting": "Hey {name}, Scout here. What are we investigating?",
+      "google": "en-US-Neural2-F"
     },
     "signal": {
       "spoken_name": "Signal",
-      "greeting": "Hey {name}, Signal here. Which advisory should I check?"
+      "greeting": "Hey {name}, Signal here. Which advisory should I check?",
+      "google": "en-US-Neural2-I"
     },
     "steward": {
       "spoken_name": "Steward",
-      "greeting": "Hey {name}, Steward here. What risk are we weighing?"
+      "greeting": "Hey {name}, Steward here. What risk are we weighing?",
+      "google": "en-GB-Neural2-N"
     },
     "trace": {
       "spoken_name": "Trace",
-      "greeting": "Hey {name}, Trace here. Which AI product are we reviewing?"
+      "greeting": "Hey {name}, Trace here. Which AI product are we reviewing?",
+      "google": "en-US-Neural2-C"
     },
     "watch": {
       "spoken_name": "Watch",
-      "greeting": "Hey {name}, Watch here. What should we detect?"
+      "greeting": "Hey {name}, Watch here. What should we detect?",
+      "google": "en-US-Neural2-H"
     },
     "default": {
-      "spoken_name": "Scylax",
+      "spoken_name": "Silax",
       "greeting": "Hey {name}, Scylax here. What do you need?",
       "kokoro": "bm_daniel",
       "elevenlabs": "onwK4e9ZLuTAKqWW03F9",
+      "google": "en-GB-Neural2-B",
       "elevenlabs_name": "Daniel — male british, steady, formal"
     },
     "dev": {
@@ -78,6 +90,7 @@
       "greeting": "Hey {name}, Dev here. What are we building?",
       "kokoro": "bm_fable",
       "elevenlabs": "iP95p4xoKVk53GoZ742B",
+      "google": "en-US-Neural2-J",
       "elevenlabs_name": "Chris — male american, casual"
     },
     "research": {
@@ -85,6 +98,7 @@
       "greeting": "Hey {name}, Research here. What do you want to know?",
       "kokoro": "bm_george",
       "elevenlabs": "JBFqnCBsd6RMkjVDRZzb",
+      "google": "en-GB-Neural2-D",
       "elevenlabs_name": "George — male british, mature, reads like a briefing"
     },
     "assistant": {
@@ -92,6 +106,7 @@
       "greeting": "Hey {name}, Assistant here. What's on today?",
       "kokoro": "bf_alice",
       "elevenlabs": "Xb7hH8MSUJpSbSDYk0k2",
+      "google": "en-GB-Neural2-A",
       "elevenlabs_name": "Alice — female british, professional"
     }
   },

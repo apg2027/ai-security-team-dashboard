@@ -79,7 +79,7 @@ def _agents() -> list[dict[str, Any]]:
 def _profiles() -> set[str]:
     agents = _agents()
     found = {a.get("profile") or a.get("key") for a in agents if a.get("profile") or a.get("key")}
-    return found | PROFILE
+    return found | {"default"}   # the roster is the truth: an archived agent cannot be given work
 
 
 def _text(value: Any, label: str, limit: int = 2000) -> str:
@@ -376,7 +376,7 @@ def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[st
 
     elif action == "mission":
         goal = _text(data.get("goal"), "goal", 1000)
-        workers = data.get("workers", data.get("worker", "research"))
+        workers = data.get("workers", data.get("worker", "research" if "research" in _profiles() else "default"))
         workers = [workers] if isinstance(workers, str) else workers
         if (
             not isinstance(workers, list)

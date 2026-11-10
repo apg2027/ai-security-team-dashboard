@@ -53,6 +53,7 @@
 }
 .wk-chip:first-child { padding-left: .8rem; }
 .wk-chip img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.wk-chip .wk-avatar { width: 24px; height: 24px; font-size: 9px; }
 .wk-chip small { font-size: 11px; opacity: .7; }
 .wk-chip:hover { color: var(--foreground); border-color: var(--wk-line-strong); }
 .wk-chip[aria-pressed="true"] { color: var(--foreground); border-color: var(--agent); background: color-mix(in srgb, var(--agent) 12%, transparent); }

@@ -130,6 +130,7 @@ function environment(options = {}) {
       }
       throw Error('Unexpected request: ' + url);
     },
+    agentCallIn: require('./agent-call.js'),
     HOME_AGENT: 'default', CREW: [{ key: 'default', name: 'Scylax', short: 'Scylax' }],
     CHAT_LOG: {}, homeAgentName: () => 'Scylax',
     VW: {}, vwDraw() {}, vwFromElement() {}, vwFromStream() {},
@@ -144,6 +145,7 @@ function environment(options = {}) {
     globalThis.voiceTest = {ptt, VS, VOICE, config: VOICE_CFG, send: pttSend,
       end: convoEnd, stop: voiceStop, browserSpeech: speakBrowser, tick: convoTick,
       silenceMs: convoSilenceMs,
+      wakeStart, WAKE,
       get logs() {return CHAT_LOG;}};
   `, context, { filename: 'script.js:voice' });
   const state = context.voiceTest;
@@ -275,6 +277,79 @@ test('a tool phrase is skipped when the model has already started talking', asyn
   await settle();
   const said = env.requests.filter(request => request.url === '/api/voice').map(request => JSON.parse(request.init.body).text);
   assert.deepEqual(said, ['Let me look.']);
+});
+
+async function desktopListener() {
+  const env = environment({ localRecognition: false });
+  env.context.CREW.push({ key: 'gate', name: 'Gate', short: 'Gate' });
+  await env.reply();
+  await env.runTimers();
+  const listener = env.recognitions.find(rec => !rec.aborted && rec.onresult && !('processLocally' in rec));
+  assert.ok(listener, 'the desktop web view listens during replies');
+  return { env, listener };
+}
+
+test('the desktop web view ignores ordinary speech while an agent talks, because it can hear the speakers', async () => {
+  const { env, listener } = await desktopListener();
+  listener.onresult(recognitionEvent([['and here is the report you wanted', false]]));
+  await settle();
+  assert.equal(env.state.ptt.speaking, true);
+  assert.equal(env.audios[0].paused, false);
+  listener.onresult(recognitionEvent([['Watch the logs for errors', false]]));
+  await settle();
+  assert.equal(env.state.ptt.speaking, true, 'a sentence opening with a name is not a call');
+  assert.equal(listener.startTrack, undefined, 'recognition uses its own microphone');
+  assert.equal(env.micRequests.length, 0);
+});
+
+test('the desktop web view interrupts when another agent is called by name', async () => {
+  const { env, listener } = await desktopListener();
+  listener.onresult(recognitionEvent([['Hey Gate', false]]));
+  await settle();
+  assert.equal(env.state.ptt.speaking, false);
+  assert.equal(env.state.ptt.listening, true, 'the same utterance keeps being heard');
+  assert.equal(env.state.ptt.said, 'Hey Gate');
+});
+
+test('the desktop web view interrupts when another agent is called by name alone', async () => {
+  const { env, listener } = await desktopListener();
+  listener.onresult(recognitionEvent([['Gate', false]]));
+  await settle();
+  assert.equal(env.state.ptt.speaking, false);
+  assert.equal(env.state.ptt.said, 'Gate');
+});
+
+test('the desktop web view still stops on command, and calling the current agent changes nothing', async () => {
+  const { env, listener } = await desktopListener();
+  listener.onresult(recognitionEvent([['Hey Scylax', false]]));
+  await settle();
+  assert.equal(env.state.ptt.speaking, true);
+  listener.onresult(recognitionEvent([['stop', false]]));
+  await settle();
+  assert.equal(env.state.ptt.speaking, false);
+});
+
+test('always listen retries a single refusal without warning, and warns after refusals in a row', async () => {
+  const env = environment();
+  const { WAKE, wakeStart } = env.state;
+  const refuse = () => {
+    wakeStart();
+    env.recognitions.at(-1).onerror({ error: 'not-allowed' });
+  };
+  refuse();
+  assert.equal(WAKE.blocked, false, 'one refusal keeps listening alive');
+  assert.equal(WAKE.rec, null);
+  assert.ok(WAKE.retryAt > Date.now(), 'the next attempt waits a moment');
+  assert.notEqual(env.state.VS.state, 'always listen needs microphone and speech access');
+  wakeStart();
+  const hearing = env.recognitions.at(-1);
+  hearing.onresult(recognitionEvent([['something', false]]));
+  assert.equal(WAKE.refused, 0, 'hearing speech proves access');
+  refuse(); refuse();
+  assert.equal(WAKE.blocked, false);
+  refuse();
+  assert.equal(WAKE.blocked, true, 'three in a row means access is off');
+  assert.equal(env.state.VS.state, 'always listen needs microphone and speech access');
 });
 
 test('streamed speech limits synthesis ahead and preserves sentence order', async () => {
@@ -699,9 +774,10 @@ test('manual mode does not open an interruption recogniser', async () => {
   assert.equal(env.recognitions.filter(rec => rec.started > 0).length, 0);
 });
 
-test('unsupported local recognition never falls back to a cloud interruption listener', async () => {
-  const env = environment({ localRecognition: false });
+test('a configured transcription provider never gains a browser interruption listener without local recognition', async () => {
+  const env = environment({ localRecognition: false, inputMode: 'google' });
   await env.reply();
+  await env.runTimers();
   assert.equal(env.recognitions.filter(rec => rec.started > 0).length, 0);
   assert.equal(env.state.ptt.speaking, true);
 });

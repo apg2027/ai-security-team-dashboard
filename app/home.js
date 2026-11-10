@@ -297,7 +297,7 @@
     const attentionEmpty = !loaded || !snapshot ? 'Checking reviews and alerts…' : workError ? 'Task reviews could not be checked.' :
       !reviews.length && !alerts.length ? 'Nothing waiting on you. We’ll surface reviews, blockers and alerts here.' :
         'Attention rows are dismissed locally from this view.';
-    html('home-attention', (workError ? empty(workError) : '') + visibleReviews.slice(0,3).map(t =>
+    html('home-attention', (workError ? empty(workError) : '') + visibleReviews.slice(0,5).map(t =>
       homeDismissRow(taskRow(t, null, t.status === 'blocked' ? 'Needs unblocking' : 'Ready for review'), taskDismissKey(t), t.title || t.id)).join('') +
       visibleAlerts.slice(0,2).map(a => {
         const row = `<button type="button" class="home-item" data-home-action="alerts"><span class="home-item-main"><span class="home-badge">System alert</span><span class="home-item-title">${escape(a.text || a.title || 'System alert')}</span><span class="home-item-meta">Open alerts ↗</span></span></button>`;

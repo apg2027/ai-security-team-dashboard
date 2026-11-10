@@ -71,6 +71,15 @@ class NativeVoiceTests(unittest.TestCase):
         self.assertEqual(voice_runtime.gateway_command('/r'),
                          '/r/python/bin/python3.14 -B /r/backend/hermes-agent/hermes gateway run --force --external-supervisor --accept-hooks')
 
+    def test_create_session_returns_the_new_id_and_treats_failure_as_unavailable(self):
+        created = io.BytesIO(json.dumps({'session': {'id': 'api_1'}}).encode())
+        self.assertEqual(voice_runtime.create_session('http://local/api/sessions', 'key', opener=lambda *a, **k: created), 'api_1')
+        def refused(*a, **k):
+            raise urllib.error.HTTPError('http://local', 401, 'no', {}, io.BytesIO(b''))
+        for opener in (refused, lambda *a, **k: io.BytesIO(b'not json'), lambda *a, **k: io.BytesIO(b'{}')):
+            with self.assertRaises(voice_runtime.Unavailable):
+                voice_runtime.create_session('http://local/api/sessions', 'key', opener=opener)
+
     def test_voice_instruction_travels_outside_the_message(self):
         upstream = response(('assistant.completed', {'content': 'Done.'}), ('run.completed', {}))
         with mock.patch.object(voice_runtime.urllib.request, 'urlopen', return_value=upstream) as send:

@@ -90,6 +90,7 @@ import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import avatars
+import dashboard_sections
 
 # --------------------------------------------------------------------------
 # Paths and constants
@@ -299,6 +300,10 @@ PWA_PUBLIC = {
     "/icons/icon-512.png": "icons/icon-512.png",
     "/icons/icon-maskable-512.png": "icons/icon-maskable-512.png",
     "/icons/apple-touch-icon.png": "icons/apple-touch-icon.png",
+    "/logo.png": "logo.png",
+    "/favicon.png": "favicon.png",
+    "/logo-art.jpg": "logo-art.jpg",
+    "/logo-full.jpg": "logo-full.jpg",
 }
 IMAGE_MAX_AGE = 300         # short: a face should not re-download every render
 
@@ -363,6 +368,8 @@ CREW = [
 # module that imported CREW sees the change without a restart.
 CORE_CREW = [dict(member) for member in CREW]
 CORE_KEYS = tuple(member["key"] for member in CORE_CREW)
+# Scylax is what everything else falls back to, so it is the one core agent that always stays.
+ARCHIVABLE_CORE = tuple(key for key in CORE_KEYS if key != "default")
 _SOUL_NAME = re.compile(r"^\s*Your name is\s+([^.\n]{1,60})\.", re.I)
 PROFILE_KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
@@ -401,6 +408,26 @@ def _short_role(description):
 
 
 _PROFILE_SNAPSHOT = {"names": None}
+
+
+def _open_tasks_for(profile):
+    """How many unfinished Work board cards an agent holds, across every board."""
+    import work_board
+    finished = {"done", "archived", "cancelled", "canceled"}
+    return sum(1 for board in work_board.list_boards(HERMES_BIN)
+               for task in work_board.snapshot(HERMES_BIN, board["slug"])["tasks"]
+               if isinstance(task, dict) and task.get("assignee") == profile
+               and str(task.get("status")) not in finished)
+
+
+def _restart_app_gateway():
+    """Make the app's gateway reload its agents and topic routes. Its supervisor starts it again."""
+    if not app_gateway_enabled():
+        return
+    pid = read_gateway([]).get("pid")
+    if pid and pid_is_hermes_gateway(pid):
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGTERM)
 
 
 def maybe_refresh_crew():
@@ -444,7 +471,9 @@ def discover_specialists():
 
 
 def refresh_crew():
-    CREW[:] = [dict(member) for member in CORE_CREW] + discover_specialists()
+    import crew_archive
+    retired = crew_archive.retired_profiles(HERMES_HOME)
+    CREW[:] = [dict(member) for member in CORE_CREW if member["key"] not in retired] + discover_specialists()
     NAME_TO_KEY.clear()
     NAME_TO_KEY.update({member["name"]: member["key"] for member in CREW})
     NAME_TO_KEY.update({"SCYLAX":"default", "Scylax":"default", "JARVIS":"default", "Jarvis":"default"})  # JARVIS/Jarvis: legacy log rows
@@ -882,6 +911,8 @@ def read_activity_log(problems):
         problems.append("activity log agent-logs.db is missing")
         return result
 
+    import crew_archive
+    former = {name.casefold() for name in crew_archive.former_names(HERMES_HOME)}  # archived agents' history
     try:
         with ro_connect(ACTIVITY_DB) as conn:
             cursor = conn.execute(
@@ -894,7 +925,7 @@ def read_activity_log(problems):
             for row in cursor:
                 name = (row["agent_name"] or "").strip()
                 key = NAME_TO_KEY.get(name)
-                if key is None:
+                if key is None and name.casefold() not in former:
                     result["unmatched"] += 1
                     if name not in result["unmatched_names"]:
                         result["unmatched_names"].append(name or "(blank)")
@@ -1241,6 +1272,20 @@ def _cap(kind, cache, payload, age):
     }
 
 
+def _hide_switched_off(out, blank):
+    """Home stops showing a paused or removed service at once, without waiting for the next fetch."""
+    try:
+        import connections
+        settings = connections.load()
+    except (OSError, ValueError):
+        return
+    for kind, provider, label in (("mail", "gmail", "Gmail"), ("calendar", "googlecalendar", "Calendar")):
+        row = settings.get(provider)
+        if isinstance(row, dict) and (row.get("paused") or row.get("removed")):
+            out[kind] = {**blank, "reason": f"{label} is paused or removed in Connections.",
+                         "refresh_state": "off", "connection_status": "off"}
+
+
 def read_capabilities():
     """Mail + calendar counts, straight from the poller's cache. No network here."""
     # Two different "no" answers, because they mean different things to whoever reads the
@@ -1282,6 +1327,7 @@ def read_capabilities():
                                    refresh_state="pending")
     except (OSError, ValueError, TypeError):
         pass
+    _hide_switched_off(out, blank)
     return out
 
 
@@ -2635,7 +2681,7 @@ def _routes_mode():
 def telegram_profile_routes():
     """The telegram entries of gateway.profile_routes, as plain dicts with string ids. Cached
     on the file's mtime and size, because /api/state reads it on every poll."""
-    if telegram_disabled():
+    if telegram_disabled() and not app_gateway_enabled():
         return []
     path = HERMES_HOME / "config.yaml"
     try:
@@ -2664,7 +2710,7 @@ def telegram_profile_routes():
 def telegram_group_id():
     """The group the crew's topics live in: the chat every existing topic route points at.
     None when there is no group, or when the routes disagree (no safe guess then)."""
-    if telegram_disabled():
+    if telegram_disabled() and not app_gateway_enabled():
         return None
     if _routes_mode() == "plugin":
         try:
@@ -2770,11 +2816,12 @@ def telegram_create_info():
     return info
 
 
-def _write_profile_routes(profile, routes):
+def _write_profile_routes(profile, routes, fallback_group=None):
     """Set one profile's Telegram routes (thread ids) in gateway.profile_routes. Keeps a copy of
     config.yaml in Agent setup's saved versions first. Raises ValueError with a readable reason."""
     import resource_files
-    group = telegram_group_id()
+    # The saved group is for restoring after every agent's routes were archived, leaving none to read it from.
+    group = telegram_group_id() or fallback_group
     if routes and not group:
         raise ValueError("there is no Telegram group to route to")
     config = HERMES_HOME / "config.yaml"
@@ -2888,7 +2935,7 @@ _CREW_ARCHIVE_LOCK = threading.RLock()
 
 def _telegram_profile_topics(profile):
     """Return topic routes owned by a profile without exposing unrelated routing config."""
-    if telegram_disabled():
+    if telegram_disabled() and not app_gateway_enabled():
         return {}
     if _routes_mode() == "profile_routes":
         return {r["thread_id"]: r["profile"] for r in telegram_profile_routes()
@@ -2905,15 +2952,15 @@ def _telegram_profile_topics(profile):
     return {str(topic): str(owner) for topic, owner in topics.items() if str(owner) == profile}
 
 
-def _update_telegram_profile_topics(profile, routes, restore=False):
+def _update_telegram_profile_topics(profile, routes, restore=False, group=None):
     """Remove a profile's routes, or restore saved topic ids when they remain available."""
     if _routes_mode() == "profile_routes":
         if restore:
             mine = [t for t, owner in (routes or {}).items() if str(owner) == profile]
-            if mine and not telegram_group_id():
+            if mine and not (telegram_group_id() or group):
                 raise ValueError("Telegram topic routing is no longer configured")
             if mine:
-                _write_profile_routes(profile, mine)   # refuses a topic now routed to someone else
+                _write_profile_routes(profile, mine, group)   # refuses a topic now routed to someone else
         elif _telegram_profile_topics(profile):
             _write_profile_routes(profile, [])
         return
@@ -3293,13 +3340,24 @@ def stream_agent_turn(member, text):
     import voice_runtime
     session_id, _ = newest_session(member)
     key = _voice_api_key(member)
-    if not key or not session_id or not session_can_resume(member, session_id):
+    if not key:
         yield from _stream_cli_agent_turn(member, text)
         return
+    # Nothing to resume: open the new conversation on the running Hermes, not by starting another one.
+    new_conversation = not session_id or not session_can_resume(member, session_id)
+    if new_conversation:
+        session_id = None
     route = _jev_route_for(member, session_id, text)
     if route:
         yield from _stream_cli_agent_turn(member, text, prepared=(session_id, route))
         return
+    if new_conversation:
+        try:
+            session_id = voice_runtime.create_session(_voice_api_url(member, '/api/sessions'), key,
+                                                      opener=_voice_api_opener())
+        except voice_runtime.Unavailable:
+            yield from _stream_cli_agent_turn(member, text, prepared=(None, None))
+            return
     events = voice_runtime.session_events(_voice_api_url(member,
         '/api/sessions/' + urllib.parse.quote(session_id, safe='') + '/chat/stream'), key, text,
         timeout=CHAT_TIMEOUT_SECONDS, instructions=voice_runtime.VOICE_INSTRUCTION, opener=_voice_api_opener())
@@ -3322,7 +3380,7 @@ def stream_agent_turn(member, text):
                 threading.Thread(target=mirror_to_telegram, args=(member, text, data['reply']), daemon=True).start()
             yield kind, data
     except voice_runtime.Unavailable:
-        yield from _stream_cli_agent_turn(member, text, prepared=(session_id, route))
+        yield from _stream_cli_agent_turn(member, text, prepared=(None if new_conversation else session_id, route))
     finally:
         events.close()
         with _voice_approval_lock:
@@ -4167,6 +4225,7 @@ def load_voice_config():
     return {"scenario": scenario, "el_voice": str(stored.get("el_voice") or ""),
             "local_engine": stored.get("local_engine", "kokoro") if stored.get("local_engine") in ("kokoro", "piper") else "kokoro",
             "speed": speed, "auto_greet": bool(stored.get("auto_greet", False)),
+            "always_listen": bool(stored.get("always_listen", False)),
             "input_mode": stored.get("input_mode") if stored.get("input_mode") in ("browser", "studio", "google") else ("studio" if scenario == 3 else "browser"),
             "interaction_mode": stored.get("interaction_mode", "manual") if stored.get("interaction_mode") in ("manual", "hands_free") else "manual",
             "cast": stored.get("cast", {}) if isinstance(stored.get("cast", {}), dict) else {}}
@@ -4225,10 +4284,10 @@ def voice_config_payload():
         "google_key_present": bool(google_key),
         "google_stt_ready": __import__("voice_input").google_stt_ready(),
         "local_engine": stored["local_engine"],
-        "speed": stored["speed"], "auto_greet": stored["auto_greet"],
+        "speed": stored["speed"], "auto_greet": stored["auto_greet"], "always_listen": stored["always_listen"],
         "input_mode": stored["input_mode"], "interaction_mode": stored["interaction_mode"],
         "cast": stored["cast"],
-        "cast_defaults": {key: {engine: str(value.get(engine) or "") for engine in ("kokoro", "elevenlabs")}
+        "cast_defaults": {key: {engine: str(value.get(engine) or "") for engine in ("kokoro", "elevenlabs", "google")}
                          for key, value in (load_voices().get("agents") or {}).items()},
     }
 
@@ -4423,6 +4482,11 @@ def _spoken_clock(h, m):
 _CLOCK = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 
 
+def say_names(text):
+    """Spell names the way they are said, for the speech engines only. The screen keeps "Scylax"."""
+    return re.sub(r"\bScylax\b", "Silax", text or "", flags=re.IGNORECASE)
+
+
 def say_numbers(text):
     """Rewrite clock times into spoken form before any engine sees them.
 
@@ -4449,8 +4513,7 @@ def speak(text, agent_key, voice, speed):
     scenario = voice_config_payload()["scenario"]
 
     if scenario == 4:
-        voice_id = (load_voice_config().get("cast", {}).get(agent_key, {}) or {}).get("google")
-        audio, ctype, error = google_say(text, voice_id)
+        audio, ctype, error = google_say(text, agent_voice(agent_key, "google")[0])
         if audio:
             return audio, ctype, "google", None
         # Google failures use the known local voice as a graceful fallback.
@@ -4473,6 +4536,13 @@ def speak(text, agent_key, voice, speed):
                 note = el_voices_error()
         else:
             note = "no ElevenLabs key on the server"
+
+        # ElevenLabs is out (credits, key, outage). Google is the closer match, in this agent's own voice.
+        if _google_tts_key():
+            audio, ctype, google_error = google_say(text, agent_voice(agent_key, "google")[0])
+            if audio:
+                return audio, ctype, "google-fallback", note
+            note = f"{note}; {google_error}"
 
         # Fall back to the agent's LOCAL-voice equivalent, not a house voice.
         kokoro_voice = voice or agent_voice(agent_key, "kokoro")[0] or KOKORO_VOICE
@@ -4509,7 +4579,7 @@ def build_greeting(agent_key, text, engine, force=False):
     if engine == "elevenlabs":
         voice, voice_note = agent_voice(agent_key, "elevenlabs")
     elif engine == "google":
-        voice = (load_voice_config().get("cast", {}).get(agent_key, {}) or {}).get("google") or "en-GB-Neural2-B"
+        voice = agent_voice(agent_key, "google")[0]
         voice_note = None
     else:
         voice, voice_note = agent_voice(agent_key, "kokoro")
@@ -6052,6 +6122,22 @@ class Handler(BaseHTTPRequestHandler):
                        200 if result.get("ok") else 503, result)
             return
 
+        if path == "/api/admin/sections":
+            raw, problem = self._read_body()
+            if problem:
+                self._send(400, {"ok": False, "error": problem})
+                return
+            try:
+                payload = json.loads((raw or b"{}").decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("body must be an object")
+                sections = dashboard_sections.set_enabled(DATA_DIR, payload.get("id"), payload.get("enabled"))
+            except ValueError as exc:
+                self._send(400, {"ok": False, "error": str(exc)})
+                return
+            self._send(200, {"ok": True, "sections": sections})
+            return
+
         if path in ("/api/crew/archive/archive", "/api/crew/archive/restore"):
             origin = self.headers.get("Origin")
             host = self.headers.get("Host", "")
@@ -6073,13 +6159,22 @@ class Handler(BaseHTTPRequestHandler):
                         maybe_refresh_crew()
                         key = str(payload.get("key") or "")
                         member = member_by_key(key)
-                        if not member or not member.get("specialist"):
+                        core = key in ARCHIVABLE_CORE
+                        if key == "default":
+                            raise ValueError("Scylax always stays active, so it cannot be archived")
+                        if not member or not (member.get("specialist") or core):
                             raise ValueError("only specialist agents can be archived")
                         confirm = str(payload.get("confirm") or "").strip().casefold()
                         if confirm not in {key.casefold(), member["name"].strip().casefold()}:
                             self._send(400, {"ok": False, "error": "confirm the agent name before archiving"})
                             return
+                        open_tasks = _open_tasks_for(key)
+                        if open_tasks:
+                            raise ValueError(f"{member['name']} has {open_tasks} open "
+                                             f"task{'' if open_tasks == 1 else 's'} on the Work board. "
+                                             "Reassign or finish them first.")
                         routes = _telegram_profile_topics(key)
+                        group = telegram_group_id()
 
                         def delete_profile(profile):
                             completed = subprocess.run(
@@ -6090,19 +6185,28 @@ class Handler(BaseHTTPRequestHandler):
                                 detail = (completed.stderr or completed.stdout or "profile could not be disabled").strip()
                                 raise RuntimeError(detail[-300:])
 
+                        import connections
+                        grants = None
                         try:
                             _update_telegram_profile_topics(key, routes)
+                            grants = connections.release_agent(key)
+                            # A core agent's name can also be a profile of the original Hermes install, and
+                            # `hermes profile delete` clears machine-wide aliases, so core agents skip it.
                             record = crew_archive.archive_profile(
                                 HERMES_HOME, key, member["name"], member["code"], routes=routes,
-                                delete_profile=delete_profile,
+                                delete_profile=None if core else delete_profile, core=core,
+                                extra={"grants": grants, "telegram_group": group},
                             )
                         except Exception:
-                            try:
-                                _update_telegram_profile_topics(key, routes, restore=True)
-                            except Exception:
-                                pass
+                            for undo in (lambda: _update_telegram_profile_topics(key, routes, restore=True, group=group),
+                                         lambda: connections.regrant_agent(key, grants)):
+                                try:
+                                    undo()
+                                except Exception:
+                                    pass
                             raise
-                        maybe_refresh_crew()
+                        refresh_crew()
+                        _restart_app_gateway()
                         self._send(200, {"ok": True, "agent": record})
                         return
 
@@ -6110,10 +6214,17 @@ class Handler(BaseHTTPRequestHandler):
                     record = crew_archive.restore_profile(HERMES_HOME, archive_id)
                     route_warning = ""
                     try:
-                        _update_telegram_profile_topics(record["profile"], record.get("routes"), restore=True)
+                        _update_telegram_profile_topics(record["profile"], record.get("routes"), restore=True,
+                                                        group=record.get("telegram_group"))
                     except ValueError as exc:
                         route_warning = str(exc)
-                    maybe_refresh_crew()
+                    refresh_crew()
+                    try:
+                        import connections
+                        connections.regrant_agent(record["profile"], record.get("grants"))
+                    except (ValueError, OSError) as exc:
+                        route_warning = route_warning or f"its connections could not be restored: {exc}"
+                    _restart_app_gateway()
                     # Its old topic may have been deleted in Telegram while it was archived: then
                     # make a fresh one, so the restored agent is reachable again.
                     telegram = None
@@ -6362,6 +6473,11 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(400, {"error": "auto_greet must be boolean"})
                     return
                 stored["auto_greet"] = payload["auto_greet"]
+            if "always_listen" in payload:
+                if not isinstance(payload["always_listen"], bool):
+                    self._send(400, {"error": "always_listen must be boolean"})
+                    return
+                stored["always_listen"] = payload["always_listen"]
             if "input_mode" in payload:
                 input_mode = payload["input_mode"]
                 if input_mode not in ("browser", "studio", "google"):
@@ -6436,7 +6552,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, {"error": "no text"})
                 return
             # "09:30" is read out as digits by whichever engine is speaking.
-            text = say_numbers(text)
+            text = say_names(say_numbers(text))
             try:
                 speed = float((payload or {}).get("speed") or 1.0)
             except (TypeError, ValueError):
@@ -6878,6 +6994,13 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, {"error": "Preview integrations are disabled"})
             return
 
+        if path == "/sections-map.js":
+            self._send(200, dashboard_sections.startup_script(DATA_DIR),
+                       content_type="application/javascript; charset=utf-8")
+            return
+        if path == "/api/admin/sections":
+            self._send(200, {"sections": dashboard_sections.listing(DATA_DIR)})
+            return
         if path == "/avatars-map.js":
             maybe_refresh_crew()
             self._send(200, avatars.startup_script(DATA_DIR, [member["key"] for member in CREW]),
@@ -6903,7 +7026,7 @@ class Handler(BaseHTTPRequestHandler):
                 with _CREW_ARCHIVE_LOCK:
                     maybe_refresh_crew()
                     active = [{"key": agent["key"], "name": agent["name"], "code": agent["code"]}
-                              for agent in CREW if agent.get("specialist")]
+                              for agent in CREW if agent.get("specialist") or agent["key"] in ARCHIVABLE_CORE]
                     archived = crew_archive.list_archives(HERMES_HOME)
                 self._send(200, {"ok": True, "agents": active, "archived": archived})
             except (OSError, ValueError) as exc:
@@ -7018,7 +7141,7 @@ class Handler(BaseHTTPRequestHandler):
         # styles.css deliberately: the Docs tab fetches it, and without the route
         # the fetch 404s and the tab falls back to the copy baked into the page —
         # so the file you edit never appears and nothing tells you why.
-        if path in ("/agent-call.js", "/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/favicon.svg", "/sw.js", "/docs.md"):
+        if path in ("/agent-call.js", "/admin.js", "/admin.css", "/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/favicon.svg", "/sw.js", "/docs.md"):
             name = path.lstrip("/")
             if name == "docs.md" and not (PROJECT_DIR / "docs.md").exists():
                 # No file written yet: serve the manual the design carries, so the
@@ -7151,7 +7274,7 @@ class Handler(BaseHTTPRequestHandler):
             if key:
                 studios = el_voices(key) or []
             self._send(200, {"kokoro": local, "elevenlabs": studios,
-                "google": ["en-GB-Neural2-B", "en-GB-Neural2-A", "en-US-Neural2-D", "en-US-Neural2-C", "en-AU-Neural2-B", "en-AU-Neural2-A"],
+                "google": ["en-GB-Neural2-B", "en-GB-Neural2-A", "en-GB-Neural2-C", "en-GB-Neural2-D", "en-GB-Neural2-F", "en-GB-Neural2-N", "en-GB-Neural2-O", "en-US-Neural2-A", "en-US-Neural2-C", "en-US-Neural2-D", "en-US-Neural2-E", "en-US-Neural2-F", "en-US-Neural2-G", "en-US-Neural2-H", "en-US-Neural2-I", "en-US-Neural2-J", "en-AU-Neural2-B"],
                 "google_available": bool(_google_tts_key())})
             return
 

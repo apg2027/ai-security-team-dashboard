@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>Scylax · Mission Control</title>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
   <!-- Installable app (PWA). iOS ignores SVG touch icons, so it gets a PNG. -->
   <script>
     // Spatial mode's Dashboard card shows this app inside a frame (?holo=1): flag it before first paint
@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="approval-center.css">
   <link rel="stylesheet" href="conversation-shell.css">
   <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="admin.css">
   <link rel="stylesheet" href="agentsetup.css">
   <link rel="stylesheet" href="crew.css">
   <link rel="stylesheet" href="office.css">
@@ -46,223 +47,155 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
 }catch(e){document.documentElement.dataset.mode="dark";document.documentElement.dataset.resolvedMode="dark";}</script>
 <script>window.__PORTRAITS__ = {default:"/avatar-default.webp",dev:"/avatar-dev.webp",research:"/avatar-research.webp",assistant:"/avatar-assistant.webp"};</script>
 <script src="/avatars-map.js"></script>
+<script src="/sections-map.js"></script>
 </head>
 <body>
 <script>try{var _m=JSON.parse(localStorage.getItem("Scylax-motion")||"{}");if(_m.all)document.documentElement.classList.add("m-off");Object.keys(_m).forEach(function(k){if(k!=="all"&&_m[k])document.documentElement.classList.add("m-no-"+k)});var _no={};Object.keys(_m).forEach(function(k){if(k!=="all")_no[k]=!!_m[k]});window.__MOTION__={off:!!_m.all,no:_no};}catch(e){window.__MOTION__={off:false,no:{}};}</script>
 
   <!-- ============ BOOT OVERLAY (~5s, plays once, click or key skips) ============
-       The crew at work. Four agents fly into their pods round the Scylax core. Each runs its own
-       little workbench (Scylax routes tickets, Dev writes code, Research reads sources, Assistant
-       clears the inbox), types its task lines, fills its bars and streams packets down the wires
-       into the core, which then ignites. The task lines are illustrative until /api/boot-feed
-       swaps in real ones (script below). CSS moves transform/opacity/clip-path only; the packets
-       are SMIL so they can ride the curved wires. -->
+       The logo itself. logo-art.jpg is the owner's image without the name; the circle inside its
+       ring is wrapped onto a sphere that turns once and comes to rest exactly where the picture
+       has it. Its lines are coloured by the way they run, with signals racing along them.
+       The name is cut from logo-full.jpg, the same image with the name, and dissolves in.
+       The sphere is drawn in a worker where the browser allows it, because the first seconds
+       are when the main thread is busiest parsing the app. -->
   <div id="boot" aria-hidden="true">
-    <div class="bt-sky">
-      <i class="bt-aurora bt-aurora--a"></i>
-      <i class="bt-aurora bt-aurora--b"></i>
-      <i class="bt-aurora bt-aurora--c"></i>
-      <i class="bt-stars"></i>
-      <i class="bt-stars bt-stars--far"></i>
-      <div class="bt-floor"><i></i></div>
+    <div class="bt-logo">
+      <img class="bt-art" src="/logo-art.jpg" alt="" fetchpriority="high" />
+      <canvas class="bt-sphere" id="bt-sphere"></canvas>
+      <img class="bt-final" src="/logo-full.jpg" alt="" fetchpriority="high" />
     </div>
-    <div class="bt-progress"><i></i></div>
-
-    <div class="bt-stage">
-      <svg class="bt-wires" viewBox="0 0 1100 640" aria-hidden="true">
-        <defs>
-          <linearGradient id="bt-g-default" x1="0" x2="1"><stop offset="0" stop-color="#D5B37B"/><stop offset="1" stop-color="#A6ECFF"/></linearGradient>
-          <linearGradient id="bt-g-dev" x1="1" x2="0"><stop offset="0" stop-color="#72D7FF"/><stop offset="1" stop-color="#A6ECFF"/></linearGradient>
-          <linearGradient id="bt-g-research" x1="0" x2="1"><stop offset="0" stop-color="#7FE3B0"/><stop offset="1" stop-color="#A6ECFF"/></linearGradient>
-          <linearGradient id="bt-g-assistant" x1="1" x2="0"><stop offset="0" stop-color="#B9A6FF"/><stop offset="1" stop-color="#A6ECFF"/></linearGradient>
-        </defs>
-        <path id="bt-w-default"   class="bt-wire" pathLength="1" stroke="url(#bt-g-default)"   d="M300 112 C 420 112 410 200 487 208"/>
-        <path id="bt-w-dev"       class="bt-wire" pathLength="1" stroke="url(#bt-g-dev)"       d="M800 112 C 680 112 690 200 613 208" style="--k:.12s"/>
-        <path id="bt-w-research"  class="bt-wire" pathLength="1" stroke="url(#bt-g-research)"  d="M300 528 C 430 528 400 250 490 240" style="--k:.24s"/>
-        <path id="bt-w-assistant" class="bt-wire" pathLength="1" stroke="url(#bt-g-assistant)" d="M800 528 C 670 528 700 250 610 240" style="--k:.36s"/>
-        <path class="bt-flow" pathLength="1" d="M300 112 C 420 112 410 200 487 208"/>
-        <path class="bt-flow" pathLength="1" d="M800 112 C 680 112 690 200 613 208"/>
-        <path class="bt-flow" pathLength="1" d="M300 528 C 430 528 400 250 490 240"/>
-        <path class="bt-flow" pathLength="1" d="M800 528 C 670 528 700 250 610 240"/>
-        <!-- Packets: each agent fires three, staggered, into the core -->
-        <g class="bt-pk" opacity="0" fill="#FFE2A8"><circle r="9" opacity=".25"/><circle r="3.6"/>
-          <animateMotion dur="0.62s" begin="1.45s;2.1s;2.75s" calcMode="spline" keySplines=".45 0 .25 1" keyTimes="0;1"><mpath href="#bt-w-default"/></animateMotion>
-          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="0.62s" begin="1.45s;2.1s;2.75s"/></g>
-        <g class="bt-pk" opacity="0" fill="#BFF0FF"><circle r="9" opacity=".25"/><circle r="3.6"/>
-          <animateMotion dur="0.62s" begin="1.6s;2.25s;2.85s" calcMode="spline" keySplines=".45 0 .25 1" keyTimes="0;1"><mpath href="#bt-w-dev"/></animateMotion>
-          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="0.62s" begin="1.6s;2.25s;2.85s"/></g>
-        <g class="bt-pk" opacity="0" fill="#B8F5D6"><circle r="9" opacity=".25"/><circle r="3.6"/>
-          <animateMotion dur="0.62s" begin="1.75s;2.4s;2.95s" calcMode="spline" keySplines=".45 0 .25 1" keyTimes="0;1"><mpath href="#bt-w-research"/></animateMotion>
-          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="0.62s" begin="1.75s;2.4s;2.95s"/></g>
-        <g class="bt-pk" opacity="0" fill="#DCD2FF"><circle r="9" opacity=".25"/><circle r="3.6"/>
-          <animateMotion dur="0.62s" begin="1.9s;2.5s;3.05s" calcMode="spline" keySplines=".45 0 .25 1" keyTimes="0;1"><mpath href="#bt-w-assistant"/></animateMotion>
-          <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="0.62s" begin="1.9s;2.5s;3.05s"/></g>
-      </svg>
-
-      <!-- ---- The core ---- -->
-      <div class="bt-core">
-        <div class="bt-reactor">
-          <i class="bt-halo"></i>
-          <i class="bt-orbit bt-orbit--1"><b></b></i>
-          <i class="bt-orbit bt-orbit--2"><b></b></i>
-          <i class="bt-orbit bt-orbit--3"><b></b></i>
-          <span class="bt-orb"><i class="bt-orb-swirl"></i><i class="bt-orb-shine"></i></span>
-          <span class="bt-shock"></span>
-          <span class="bt-burst">
-            <i style="--a:0deg"></i><i style="--a:24deg"></i><i style="--a:48deg"></i><i style="--a:72deg"></i><i style="--a:96deg"></i>
-            <i style="--a:120deg"></i><i style="--a:144deg"></i><i style="--a:168deg"></i><i style="--a:192deg"></i><i style="--a:216deg"></i>
-            <i style="--a:240deg"></i><i style="--a:264deg"></i><i style="--a:288deg"></i><i style="--a:312deg"></i><i style="--a:336deg"></i>
-          </span>
-        </div>
-        <div class="bt-core-title"><span style="--i:0">S</span><span style="--i:1">C</span><span style="--i:2">Y</span><span style="--i:3">L</span><span style="--i:4">A</span><span style="--i:5">X</span></div>
-        <div class="bt-core-sub">core · mission control</div>
-        <div class="bt-core-status"><i></i>crew online · 4/4</div>
-      </div>
-
-      <!-- ---- Scylax: routes tickets to the crew ---- -->
-      <article class="bt-agent bt-agent--scylax" data-key="default" style="--ac:#D5B37B;--k:0s;--dx:-60px;--dy:-40px;--r:-4deg">
-        <div class="bt-head">
-          <span class="bt-ava"><img src="/avatar-default-sm.webp" alt=""></span>
-          <span class="bt-id"><b>SCYLAX</b><small>Chief of staff</small></span>
-          <span class="bt-state"><span class="bt-st-work"><i></i>routing</span><span class="bt-st-done">✓ done</span></span>
-        </div>
-        <div class="bt-scene bt-scene--route">
-          <span class="bt-lane" style="--c:#72D7FF;--d:0s"><span class="bt-lane-track"><span class="bt-ticket"></span></span><em>DEV</em></span>
-          <span class="bt-lane" style="--c:#7FE3B0;--d:.3s"><span class="bt-lane-track"><span class="bt-ticket"></span></span><em>RES</em></span>
-          <span class="bt-lane" style="--c:#B9A6FF;--d:.6s"><span class="bt-lane-track"><span class="bt-ticket"></span></span><em>ASST</em></span>
-        </div>
-        <ol class="bt-jobs">
-          <li style="--j:0"><span class="bt-line">Routing 3 requests to the crew</span><span class="bt-track"><i></i></span></li>
-          <li style="--j:1"><span class="bt-line">Checking dev output</span><span class="bt-track"><i></i></span></li>
-          <li style="--j:2"><span class="bt-line">Verifying results</span><span class="bt-track"><i></i></span></li>
-        </ol>
-      </article>
-
-      <!-- ---- Dev: writes code, build goes green ---- -->
-      <article class="bt-agent bt-agent--dev" data-key="dev" style="--ac:#72D7FF;--k:.12s;--dx:60px;--dy:-40px;--r:4deg">
-        <div class="bt-head">
-          <span class="bt-ava"><img src="/avatar-dev-sm.webp" alt=""></span>
-          <span class="bt-id"><b>DEV</b><small>Engineering</small></span>
-          <span class="bt-state"><span class="bt-st-work"><i></i>coding</span><span class="bt-st-done">✓ done</span></span>
-        </div>
-        <div class="bt-scene bt-scene--code">
-          <span class="bt-win"><i></i><i></i><i></i></span>
-          <span class="bt-code">
-            <span class="bt-cl" style="--l:0"><i style="--w:16%;--c:#C79BFF"></i><i style="--w:34%;--c:#72D7FF"></i><i style="--w:10%;--c:#ffffff55"></i></span>
-            <span class="bt-cl" style="--l:1;--in:10%"><i style="--w:22%;--c:#FFC777"></i><i style="--w:26%;--c:#7FE3B0"></i></span>
-            <span class="bt-cl" style="--l:2;--in:10%"><i style="--w:12%;--c:#C79BFF"></i><i style="--w:40%;--c:#ffffff70"></i></span>
-            <span class="bt-cl" style="--l:3"><i style="--w:8%;--c:#72D7FF"></i></span>
-          </span>
-          <span class="bt-pass">✓ 0 errors</span>
-        </div>
-        <ol class="bt-jobs">
-          <li style="--j:0"><span class="bt-line">Patching dashboard layout</span><span class="bt-track"><i></i></span></li>
-          <li style="--j:1"><span class="bt-line">Running server checks</span><span class="bt-track"><i></i></span></li>
-          <li style="--j:2"><span class="bt-line">Build passing, 0 errors</span><span class="bt-track"><i></i></span></li>
-        </ol>
-      </article>
-
-      <!-- ---- Research: a lens sweeps the sources, each one gets ticked ---- -->
-      <article class="bt-agent bt-agent--research" data-key="research" style="--ac:#7FE3B0;--k:.24s;--dx:-60px;--dy:40px;--r:4deg">
-        <div class="bt-head">
-          <span class="bt-ava"><img src="/avatar-research-sm.webp" alt=""></span>
-          <span class="bt-id"><b>RESEARCH</b><small>Intelligence</small></span>
-          <span class="bt-state"><span class="bt-st-work"><i></i>reading</span><span class="bt-st-done">✓ done</span></span>
-        </div>
-        <div class="bt-scene bt-scene--docs">
-          <span class="bt-doc" style="--n:0"><i></i><i></i><i></i><b>✓</b></span>
-          <span class="bt-doc" style="--n:1"><i></i><i></i><i></i><b>✓</b></span>
-          <span class="bt-doc" style="--n:2"><i></i><i></i><i></i><b>✓</b></span>
-          <span class="bt-doc" style="--n:3"><i></i><i></i><i></i><b>✓</b></span>
-          <span class="bt-lens"><svg viewBox="0 0 40 40" width="34" height="34"><circle cx="16" cy="16" r="10" fill="rgba(127,227,176,0.14)" stroke="#7FE3B0" stroke-width="2.4"/><path d="M23.5 23.5 33 33" stroke="#7FE3B0" stroke-width="3.4" stroke-linecap="round"/><path d="M11 12.5a6 6 0 0 1 4-3" stroke="#fff" stroke-opacity=".7" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg></span>
-        </div>
-        <ol class="bt-jobs">
-          <li style="--j:0"><span class="bt-line">Verifying 6 live sources</span><span class="bt-track"><i></i></span></li>
-          <li style="--j:1"><span class="bt-line">Cross-checking claims</span><span class="bt-track"><i></i></span></li>
-          <li style="--j:2"><span class="bt-line">Summarising findings</span><span class="bt-track"><i></i></span></li>
-        </ol>
-      </article>
-
-      <!-- ---- Assistant: mail flies into the tray, the counter runs up ---- -->
-      <article class="bt-agent bt-agent--assistant" data-key="assistant" style="--ac:#B9A6FF;--k:.36s;--dx:60px;--dy:40px;--r:-4deg">
-        <div class="bt-head">
-          <span class="bt-ava"><img src="/avatar-assistant-sm.webp" alt=""></span>
-          <span class="bt-id"><b>ASSISTANT</b><small>Comms &amp; calendar</small></span>
-          <span class="bt-state"><span class="bt-st-work"><i></i>sorting</span><span class="bt-st-done">✓ done</span></span>
-        </div>
-        <div class="bt-scene bt-scene--mail">
-          <span class="bt-fly" style="--n:0"><span class="bt-env"></span></span>
-          <span class="bt-fly" style="--n:1"><span class="bt-env"></span></span>
-          <span class="bt-fly" style="--n:2"><span class="bt-env"></span></span>
-          <span class="bt-fly" style="--n:3"><span class="bt-env"></span></span>
-          <span class="bt-tray">
-            <span class="bt-count"><span class="bt-strip"><b>0</b><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><b>7</b><b>8</b><b>9</b><b>10</b><b>11</b><b>12</b></span></span>
-            <small>triaged</small>
-          </span>
-        </div>
-        <ol class="bt-jobs">
-          <li style="--j:0"><span class="bt-line">Triaging 12 new mails</span><span class="bt-track"><i></i></span></li>
-          <li style="--j:1"><span class="bt-line">Syncing today's diary</span><span class="bt-track"><i></i></span></li>
-          <li style="--j:2"><span class="bt-line">Drafting 2 replies</span><span class="bt-track"><i></i></span></li>
-        </ol>
-      </article>
-    </div>
-
     <div class="bt-skip">click or press any key to skip</div>
-    <div class="bt-ticker" aria-hidden="true">
-      <div class="bt-tape">
-        <span><b>SCYLAX</b> routed 3 requests</span>
-        <span><b>DEV</b> layout patch ready</span>
-        <span><b>RESEARCH</b> 6 sources verified</span>
-        <span><b>ASSISTANT</b> 12 mails triaged</span>
-        <span><b>SCYLAX</b> crew in sync</span>
-        <span><b>DEV</b> build passing</span>
-        <span><b>RESEARCH</b> claims cross-checked</span>
-        <span><b>ASSISTANT</b> 2 replies drafted</span>
-        <span><b>SCYLAX</b> routed 3 requests</span>
-        <span><b>DEV</b> layout patch ready</span>
-        <span><b>RESEARCH</b> 6 sources verified</span>
-        <span><b>ASSISTANT</b> 12 mails triaged</span>
-        <span><b>SCYLAX</b> crew in sync</span>
-        <span><b>DEV</b> build passing</span>
-        <span><b>RESEARCH</b> claims cross-checked</span>
-        <span><b>ASSISTANT</b> 2 replies drafted</span>
-      </div>
-    </div>
   </div>
 
   <script>
-  /* Boot overlay: the stage is drawn at 1100x640 and scaled to fit the window, so the wires,
-     pods and core always line up. Narrow screens get the stacked layout from CSS instead. */
   (function () {
-    var stage = document.querySelector("#boot .bt-stage");
-    if (!stage) return;
-    function fit() {
-      var s = Math.min(1, innerWidth * 0.94 / 1100, (innerHeight - 110) / 640);
-      stage.style.setProperty("--s", Math.max(0.5, s).toFixed(3));
+    var cls = document.documentElement.classList;
+    var canvas = document.getElementById("bt-sphere");
+    if (!canvas || cls.contains("m-no-boot") || cls.contains("m-off") || cls.contains("no-motion")) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // the still logo, as it is
+
+    /* Self-contained: it is stringified into the worker, so it may use nothing from outside. */
+    function turnSphere(scope, c, origin) {
+      var LAND_AT = 3.4, END = 5.6, START = performance.now();
+      var gl = c.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
+      if (!gl) return;
+      function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+      var prog = gl.createProgram();
+      gl.attachShader(prog, shader(gl.VERTEX_SHADER, "attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}"));
+      gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, [
+        "precision highp float;varying vec2 v;uniform sampler2D t;uniform float yaw,tilt,lit,edge,now;",
+        "const vec2 PIC=vec2(2000.,1116.),CEN=vec2(1012.,550.5),RAD=vec2(429.,449.5);",
+        "const float R=.975,PI=3.14159265;",
+        // Read slightly blurred, so a line's direction is steady across its whole width.
+        "float lum(vec2 u){return dot(texture2D(t,u,1.6).rgb,vec3(.3333));}",
+        "float rnd(float n){return fract(sin(n*91.7)*43758.5453);}",
+        "vec3 pal(float x){",
+        "  x=fract(x)*5.;float f=fract(x);",
+        "  vec3 a=vec3(.30,.78,1.),b=vec3(1.,.72,.30),c=vec3(.38,.95,.62),d=vec3(.72,.58,1.),e=vec3(1.,.42,.62);",
+        "  if(x<1.)return mix(a,b,f);if(x<2.)return mix(b,c,f);if(x<3.)return mix(c,d,f);if(x<4.)return mix(d,e,f);return mix(e,a,f);",
+        "}",
+        // Which way the line runs at this point, read from the picture's own curvature, so the
+        // colour and the signals follow the real lines with no list of where they are.
+        "vec3 art(vec2 uv){",
+        "  vec3 tex=texture2D(t,uv).rgb;float l0=dot(tex,vec3(.3333));",
+        "  float rise=l0-dot(texture2D(t,uv,4.5).rgb,vec3(.3333));",      // brighter than its surroundings: a line, not the glow in the corners
+        "  float mask=smoothstep(.02,.11,rise);",
+        "  if(mask<=0.)return tex;",
+        "  vec2 d=vec2(4.)/PIC;float lc=lum(uv);",
+        "  float l=lum(uv-vec2(d.x,0.)),r=lum(uv+vec2(d.x,0.)),u=lum(uv-vec2(0.,d.y)),w=lum(uv+vec2(0.,d.y));",
+        "  float xy=(lum(uv+d)+lum(uv-d)-lum(uv+vec2(d.x,-d.y))-lum(uv+vec2(-d.x,d.y)))*.25;",
+        "  float ang=.5*atan(2.*xy+1e-5,(l+r-2.*lc)-(u+w-2.*lc)+1e-5);",
+        "  vec2 dir=vec2(cos(ang),sin(ang));",
+        "  if(dot(dir,vec2(-.866,.5))<0.)dir=-dir;",           // one travel direction per line
+        "  vec3 tint=pal(ang/PI+.5);",
+        "  vec2 p=uv*PIC/PIC.y;",
+        "  float line=floor(dot(p,vec2(-dir.y,dir.x))*45.+.5)*1.3+floor((ang+1.5708)*2.86+.5)*17.;",
+        "  float seed=rnd(line);",
+        "  float phase=dot(p,dir)*3.2-now*(.75+seed*.9)+seed*7.;",
+        "  float f=fract(phase),on=step(.3,rnd(floor(phase)+seed*31.));",
+        "  float pulse=on*pow(min(f/.8,1.),4.)*(1.-smoothstep(.8,.85,f));",
+        "  vec3 lines=tint*l0*1.6;",
+        "  return mix(tex,lines,mask*.9)+(tint*2.6+vec3(1.1))*pulse*mask*smoothstep(.03,.15,rise);",
+        "}",
+        "vec3 ball(vec2 q){",
+        // The point on the sphere under this pixel, turned back to where it sits on the picture.
+        "  vec3 n=vec3(q/R,sqrt(max(0.,1.-dot(q,q)/(R*R))));",
+        "  float ct=cos(tilt),st=sin(tilt),cy=cos(yaw),sy=sin(yaw);",
+        "  vec3 a=vec3(n.x,ct*n.y+st*n.z,-st*n.y+ct*n.z);",
+        "  vec3 b=vec3(cy*a.x+sy*a.z,a.y,-sy*a.x+cy*a.z);",
+        "  vec2 px=CEN+vec2(b.x,-b.y)*R*RAD;",
+        "  vec3 c=art(px/PIC);",
+        // Rounded light while it turns; none once it has landed.
+        "  return c*mix(.42+.68*pow(n.z,.8),1.,lit)+vec3(.62,.72,.86)*pow(1.-n.z,3.)*.3*(1.-lit);",
+        "}",
+        "void main(){",
+        "  vec2 px=vec2(v.x*.5+.5,.5-v.y*.5)*PIC;",
+        "  vec2 q=(px-CEN)/RAD;q.y=-q.y;",
+        "  float r=length(q);",
+        "  vec3 c;",
+        "  if(r<R-edge)c=ball(q);",
+        "  else if(r>R)c=art(px/PIC);",
+        "  else c=mix(art(px/PIC),ball(q*min(1.,(R-.0005)/r)),smoothstep(R,R-edge,r));",
+        "  gl_FragColor=vec4(c,1.);",
+        "}"].join("\n")));
+      gl.linkProgram(prog); gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+      gl.vertexAttribPointer(gl.getAttribLocation(prog, "a"), 2, gl.FLOAT, false, 0, 0);
+      gl.enableVertexAttribArray(gl.getAttribLocation(prog, "a"));
+      gl.viewport(0, 0, c.width, c.height);
+      var u = {};
+      ["yaw", "tilt", "lit", "edge", "now"].forEach(function (n) { u[n] = gl.getUniformLocation(prog, n); });
+      gl.uniform1f(u.edge, 2 * 2000 / 858 / c.width);
+
+      function smooth(x) { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (6 * x - 15) + 10); }
+      function paint(t) {
+        var x = Math.min(1, t / LAND_AT);
+        gl.uniform1f(u.yaw, -2 * Math.PI * Math.pow(1 - x, 2.4));   // one turn, slowing to rest at zero
+        gl.uniform1f(u.tilt, 0.26 * (1 - smooth(x)));
+        gl.uniform1f(u.lit, smooth((t - (LAND_AT - 1)) / 1));
+        gl.uniform1f(u.now, t);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      function frame(now) {
+        var t = (now - START) / 1000;
+        if (t > END) return;
+        paint(t);
+        scope.requestAnimationFrame(frame);
+      }
+      fetch(origin + "/logo-art.jpg")
+        .then(function (r) { return r.blob(); })
+        .then(function (b) { return createImageBitmap(b, { resizeWidth: 2048, resizeHeight: 1024, resizeQuality: "high" }); })
+        .then(function (img) {
+          gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          scope.requestAnimationFrame(frame);
+        })
+        .catch(function () { /* the still picture is underneath */ });
     }
-    fit();
-    addEventListener("resize", fit);
-  })();
-  </script>
-  <script>
-  /* Boot overlay: swap in the agents' newest real tasks from /api/boot-feed. A card with no
-     logged tasks keeps its built-in copy; if the feed is unreachable, nothing changes. */
-  (function () {
-    fetch("/api/boot-feed", { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) {
-        if (!d || !d.agents) return;
-        document.querySelectorAll("#boot .bt-agent[data-key]").forEach(function (card) {
-          var lines = d.agents[card.getAttribute("data-key")] || [];
-          if (!lines.length) return;
-          card.querySelectorAll(".bt-jobs li").forEach(function (li, i) {
-            if (i < lines.length) li.querySelector(".bt-line").textContent = lines[i];
-            else li.style.display = "none";
-          });
-        });
-      })
-      .catch(function () {});
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var scale = Math.min(dpr, 2200 / canvas.clientWidth);
+    canvas.width = Math.round(canvas.clientWidth * scale);
+    canvas.height = Math.round(canvas.clientHeight * scale);
+    try {
+      if (canvas.transferControlToOffscreen && new OffscreenCanvas(1, 1).getContext("webgl")) {
+        var url = URL.createObjectURL(new Blob(["onmessage=function(e){(" + turnSphere + ")(self,e.data.canvas,e.data.origin)}"], { type: "text/javascript" }));
+        var worker = new Worker(url);
+        var off = canvas.transferControlToOffscreen();
+        worker.postMessage({ canvas: off, origin: location.origin }, [off]);
+        URL.revokeObjectURL(url);
+        setTimeout(function () { worker.terminate(); }, 8000);
+        return;
+      }
+    } catch (e) { /* drawn on this thread below */ }
+    turnSphere(window, canvas, location.origin);
   })();
   </script>
 
@@ -277,11 +210,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
     <header class="topbar">
       <div class="brand">
         <div class="brand-icon">
-          <!-- waypoints icon -->
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="4.5" cy="19.5" r="2.5"/><circle cx="12" cy="4.5" r="2.5"/><circle cx="19.5" cy="19.5" r="2.5"/>
-            <path d="M6.3 17.7 10 8m4 0 3.7 9.7M7 19.5h10"/>
-          </svg>
+          <img src="/logo.png" width="36" height="36" alt="" />
         </div>
         <div>
           <div class="hud-serif brand-name">Scylax Central Command</div>
@@ -343,10 +272,12 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
             <span aria-hidden="true">⌄</span>
           </button>
           <div class="nav-tools-menu nav-settings-menu" id="nav-settings-menu" hidden>
+            <button type="button" class="nav-tools-item" data-nav="admin">Admin</button>
             <button type="button" class="nav-tools-item" data-nav="docs">Help</button>
           </div>
         </div>
       </nav>
+      <script src="admin.js"></script>
 
       <div class="nav-scrim" id="nav-scrim" hidden></div>
 
@@ -379,7 +310,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <div><p class="home-eyebrow" id="home-date">YOUR DAY, IN FOCUS</p><h1 id="home-greeting">Your day, in focus.</h1><p id="home-brief">Connecting your day and your crew.</p></div>
           <div class="home-heading-actions"><button type="button" class="home-review-button" id="home-review-button" aria-haspopup="dialog" aria-controls="approval-center">Reviews <span id="home-review-count" hidden></span></button><span id="home-updated" role="status">Loading your overview…</span><button type="button" class="home-icon-button" id="home-refresh" aria-label="Refresh Home overview">↻</button><button type="button" class="home-primary" data-home-action="capture">＋ Capture a task</button></div>
         </header>
-        <nav class="home-launch" aria-label="Open your apps"><a class="home-launch-item" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="gmail"><span class="home-launch-glyph" aria-hidden="true">✉</span><span class="home-launch-name">Gmail</span><span class="home-launch-count" id="home-launch-mail" hidden></span></a><a class="home-launch-item" href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="calendar"><span class="home-launch-glyph" aria-hidden="true">◷</span><span class="home-launch-name">Calendar</span><span class="home-launch-count" id="home-launch-calendar" hidden></span></a><a class="home-launch-item" href="https://www.notion.so/" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="notion"><span class="home-launch-glyph" aria-hidden="true">▤</span><span class="home-launch-name">Notion</span></a><a class="home-launch-item" href="https://web.telegram.org/a/" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="telegram"><span class="home-launch-glyph" aria-hidden="true">➤</span><span class="home-launch-name">Telegram</span></a><a class="home-launch-item" href="obsidian://open" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="obsidian"><span class="home-launch-glyph" aria-hidden="true">◆</span><span class="home-launch-name">Obsidian</span></a><a class="home-launch-item" href="https://github.com/" target="_blank" rel="noopener noreferrer" data-launch="github"><span class="home-launch-glyph" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 3.5-11 7.8"/></svg></span><span class="home-launch-name">GitHub</span></a></nav>
+        <nav class="home-launch" aria-label="Open your apps"><a class="home-launch-item" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="gmail"><span class="home-launch-glyph" aria-hidden="true">✉</span><span class="home-launch-name">Email</span><span class="home-launch-count" id="home-launch-mail" hidden></span></a><a class="home-launch-item" href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="calendar"><span class="home-launch-glyph" aria-hidden="true">◷</span><span class="home-launch-name">Calendar</span><span class="home-launch-count" id="home-launch-calendar" hidden></span></a><a class="home-launch-item" href="https://app.wiz.io/" target="_blank" rel="noopener noreferrer" data-launch="wiz"><span class="home-launch-glyph" aria-hidden="true">◈</span><span class="home-launch-name">Wiz</span></a><a class="home-launch-item" href="https://web.analysiscenter.veracode.com/" target="_blank" rel="noopener noreferrer" data-launch="veracode"><span class="home-launch-glyph" aria-hidden="true">◎</span><span class="home-launch-name">Veracode</span></a><a class="home-launch-item" href="https://portal.azure.com/#view/Microsoft_Azure_Monitoring/AzureMonitoringBrowseBlade" target="_blank" rel="noopener noreferrer" data-launch="azuremonitor"><span class="home-launch-glyph" aria-hidden="true">▲</span><span class="home-launch-name">Azure Monitor</span></a><a class="home-launch-item" href="https://github.com/" target="_blank" rel="noopener noreferrer" data-launch="github"><span class="home-launch-glyph" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 3.5-11 7.8"/></svg></span><span class="home-launch-name">GitHub</span></a></nav>
         <div class="grid home-grid">
           <aside class="home-day" aria-label="Your day">
             <p class="home-zone" aria-hidden="true"><span>Today</span></p>
@@ -485,6 +416,9 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
 
               </div>
 
+              <!-- The rest of the crew, ringed around whoever is in the globe. -->
+              <div class="home-crew" id="home-crew"></div>
+
               <!-- The concept switch lived here until 2026-08-01. The portrait won, so the
                    switch is gone rather than sitting on a settled design. ?globe=wire still
                    shows the original wire globe, which is intact in the SVG below. -->
@@ -527,11 +461,9 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <span class="globe-greet-text" id="globe-greet-text"></span>
             </div>
 
-            <!-- The crew row and the conversation microphone share one slot: the faces drop
-                 away, the mic rises in their place. Both live in a positioned wrapper so the
-                 swap costs no layout shift - the row keeps its height throughout. -->
+            <!-- The conversation microphone rises here, under the globe, as the crew ring drops
+                 away. The slot keeps its height either way, so the swap costs no layout shift. -->
             <div class="crew-slot">
-              <div class="home-crew" id="home-crew"></div>
               <div class="convo-dock" id="convo-dock">
                 <div class="convo-mic" id="convo-mic" aria-hidden="true">
                   <span class="pulse"></span><span class="pulse"></span>
@@ -642,6 +574,36 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         <div class="page-kicker"><span>Autonomous Node Registry</span></div>
         <h1 class="page-title roster-title">Agent Roster</h1>
         <div class="roster-summary" id="roster-summary"></div>
+
+        <section class="agent-city" aria-labelledby="agent-office-title">
+          <header class="agent-office-head">
+            <div>
+              <span class="agent-office-kicker">LIVE CREW FLOOR</span>
+              <h2 id="agent-office-title">Scylax Agent Office</h2>
+            </div>
+            <p>Explore the office and select a desk to inspect its agent.</p>
+          </header>
+          <div class="city3d-shell">
+            <div class="city3d-toolbar">
+              <span>SCYLAX HQ · INTERACTIVE 3D FLOOR</span>
+              <div>
+                <button type="button" data-city3d="reset">Reset view</button>
+                <button type="button" data-city3d="pause" aria-pressed="false">Pause transfers</button>
+              </div>
+            </div>
+            <div id="city3d-stage" role="region" aria-label="Interactive 3D office showing Scylax agents at their desks"></div>
+            <div class="city3d-footer">
+              <div class="city-office-live">
+                <small>CREW ACTIVITY</small>
+                <p id="city3d-transfer">Live agent presence will appear here.</p>
+              </div>
+              <aside id="city3d-detail" aria-live="polite">
+                <small>Select a desk</small><h3>Scylax crew</h3>
+                <p>Choose an agent in the office to see their current status.</p><b></b>
+              </aside>
+            </div>
+          </div>
+        </section>
 
         <section class="agent-overview" aria-labelledby="agent-overview-title">
           <h2 id="agent-overview-title">Crew overview</h2>
@@ -819,36 +781,6 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <div id="missions"><!-- rows generated by script.js --></div>
             </section>
 
-          </div>
-        </section>
-
-        <section class="agent-city" aria-labelledby="agent-office-title">
-          <header class="agent-office-head">
-            <div>
-              <span class="agent-office-kicker">LIVE CREW FLOOR</span>
-              <h2 id="agent-office-title">Scylax Agent Office</h2>
-            </div>
-            <p>Explore the office and select a desk to inspect its agent.</p>
-          </header>
-          <div class="city3d-shell">
-            <div class="city3d-toolbar">
-              <span>SCYLAX HQ · INTERACTIVE 3D FLOOR</span>
-              <div>
-                <button type="button" data-city3d="reset">Reset view</button>
-                <button type="button" data-city3d="pause" aria-pressed="false">Pause transfers</button>
-              </div>
-            </div>
-            <div id="city3d-stage" role="region" aria-label="Interactive 3D office showing Scylax agents at their desks"></div>
-            <div class="city3d-footer">
-              <div class="city-office-live">
-                <small>CREW ACTIVITY</small>
-                <p id="city3d-transfer">Live agent presence will appear here.</p>
-              </div>
-              <aside id="city3d-detail" aria-live="polite">
-                <small>Select a desk</small><h3>Scylax crew</h3>
-                <p>Choose an agent in the office to see their current status.</p><b></b>
-              </aside>
-            </div>
           </div>
         </section>
 
@@ -1493,6 +1425,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
             <span>Local engine: Piper · Alan and three agent voices</span>
             <label>Local speech speed <input id="voice-speed" type="range" min="0.5" max="2" step="0.1"><span id="voice-speed-label"></span></label>
             <label class="voice-check"><input id="voice-auto-greet" type="checkbox"> Play greetings automatically</label>
+            <label class="voice-check"><input id="voice-always-listen" type="checkbox"> Always listen for "Hey" and an agent's name while the app is open</label>
             <label>Speech input <select id="voice-input-mode"><option value="browser">Browser</option><option value="studio">ElevenLabs</option><option value="google">Google Cloud</option></select></label>
             <label>Interaction <select id="voice-interaction"><option value="manual">Manual push to talk</option><option value="hands_free">Hands free</option></select></label>
           </div>
@@ -1596,7 +1529,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
 
             <section class="set-panel" data-set-panel="crew-archive" hidden>
               <header class="set-panel-head"><h2>Manage your crew.</h2><span class="set-scope">Workspace</span></header>
-              <p class="set-panel-sub">Disable and archive specialists to remove them from the active crew and Telegram route. Restore them within 30 days; after that, their saved profiles and conversations are permanently deleted.</p>
+              <p class="set-panel-sub">Disable and archive agents to remove them from the active crew and Telegram route. Scylax always stays active. Restore them within 30 days; after that, their saved profiles and conversations are permanently deleted.</p>
               <div id="crew-archive-root" aria-live="polite"><p class="set-panel-sub">Loading crew…</p></div>
             </section>
 
@@ -1611,6 +1544,24 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         </div>
       </div>
       </section>
+      <section class="view" data-view="admin" hidden>
+      <div class="page-shell set-page">
+        <section class="set-hero">
+          <div>
+            <span class="set-eyebrow">Admin</span>
+            <h1 class="page-title set-title">Admin</h1>
+            <p class="set-lede">Choose which sections appear in this dashboard. Changes apply to your whole workspace. Turning a section off hides it and leaves its data in place.</p>
+          </div>
+          <div class="set-hero-side">
+            <span class="set-saved" id="admin-saved" aria-live="polite">&nbsp;</span>
+          </div>
+        </section>
+        <p class="admin-note">Home, Settings and Admin are always on.</p>
+        <p class="admin-error" id="admin-error" role="alert" hidden></p>
+        <div class="admin-sections" id="admin-sections"></div>
+      </div>
+      </section>
+
       <section class="view" data-view="docs" hidden>
       <div class="page-shell">
         <div class="page-kicker"><span>How This Works &middot; Your Manual</span></div>

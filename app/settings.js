@@ -112,7 +112,7 @@
         '<span class="crew-archive-agent"><strong>' + archiveEsc(agent.name) + '</strong><small>' + archiveEsc(agent.key) + '</small></span>' +
         '<button type="button" class="model-refresh set-danger" data-crew-archive-one="' + key + '" ' + (s.busy ? "disabled" : "") + '>Disable and archive</button>' +
         '</div>';
-    }).join("") : '<p class="crew-archive-empty">There are no active specialist profiles to archive.</p>';
+    }).join("") : '<p class="crew-archive-empty">There are no active agents to archive.</p>';
     var archived = s.archived.length ? s.archived.map(function (agent) {
       var expiry = new Date(Number(agent.purge_at) * 1000);
       var days = Math.max(0, Math.ceil((expiry.getTime() - Date.now()) / 86400000));

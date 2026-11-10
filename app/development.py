@@ -224,6 +224,14 @@ def _public(r):
     r['dirty'] = bool(_git('status', '--porcelain', cwd=Path(r['path']))) if Path(r['path']).is_dir() else False
     return r
 
+def _require_dev():
+    """Development runs are carried out by DEV, so they cannot start while it is archived."""
+    import crew_archive
+    home = os.environ.get('HERMES_HOME')
+    if home and 'dev' in crew_archive.retired_profiles(home):
+        raise ValueError('DEV is archived. Restore it in Settings to run development work.')
+
+
 def _launch(r, hermes):
     card = r['card']
     log = STATE / (card + '.run.log')
@@ -323,6 +331,7 @@ def execute(data, hermes, card_detail, card_comment=None):
                 _cloud_staging(r)
             if action == 'start':
                 if r.get('run', {}).get('state') not in ('running', 'queued'):
+                    _require_dev()
                     task = card_detail(card)
                     task = task.get('task', task)
                     brief = (task.get('title') or '') + '\n\n' + (task.get('body') or '')

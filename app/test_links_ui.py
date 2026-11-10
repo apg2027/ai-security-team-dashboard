@@ -131,11 +131,11 @@ def run():
             # Six tiles, badges from live counts, accessible names. GitHub is a plain web link.
             tiles = page.locator(".home-launch-item")
             assert tiles.count() == 6
-            assert [tiles.nth(i).get_attribute("data-launch") for i in range(6)] == ["gmail", "calendar", "notion", "telegram", "obsidian", "github"]
+            assert [tiles.nth(i).get_attribute("data-launch") for i in range(6)] == ["gmail", "calendar", "wiz", "veracode", "azuremonitor", "github"]
             assert tiles.nth(5).get_attribute("href") == "https://github.com/" and page.evaluate("ScylaxLinks.classify('https://github.com/')") is None
             page.wait_for_function("document.getElementById('home-launch-mail').textContent === '7'")
             assert page.locator("#home-launch-calendar").inner_text() == "2"
-            assert page.locator('[data-launch="gmail"]').get_attribute("aria-label") == "Gmail, 7 unread"
+            assert page.locator('[data-launch="gmail"]').get_attribute("aria-label") == "Email, 7 unread"
 
             # Mac + Gmail: no app exists, so the normal link opens the web inbox in a new tab.
             reset(page)
@@ -145,44 +145,15 @@ def run():
             popup.value.close()
             assert launches(page) == []
 
-            # Mac + Notion tile: app first; page stays in front, so the web version follows.
+            # Wiz tile is a plain web link (no app deep link), so it opens in the browser only.
             reset(page)
-            page.locator('[data-launch="notion"]').click()
-            assert launches(page) == ["notion://www.notion.so/"]
-            page.wait_for_function("window.__opened.length === 1")
-            assert opened(page) == ["https://www.notion.so/"]
-
-            # App took focus (window blur) -> no browser fallback.
-            reset(page)
-            page.locator('[data-launch="telegram"]').click()
-            page.evaluate("window.dispatchEvent(new Event('blur'))")
-            page.wait_for_timeout(400)
-            assert launches(page) == ["tg://"] and opened(page) == []
-
-            # Popup blocked during fallback -> notice with a browser link.
-            reset(page)
-            page.evaluate("window.__blockPopups = true")
-            page.locator('[data-launch="notion"]').click()
-            notice = page.locator(".link-notice")
-            notice.wait_for()
-            assert "Notion didn’t open" in notice.inner_text()
-            assert notice.locator("a").get_attribute("href") == "https://www.notion.so/"
-            notice.locator("button").click()
-            assert notice.count() == 0
-
-            # Obsidian has no web version: notice asks whether the app is installed.
-            reset(page)
-            page.evaluate("window.__blockPopups = true")
-            page.locator('[data-launch="obsidian"]').click()
-            page.locator(".link-notice").filter(has_text="Is the app installed").wait_for()
-            assert launches(page) == ["obsidian://open"]
-            page.locator(".link-notice button").click()
+            assert page.evaluate("ScylaxLinks.classify('https://app.wiz.io/')") is None
 
             # Cmd/Ctrl-click is never intercepted.
             reset(page)
             page.evaluate("""() => { window.__prevented = null;
               document.addEventListener('click', e => { window.__prevented = e.defaultPrevented; e.preventDefault(); }, {once: true}); }""")
-            page.locator('[data-launch="notion"]').click(modifiers=["Meta"])
+            page.locator('[data-launch="wiz"]').click(modifiers=["Meta"])
             assert launches(page) == []
 
             # Library document: Notion page and Obsidian note open in apps; obsidian://new is not a link;
@@ -217,8 +188,13 @@ def run():
             assert page.evaluate("JSON.parse(localStorage.getItem('scylax.links.v1')).notion") == "browser"
             page.evaluate("showView('home')")
             reset(page)
+            # The Home tile for Notion is gone, so add an ordinary Notion link to the page for this check.
+            page.evaluate("""() => { const a = document.createElement('a');
+              a.id = 'test-notion-link'; a.href = 'https://www.notion.so/'; a.target = '_blank';
+              a.rel = 'noopener noreferrer'; a.setAttribute('data-link-tile', ''); a.textContent = 'Notion page';
+              document.querySelector('[data-view="home"]').appendChild(a); }""")
             with ctx.expect_page() as popup:
-                page.locator('[data-launch="notion"]').click()
+                page.locator('#test-notion-link').click()
             popup.value.close()
             assert launches(page) == [], "browser preference ignored"
             page.reload(wait_until="domcontentloaded")

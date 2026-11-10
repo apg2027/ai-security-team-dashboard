@@ -235,6 +235,78 @@ class VoiceStreamTests(unittest.TestCase):
         self.assertTrue(gateway["packaged"])
         self.assertEqual(problems, [])
 
+    def _speak_when_elevenlabs_fails(self, google, local=(b"local", "audio/wav", None)):
+        with (mock.patch.object(server, "voice_config_payload", return_value={"scenario": 2}),
+              mock.patch.object(server, "read_el_key", return_value="key"),
+              mock.patch.object(server, "agent_voice", side_effect=lambda agent, engine: (agent + "-" + engine, None)),
+              mock.patch.object(server, "el_say", return_value=(None, None, "ElevenLabs is out of credits")),
+              mock.patch.object(server, "_google_tts_key", return_value="google-key"),
+              mock.patch.object(server, "google_say", return_value=google) as google_call,
+              mock.patch.object(server, "kokoro_say", return_value=local) as local_call):
+            return server.speak("Hello.", "dev", "", 1.0), google_call, local_call
+
+    def test_a_failed_elevenlabs_call_falls_back_to_google_in_the_agents_voice(self):
+        result, google, local = self._speak_when_elevenlabs_fails((b"google", "audio/mpeg", None))
+        self.assertEqual(result, (b"google", "audio/mpeg", "google-fallback", "ElevenLabs is out of credits"))
+        google.assert_called_once_with("Hello.", "dev-google")
+        local.assert_not_called()
+
+    def test_local_voice_is_the_last_resort_after_google(self):
+        result, _, local = self._speak_when_elevenlabs_fails((None, None, "Google Cloud TTS failed: HTTP 500"))
+        self.assertEqual(result[2], "kokoro-fallback")
+        self.assertIn("ElevenLabs is out of credits", result[3])
+        self.assertIn("Google Cloud TTS failed", result[3])
+        local.assert_called_once()
+
+    def test_every_agent_has_its_own_google_voice(self):
+        agents = server.load_voices()["agents"]
+        voices = [entry["google"] for entry in agents.values()]
+        self.assertEqual(len(voices), len(set(voices)))
+
+    def test_voice_settings_list_the_live_crew_and_their_google_voices(self):
+        source = (Path(server.__file__).parent / "script.js").read_text(encoding="utf-8")
+        self.assertNotIn('dev:"DEV",research:"RESEARCH"', source)
+        agents = server.load_voices()["agents"]
+        for key in ("gate", "ledger", "patch", "proof", "relay", "scout", "signal", "steward", "trace", "watch"):
+            self.assertTrue(agents[key]["google"], key)
+
+    def _first_turn(self, created):
+        member = {"key": "gate", "name": "Gate", "home": Path("/unused")}
+        done = (event for event in [("delta", {"text": "Hi."}), ("done", {"reply": "Hi.", "session_id": "new-session", "timing": {"transport": "api"}})])
+        with (mock.patch.object(server, "newest_session", return_value=(None, None)),
+              mock.patch.object(server, "_voice_api_key", return_value="key"),
+              mock.patch.object(server, "_jev_route_for", return_value=None),
+              mock.patch.object(server, "_voice_api_url", side_effect=lambda m, path: "http://local" + path),
+              mock.patch.object(server, "_voice_api_opener", return_value=None),
+              mock.patch.object(server, "_remember_dashboard_session") as remember,
+              mock.patch.object(server, "log_activity"), mock.patch.object(server, "configured_model", return_value="m"),
+              mock.patch.object(server, "mirror_to_telegram"),
+              mock.patch.object(server, "_stream_cli_agent_turn", return_value=iter([("done", {"reply": "cli"})])) as cli,
+              mock.patch("voice_runtime.create_session", side_effect=created) as create,
+              mock.patch("voice_runtime.session_events", return_value=done) as stream):
+            events = list(server.stream_agent_turn(member, "hello"))
+        return events, create, stream, cli, remember
+
+    def test_a_first_conversation_starts_on_the_running_hermes(self):
+        events, create, stream, cli, remember = self._first_turn(lambda *a, **k: "new-session")
+        self.assertEqual(create.call_args.args[0], "http://local/api/sessions")
+        self.assertIn("/api/sessions/new-session/chat/stream", stream.call_args.args[0])
+        cli.assert_not_called()
+        self.assertEqual(events[-1][0], "done")
+        self.assertIn("new-session", remember.call_args.args[1])
+
+    def test_a_first_conversation_uses_the_slow_route_if_hermes_cannot_open_one(self):
+        import voice_runtime
+        events, _, stream, cli, _ = self._first_turn(voice_runtime.Unavailable())
+        cli.assert_called_once_with(mock.ANY, "hello", prepared=(None, None))
+        stream.assert_not_called()
+        self.assertEqual(events, [("done", {"reply": "cli"})])
+
+    def test_speech_says_silax_and_only_the_spoken_name_changes(self):
+        self.assertEqual(server.say_names("Ask Scylax, or SCYLAX's team."), "Ask Silax, or Silax's team.")
+        self.assertEqual(server.say_names("Scylaxian"), "Scylaxian")
+        self.assertEqual(server.load_voices()["agents"]["default"]["spoken_name"], "Silax")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -286,6 +286,22 @@ def linked_accounts(provider):
     return linked
 
 
+def service_off(provider):
+    """True when the owner has paused or removed this service in Connections."""
+    try:
+        settings = json.loads(CONNECTIONS.read_text())
+    except (OSError, json.JSONDecodeError):
+        return False
+    row = settings.get(provider) if isinstance(settings, dict) else None
+    return isinstance(row, dict) and bool(row.get("paused") or row.get("removed"))
+
+
+def off_reading():
+    """What a switched-off service leaves in the cache: no mail or meeting details at all."""
+    return {"connected": False, "connection_status": "off", "refresh_state": "off", "last_error": None,
+            "last_attempt_at": datetime.now(timezone.utc).isoformat(), "superseded": False}
+
+
 def accounts_key(linked):
     """Identifies the set of accounts behind a reading. One account keeps its plain id."""
     return "|".join(item["account"] for item in linked)
@@ -614,7 +630,9 @@ def main():
     cal = previous.get("calendar") if isinstance(previous.get("calendar"), dict) else {}
     mail_calls = 0
     cal_calls = 0
-    if poll_mail_now:
+    if poll_mail_now and service_off("gmail"):
+        mail = off_reading()
+    elif poll_mail_now:
         mail_accounts = linked_accounts("gmail")
         mail_result = poll_all_mail(mail_accounts, mail)
         attempted_at = datetime.now(timezone.utc).isoformat()
@@ -624,7 +642,9 @@ def main():
                               "pid": os.getpid(), "started_at": started_at,
                               "sources": {"mail": mail["refresh_state"],
                                           "calendar": "pending" if poll_calendar_now else "current"}})
-    if poll_calendar_now:
+    if poll_calendar_now and service_off("googlecalendar"):
+        cal = off_reading()
+    elif poll_calendar_now:
         calendar_accounts = linked_accounts("googlecalendar")
         selection, revision = calendar_selection()
         cal_result = poll_all_calendars(calendar_accounts, selection, cal)
@@ -646,7 +666,7 @@ def main():
     atomic_json(CACHE, out)
     completed_at = datetime.now(timezone.utc).isoformat()
     states = [mail.get("refresh_state"), cal.get("refresh_state")]
-    state = "completed" if all(value == "ok" for value in states if value) else "partial"
+    state = "completed" if all(value in ("ok", "off") for value in states if value) else "partial"
     atomic_json(REFRESH, {"schema_version": 1, "id": job_id, "state": state,
                           "pid": os.getpid(), "started_at": started_at,
                           "completed_at": completed_at,

@@ -1644,10 +1644,15 @@ function renderHomeCrew() {
   const sig = CREW.map((c) => c.key).join("|") + "::" + HOME_AGENT;
   if (sig === HOME_CREW_SIG) return;
   HOME_CREW_SIG = sig;
-  host.innerHTML = CREW.map((c, i) => {
+  // A redraw after the first is an agent switch: the entrance must not play again.
+  if (host.children.length) host.classList.add("arrived");
+  // Whoever is in the globe is the focus, so the ring is everyone else. Each keeps their CREW
+  // position for the number key, whichever slot they land in.
+  const ring = CREW.map((c, i) => ({ c, i })).filter(({ c }) => c.key !== HOME_AGENT);
+  host.innerHTML = ring.map(({ c, i }, slot) => {
     const accent = ACCENTS[i % ACCENTS.length];
-    const on = c.key === HOME_AGENT;
-    return `<button type="button" class="home-face${on ? " active" : ""}" style="color:${accent}"
+    const angle = (slot / ring.length) * 360 - 90;   // first slot at 12 o'clock
+    return `<button type="button" class="home-face" style="color:${accent};--a:${angle.toFixed(2)}deg;--i:${slot}"
               data-homeagent="${esc(c.key)}" title="Talk to ${esc(c.name)} (${i + 1})"
               aria-label="Talk to ${esc(c.name)}">
               <span class="ring"></span>
@@ -2334,6 +2339,8 @@ function renderVoiceSettings() {
   const interaction = document.getElementById("voice-interaction");
   if (speed) { speed.value = VOICE_CFG.speed || 1; if (speedLabel) speedLabel.textContent = Number(speed.value).toFixed(1) + "×"; }
   if (auto) auto.checked = !!VOICE_CFG.auto_greet;
+  const alwaysListen = document.getElementById("voice-always-listen");
+  if (alwaysListen) alwaysListen.checked = !!VOICE_CFG.always_listen;
   if (interaction) interaction.value = VOICE_CFG.interaction_mode || "manual";
   const localEngine = document.getElementById("voice-local-engine");
   if (localEngine) localEngine.value = VOICE_CFG.local_engine || "kokoro";
@@ -2345,7 +2352,8 @@ function renderVoiceSettings() {
   }
   const castHost = document.getElementById("voice-cast");
   if (castHost) {
-    const labels = {default:"Scylax",dev:"DEV",research:"RESEARCH",assistant:"ASSISTANT"};
+    // The live crew, so agents added or retired later appear here without a code change.
+    const labels = Object.fromEntries((typeof CREW !== "undefined" ? CREW : []).map((member) => [member.key, member.name]));
     castHost.innerHTML = `<div class="meter-label">Agent voices</div>` + Object.entries(labels).map(([key,label]) => {
       const chosen = (VOICE_CFG.cast || {})[key] || {};
       const defaults = (VOICE_CFG.cast_defaults || {})[key] || {};
@@ -2407,6 +2415,7 @@ document.getElementById("voice-speed")?.addEventListener("input", event => {
 });
 document.getElementById("voice-speed")?.addEventListener("change", event => saveVoicePreference({speed:Number(event.target.value)}).catch(e => toast(e.message, "bad")));
 document.getElementById("voice-auto-greet")?.addEventListener("change", event => saveVoicePreference({auto_greet:event.target.checked}).catch(e => toast(e.message, "bad")));
+document.getElementById("voice-always-listen")?.addEventListener("change", event => saveVoicePreference({always_listen:event.target.checked}).catch(e => toast(e.message, "bad")));
 document.getElementById("voice-interaction")?.addEventListener("change", event => saveVoicePreference({interaction_mode:event.target.value}).catch(e => toast(e.message, "bad")));
 document.getElementById("voice-cast")?.addEventListener("change", event => {
   const input = event.target.closest("[data-cast-agent]"); if (!input) return;
@@ -2427,6 +2436,14 @@ function setScenario(n) {
     // Say it out loud on the new setting: the fastest way to judge is to hear it.
     speak("Scenario " + n + " active.");
   }).catch(() => {});
+}
+
+// Refresh whenever the Voice settings come into view, so a key added after this page loaded shows up.
+if (window.IntersectionObserver && typeof document.querySelector === "function") {
+  const voiceSection = document.querySelector(".voice-settings.ctl-voice");
+  if (voiceSection) new IntersectionObserver((seen) => {
+    if (seen.some((entry) => entry.isIntersecting)) loadVoiceConfig();
+  }).observe(voiceSection);
 }
 
 function loadVoiceConfig() {
@@ -2650,12 +2667,23 @@ function convoNext() {
 const CONVO_REST_MS = 1100;
 let convoRestTimer = null;
 
-function convoRest() {
+function convoRest(tries = 0) {
   clearTimeout(convoRestTimer);
   convoRestTimer = setTimeout(() => {
     // Someone may have started talking again while this was waiting - vsBeginTurn owns the
     // stage in that case, and wiping it here would erase a live turn.
-    if (ptt.convo || ptt.listening) return;
+    if (ptt.convo) return;
+    if (ptt.listening) {
+      // The conversation is over but a stopped recogniser can be slow to report that it has
+      // ended, or never report it. Giving up here froze the globe on "conversation ended".
+      if (tries < 2) { convoRest(tries + 1); return; }
+      const rec = ptt.rec;
+      ptt.rec = null;                 // its handlers check this and ignore anything it says later
+      try { if (rec && rec.abort) rec.abort(); } catch (e) { /* already stopped */ }
+      ptt.listening = false; ptt.latched = false; ptt.stopping = false; ptt.cancelled = false;
+      globeLive(false);
+      vwStopMic(); vwStop();
+    }
     VS.open = false; VS.said = ""; VS.reply = "";
     // The greeting card runs on its own 5.2s timer from when it appeared, so after a short
     // conversation it sat on the globe for seconds after everything else had reset. It belongs
@@ -2752,6 +2780,12 @@ function voiceStopCommand(text) {
   return /^(?:please\s+)?(stop|cancel|interrupt)(?:\s+\1)?(?:\s+(?:now|please))?$/.test(value);
 }
 
+// wake:true needs "Hey Gate" or "Talk to Gate", so a sentence in a reply that opens with a name cannot match.
+function voiceCallsAnotherAgent(words) {
+  const call = agentCallIn(words, CREW, HOME_AGENT, { wake: true });
+  return !!call && call.key !== HOME_AGENT;
+}
+
 function stopInterruptRecognition() {
   clearTimeout(ptt.interruptTimer);
   ptt.interruptTimer = null;
@@ -2785,11 +2819,16 @@ function watchSpokenInterrupt(restarts = 0, localOnly = true) {
   let rec;
   try {
     rec = new SR();
-    if (!("processLocally" in rec)) { fallbackToConfiguredInput(); return; }
+    // Chrome recognises from an echo-cancelled microphone track. The desktop app's web view cannot, so
+    // the agent's own voice reaches the recogniser, and only a stop command or a call by name may interrupt.
+    const hearsOnlyTheOwner = "processLocally" in rec;
+    if (localOnly && !hearsOnlyTheOwner) { fallbackToConfiguredInput(); return; }
     rec.lang = "en-US";
     rec.quality = VOICE_CFG.input_mode === "browser" ? "dictation" : "command";
-    rec.processLocally = localOnly;
-    if (localOnly && !rec.processLocally) { fallbackToConfiguredInput(); return; }
+    if (hearsOnlyTheOwner) {
+      rec.processLocally = localOnly;
+      if (localOnly && !rec.processLocally) { fallbackToConfiguredInput(); return; }
+    }
     rec.continuous = true;
     rec.interimResults = true;
     ptt.interruptRec = rec;
@@ -2800,7 +2839,7 @@ function watchSpokenInterrupt(restarts = 0, localOnly = true) {
         const words = voiceWithoutEcho(event.results[i]?.[0]?.transcript);
         if (!words) continue;
         if (voiceStopCommand(words)) { pttInterrupt(); return; }
-        if (VOICE_CFG.input_mode === "browser") {
+        if (VOICE_CFG.input_mode === "browser" && (hearsOnlyTheOwner || voiceCallsAnotherAgent(words))) {
           pttInterrupt(true, { rec, event, from: i, echoText: VOICE.echoText.slice(), stream: ptt.interruptStream });
           return;
         }
@@ -2820,7 +2859,7 @@ function watchSpokenInterrupt(restarts = 0, localOnly = true) {
         if (active()) watchSpokenInterrupt(attempts + 1);
       }, 100);
     };
-    if (navigator.mediaDevices?.getUserMedia) {
+    if (hearsOnlyTheOwner && navigator.mediaDevices?.getUserMedia) {
       // Feed processed microphone audio into recognition so the browser can remove the
       // reply coming from the speakers. The same live track follows an adopted utterance.
       navigator.mediaDevices.getUserMedia({ audio: {
@@ -3267,8 +3306,119 @@ function recStart() {
   });
 }
 
+/* ---------- ALWAYS LISTEN ----------
+   Optional, off by default. While nobody is being talked to, the mic listens for an agent being
+   called. Everything heard is only compared against agent calls here: nothing is kept or sent on
+   by this page. It stands aside whenever a conversation, dictation or spoken reply needs the mic. */
+const WAKE = { rec: null, blocked: false, refused: 0, failures: 0, startedAt: 0, retryAt: 0, guesses: [], pause: null, notes: 0 };
+const WAKE_PAUSE_MS = 900;
+const WAKE_REFUSALS_BEFORE_BLOCK = 3;
+
+// Event names only, and a limited number per page, so a silent failure can be diagnosed from the
+// timings file. Words never go here: the server keeps only known labels.
+function wakeNote(wake) {
+  if (WAKE.notes++ >= 40) return;
+  try {
+    fetch("/api/voice/timing", { method: "POST", keepalive: true,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wake }) }).catch(() => {});
+  } catch (e) { /* diagnostics must never disturb listening */ }
+}
+
+function wakeStop() {
+  const rec = WAKE.rec;
+  clearTimeout(WAKE.pause);
+  if (!rec) return;
+  WAKE.rec = null;
+  rec.onresult = rec.onerror = rec.onend = null;
+  try { rec.abort(); } catch (e) { /* it had already stopped */ }
+}
+
+function wakeAnswer(call) {
+  wakeStop();
+  if (!call.rest) { setHomeAgent(call.key, { alwaysGreet: true }); return; }
+  setHomeAgent(call.key, { greet: false });
+  convoBegin();
+  renderConvoMic();
+  renderConvoPanel();
+  pttSend(call.rest);
+}
+
+function wakeStart() {
+  const rec = new SR();
+  rec.lang = "en-GB";
+  rec.continuous = true;
+  // A continuous recogniser may not close a phrase until it is stopped, so results are read as
+  // they build up and judged at the first pause, the same way a conversation turn is.
+  rec.interimResults = true;
+  rec.maxAlternatives = 3;            // a name the first guess got wrong is often in the second
+  rec.onresult = (e) => {
+    if (WAKE.rec !== rec || !e.results.length) return;
+    WAKE.refused = 0;                 // it is hearing, so access is fine
+    const earlier = Array.from(e.results).slice(0, -1).map((r) => r[0].transcript).join(" ");
+    WAKE.guesses = Array.from(e.results[e.results.length - 1]).map((a) => (earlier + " " + a.transcript).trim());
+    clearTimeout(WAKE.pause);
+    WAKE.pause = setTimeout(() => wakeJudge(rec), WAKE_PAUSE_MS);
+  };
+  rec.onerror = (e) => {
+    wakeNote("error-" + (e.error || "unknown"));
+    if (e.error !== "not-allowed" && e.error !== "service-not-allowed") return;
+    wakeStop();
+    // The speech system can refuse one start while access is granted, so retry quietly. Refusals in
+    // a row with nothing heard between them mean access really is off.
+    WAKE.refused += 1;
+    if (WAKE.refused < WAKE_REFUSALS_BEFORE_BLOCK) { WAKE.retryAt = Date.now() + 2000 * WAKE.refused; return; }
+    WAKE.blocked = true;              // no retrying into a refusal until the owner next clicks
+    pttState("always listen needs microphone and speech access", "bad");
+  };
+  rec.onend = () => {
+    // Speech services end a long listen on their own, so restart, backing off if it keeps failing.
+    wakeNote("ended");
+    clearTimeout(WAKE.pause);
+    WAKE.rec = null;
+    WAKE.failures = Date.now() - WAKE.startedAt < 1000 ? WAKE.failures + 1 : 0;
+    WAKE.retryAt = Date.now() + Math.min(30000, 500 * 2 ** WAKE.failures);
+  };
+  WAKE.rec = rec;
+  WAKE.startedAt = Date.now();
+  WAKE.guesses = [];
+  wakeNote("started");
+  try { rec.start(); } catch (e) { wakeNote("start-failed"); WAKE.rec = null; WAKE.retryAt = Date.now() + 2000; }
+}
+
+// The speaker paused. A call is answered; anything else is dropped, and listening starts afresh
+// so the next sentence is judged on its own rather than added to what came before.
+function wakeJudge(rec) {
+  if (WAKE.rec !== rec) return;
+  wakeNote("heard");
+  for (const guess of WAKE.guesses) {
+    const call = agentCallIn(guess, CREW, HOME_AGENT, { wake: true });
+    if (call) { wakeNote("matched"); wakeAnswer(call); return; }
+  }
+  wakeStop();
+  WAKE.retryAt = Date.now() + 300;
+}
+
+function wakeTick() {
+  const free = VOICE_CFG.always_listen && SR && CREW.length && !WAKE.blocked
+    && !ptt.convo && !ptt.listening && !ptt.busy && !ptt.speaking && !DICT.on && !VOICE.audio;
+  if (!free) wakeStop();
+  else if (!WAKE.rec && Date.now() >= WAKE.retryAt) wakeStart();
+}
+setInterval(wakeTick, 1000);
+
+// A browser that refuses the mic until the owner has touched the page gets another try on that touch.
+document.addEventListener("pointerdown", () => {
+  if (!WAKE.blocked) return;
+  WAKE.blocked = false;
+  WAKE.refused = 0;
+  WAKE.retryAt = 0;
+  pttState("", "");                   // the warning no longer applies; a tap that opens the mic sets its own
+  wakeTick();
+}, true);
+
 function pttStart(keepReply, capture = null) {
   if (ptt.busy || ptt.listening) return;
+  wakeStop();                         // the browser only lets one listener hold the mic
   convoBegin();                       // every start opens a conversation, not a single turn
   ptt.abort = false;
   vsBeginTurn(keepReply);             // wipes the previous exchange off the globe
@@ -3924,6 +4074,7 @@ function dictBase() {
 function dictStart() {
   const box = dictBox();
   if (!box || DICT.on || DICT.busy) return;
+  wakeStop();
   DICT.base = dictBase();
   const sentAt = DICT.sent;        // anything sent after this point invalidates what follows
   box.focus();
@@ -4304,6 +4455,8 @@ function mdLite(src) {
   function show(name) {
     // Control was renamed Settings; old #control links and bookmarks still land there.
     if (name === "control") name = "settings";
+    // A section switched off in Admin stays closed to old links and bookmarks too.
+    if ((window.__SECTIONS_OFF__ || []).indexOf(name) >= 0) name = "home";
     var officeWasVisible = !!document.querySelector('[data-view="agents"]:not([hidden])');
     var found = false;
     views.forEach(function (v) {
@@ -4327,7 +4480,7 @@ function mdLite(src) {
     var helpItem = document.querySelector('#nav-settings-menu [data-nav="docs"]');
     if (helpItem) helpItem.classList.toggle("active", name === "docs");
     var settingsToggle = document.getElementById("nav-settings-toggle");
-    if (settingsToggle) settingsToggle.classList.toggle("active", name === "settings" || name === "docs");
+    if (settingsToggle) settingsToggle.classList.toggle("active", name === "settings" || name === "docs" || name === "admin");
     if (name === "agent-setup" && window.agentSetupEnter) window.agentSetupEnter();
     if (name === "jobsmgr") openJobsManager();
     // re-run the entry animation so a swap feels deliberate, not instant
