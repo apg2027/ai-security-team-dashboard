@@ -1,4 +1,4 @@
-# My Personal Assistant: native macOS app
+# SCYLAX - AI Security Dashboard: native macOS app
 
 A SwiftUI app that hosts the dashboard in a `WKWebView`. It runs a packaged backend (pinned Python, locked Hermes
 dependencies, the Piper voice engine, the mail, calendar and GitHub pollers, and Telegram support) from inside the
@@ -12,7 +12,7 @@ Local-only copy: no git remote, no `.github/` workflows, and Azure deploys are r
 |---|---|
 | Signed | Apple Development identity, hardened runtime, nested code signed inside-out. |
 | Notarized | No. Needs a Developer ID Application certificate and a notarytool profile. |
-| Installed | `~/Applications/My Personal Assistant.app`. Open this copy: old `.rollback-*` copies can be launched by mistake and have fewer features. |
+| Installed | `~/Applications/SCYLAX - AI Security Dashboard.app`. Open this copy: old `.rollback-*` copies can be launched by mistake and have fewer features. |
 
 ## Build
 

@@ -400,7 +400,7 @@ def configure(body):
             agents=body.get('agents',[])
             known={a['profile'] for a in context.roster()['agents']}
             if not isinstance(agents,list) or any(not isinstance(a,str) or a not in known for a in agents):raise ConnectionError('Choose known agents.')
-            if provider in ('gmail','googlecalendar') and any(a not in ('default','assistant') for a in agents):raise ConnectionError('Mail and calendar access is limited to Scylax and Assistant.')
+            if provider in ('gmail','googlecalendar') and any(a not in ('default','assistant') for a in agents):raise ConnectionError('Mail and calendar access is limited to Atlas and Assistant.')
             access=body.get('access',old.get('access','read_only'))
             if access not in (MULTI_ACCOUNT_ACCESS if provider in MULTI_ACCOUNT else MULTI_ACCOUNT_ACCESS[1:]):raise ConnectionError('Choose a valid access level.')
             row['access']=access

@@ -166,7 +166,7 @@ loudness, so one agent is not a whisper and the next a shout; without it they pl
 Four agents, each a separate Hermes profile with its own memory, its own workspace and its own
 Telegram channel. They do not share context, and that is deliberate.
 
-- **Scylax** — Chief of Staff. Routes work, verifies it, reports back. Never does a specialist's
+- **Atlas** — Chief of Staff. Routes work, verifies it, reports back. Never does a specialist's
   job when one of them owns it.
 - **DEV** — Engineering. Builds and maintains this dashboard, the server and the crew's tools.
 - **RESEARCH** — Intelligence. Finds things out from live sources, and says when a source is thin
@@ -176,7 +176,7 @@ Telegram channel. They do not share context, and that is deliberate.
 
 > Each agent has its own topic in your Telegram group, so the whole crew is reachable from your
 > phone without this dashboard. A message in DEV's topic runs as the real DEV, with its own memory
-> and its own tools — not Scylax wearing a costume.
+> and its own tools — not Atlas wearing a costume.
 
 ## Where things live
 
@@ -210,7 +210,7 @@ tunnel yourself. There is no password, so that unreachability is the protection.
 > `ps aux | grep tailscaled`. If you see `--tun=userspace-networking` and other people are on
 > your tailnet, treat the dashboard as reachable by them.
 
-> Your mail and calendar are reachable by Scylax and ASSISTANT only. DEV and RESEARCH are blocked
+> Your mail and calendar are reachable by Atlas and ASSISTANT only. DEV and RESEARCH are blocked
 > at the tool-call layer, not merely instructed to stay away — an agent with a terminal that has
 > only been TOLD not to read your mail will eventually find another way, and believe it is being
 > helpful.
@@ -237,7 +237,7 @@ the globe or the spacebar instead of tapping when you need to think mid-sentence
 
 **A Telegram topic answers as the wrong agent.** Nearly always one of three things: the thread id
 in the routing map does not match that topic, multi-profile mode is off, or the gateway was not
-restarted after the routing changed. Ask Scylax to audit the routing rather than guessing.
+restarted after the routing changed. Ask Atlas to audit the routing rather than guessing.
 
 **Every figure shows a dash.** Work outward: is the server running, does it answer when asked
 directly, is the browser console clean, is the page actually reaching the endpoint.
@@ -287,7 +287,7 @@ your opening words stay in the transcript, and the same recogniser keeps capturi
 the rest. After the usual 2.2-second pause, the complete instruction is sent to
 the selected agent, which answers it. You do not need to tap or say a command first.
 
-You can also say **stop**, **cancel**, **interrupt**, or **Hey Scylax, stop please**.
+You can also say **stop**, **cancel**, **interrupt**, or **Hey Atlas, stop please**.
 These commands stop the reply and reopen the microphone without sending the
 command to the agent. Other crew names work after “Hey” too.
 
@@ -377,8 +377,8 @@ Choose an account, set the agents and permissions, then save. Permissions are
 Read only, Approval for changes, or Full access. Start a new conversation after
 changing agent setup so it can discover its connection tools.
 
-The existing accounts are configured. GitHub is assigned to Scylax, Dev and
-Research; Calendar and Gmail to Scylax and Assistant; Notion and LLM Wiki to all
+The existing accounts are configured. GitHub is assigned to Atlas, Dev and
+Research; Calendar and Gmail to Atlas and Assistant; Notion and LLM Wiki to all
 four agents. Changes require approval by default, with Gmail read only. Slack is
 left out.
 
@@ -396,7 +396,7 @@ keeps a local copy. A request with an uncertain result will not run again: check
 the provider before preparing another request.
 
 Pause stops access through these tools. Remove from Scylax unassigns agents while
-preserving the shared Composio account. Mail and Calendar are limited to Scylax
+preserving the shared Composio account. Mail and Calendar are limited to Atlas
 and Assistant. Existing tools retain their own permissions.
 
 ### Wingman and Composio cards

@@ -38,7 +38,7 @@ def connection(provider,profile=None,label=None,fresh=True):
     if not row or row.get('paused') or row.get('removed'):raise c.ConnectionError('Connection is not available.')
     if profile is not None:
         if profile not in row.get('agents',[]):raise c.ConnectionError('This agent is not assigned to this connection.')
-        if provider in ('gmail','googlecalendar') and profile not in ('default','assistant'):raise c.ConnectionError('Mail and calendar are limited to Scylax and Assistant.')
+        if provider in ('gmail','googlecalendar') and profile not in ('default','assistant'):raise c.ConnectionError('Mail and calendar are limited to Atlas and Assistant.')
     if provider!='obsidian':
         catalog=c.accounts(True) if fresh else c.accounts_for_read()
         account=c.selected(provider,c.load(),catalog)

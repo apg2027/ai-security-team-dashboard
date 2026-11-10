@@ -137,7 +137,7 @@
 
   // ---------- crew + scene state ----------
   const DEFAULT_CREW = [
-    { key: "default", name: "Scylax" }, { key: "dev", name: "Dev" },
+    { key: "default", name: "Atlas" }, { key: "dev", name: "Dev" },
     { key: "research", name: "Research" }, { key: "assistant", name: "Assistant" },
   ];
   let crew = DEFAULT_CREW.map((c) => ({ ...c }));

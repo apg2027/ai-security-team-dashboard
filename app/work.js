@@ -41,10 +41,10 @@
 
   /* The live crew decides who can be given work. Scylax always exists, so it is the only agent known before the
      crew loads. PROFILES is who can be offered; AGENTS also keeps former agents so their old cards still show a name. */
-  const SCYLAX = { name: 'Scylax', role: 'Chief of staff', color: '#D5B37B' };
+  const ATLAS = { name: 'Atlas', role: 'Chief of staff', color: '#D5B37B' };
   const AGENT_COLORS = ['#72D7FF', '#9BE8B0', '#C9A6FF', '#FFA6A6', '#FFD172', '#72FFAF', '#D172FF'];
   const FORMER_COLOR = 'var(--hud-dim)';
-  let AGENTS = { default: { ...SCYLAX } };
+  let AGENTS = { default: { ...ATLAS } };
   let PROFILES = Object.keys(AGENTS);
   let crewSeen = '';
   const noPortrait = new Set();   // agents with no picture, so a missing one is only requested once
@@ -123,7 +123,7 @@
 
   /* ------------------------------------------------------------------ missions */
   const STAGES = [['work', 'Work'], ['check', 'Check'], ['summary', 'Summary']];
-  const STAGE_NOTE = { work: 'Lead agents do the work, side by side', check: 'Scylax checks the work holds up', summary: 'Scylax writes the final answer' };
+  const STAGE_NOTE = { work: 'Lead agents do the work, side by side', check: 'Atlas checks the work holds up', summary: 'Atlas writes the final answer' };
   const MISSION_STATE = { needs: ['blocked', 'Needs you'], running: ['running', 'In progress'], ready: ['ready', 'Ready'],
                           done: ['done', 'Done'], waiting: ['todo', 'Waiting'] };
   function stateOf(steps) {
@@ -190,7 +190,7 @@
 
   /* A stable colour per agent, so archiving one agent does not repaint the others. */
   function colorFor(key) {
-    if (key === 'default') return SCYLAX.color;
+    if (key === 'default') return ATLAS.color;
     return AGENT_COLORS[[...String(key)].reduce((sum, c) => sum + c.charCodeAt(0), 0) % AGENT_COLORS.length];
   }
 
@@ -212,7 +212,7 @@
     const seen = JSON.stringify(live);
     if (seen === crewSeen) return false;
     crewSeen = seen;
-    const crew = live.default ? live : { default: { ...SCYLAX }, ...live };
+    const crew = live.default ? live : { default: { ...ATLAS }, ...live };
     const former = Object.fromEntries(Object.entries(AGENTS).filter(([key]) => !crew[key])
       .map(([key, a]) => [key, { ...a, color: FORMER_COLOR, former: true }]));
     AGENTS = { ...crew, ...former };
@@ -1098,7 +1098,7 @@
     const picked = [...missionForm.querySelectorAll('[name="workers"]:checked')].map(i => AGENTS[i.value]?.name || i.value);
     const who = picked.length > 1 ? picked.slice(0, -1).join(', ') + ' and ' + picked.at(-1) + ' work side by side' : picked.length ? picked[0] + ' does the work' : 'Pick at least one lead agent';
     missionForm.querySelector('.wk-hint').textContent = picked.length
-      ? `${who}, then Scylax checks it and writes the final answer. Hermes starts it within about a minute.` : who + '.';
+      ? `${who}, then Atlas checks it and writes the final answer. Hermes starts it within about a minute.` : who + '.';
   }
   missionForm.addEventListener('change', missionHint);
   /* /api/state is fast and already streaming; /api/work can take half a minute, so it must not be what fills the crew. */

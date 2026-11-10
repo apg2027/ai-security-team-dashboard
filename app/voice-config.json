@@ -1,24 +1,55 @@
 {
-  "scenario": 4,
+  "scenario": 2,
   "el_voice": "",
   "local_engine": "piper",
   "speed": 1.0,
   "auto_greet": false,
+  "always_listen": false,
   "input_mode": "browser",
   "interaction_mode": "hands_free",
   "cast": {
-    "dev": {
-      "kokoro": "en_US-ryan-medium"
+    "relay": {
+      "elevenlabs": "IKne3meq5aSn9XLyUdCD"
     },
-    "default": {
-      "kokoro": "en_GB-alan-medium",
-      "google": "en-GB-Neural2-B"
+    "scout": {
+      "elevenlabs": "hpp4J3VqNfWAUOO0d1Us"
+    },
+    "trace": {
+      "elevenlabs": "cgSgspJ2msm6clMCkdW9"
+    },
+    "ledger": {
+      "elevenlabs": "XrExE9yKIg1WjnnlVkGX"
+    },
+    "proof": {
+      "elevenlabs": "EXAVITQu4vr4xnSDxMaL"
+    },
+    "gate": {
+      "elevenlabs": "pNInz6obpgDQGcFmaJgB"
+    },
+    "patch": {
+      "elevenlabs": "TX3LPaxmHKxFdv7VOQHJ"
+    },
+    "research": {
+      "kokoro": "en_GB-northern_english_male-medium"
+    },
+    "watch": {
+      "elevenlabs": "SAz9YHcvj6GT2YYXdXww"
     },
     "assistant": {
       "kokoro": "en_GB-alba-medium"
     },
-    "research": {
-      "kokoro": "en_GB-northern_english_male-medium"
+    "signal": {
+      "elevenlabs": "pqHfZKP75CvOlQylNhV4"
+    },
+    "steward": {
+      "elevenlabs": "pFZP5JQG7iQjIQuC4Bku"
+    },
+    "default": {
+      "kokoro": "en_GB-alan-medium",
+      "google": "en-GB-Neural2-A"
+    },
+    "dev": {
+      "kokoro": "en_US-ryan-medium"
     }
   }
 }

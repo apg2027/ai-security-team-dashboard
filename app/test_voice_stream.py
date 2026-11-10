@@ -212,11 +212,21 @@ class VoiceStreamTests(unittest.TestCase):
                 self.assertEqual(server._voice_api_url(member, "/x"), "http://127.0.0.1:8933/p/dev/x")
                 self.assertIsNotNone(server._voice_api_opener())
 
+    def test_source_run_without_its_own_gateway_never_uses_another_installs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            (Path(directory) / ".env").write_text("API_SERVER_KEY=shared-key\n", encoding="utf-8")
+            member = {"key": "default", "name": "Default", "home": Path(directory)}
+            with mock.patch.dict(os.environ, {"API_SERVER_KEY": "shared-key"}), \
+                    mock.patch.object(server, "read_gateway", return_value={"state": "stopped"}):
+                os.environ.pop("MPA_RUNTIME", None)
+                self.assertEqual(server._voice_api_key(member), "")
+
     def test_packaged_app_never_uses_another_installs_gateway(self):
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / ".env").write_text("API_SERVER_KEY=copied-key\n", encoding="utf-8")
             member = {"key": "default", "name": "Default", "home": Path(directory)}
-            self.assertEqual(server._voice_api_key(member), "copied-key")
+            with mock.patch.object(server, "read_gateway", return_value={"state": "running"}):
+                self.assertEqual(server._voice_api_key(member), "copied-key")
             cli_events = [("done", {"reply": "from the bundled Hermes"})]
             with (mock.patch.dict(os.environ, {"MPA_RUNTIME": "packaged"}),
                   mock.patch.object(server, "newest_session", return_value=("existing", "cli")),
@@ -305,7 +315,16 @@ class VoiceStreamTests(unittest.TestCase):
     def test_speech_says_silax_and_only_the_spoken_name_changes(self):
         self.assertEqual(server.say_names("Ask Scylax, or SCYLAX's team."), "Ask Silax, or Silax's team.")
         self.assertEqual(server.say_names("Scylaxian"), "Scylaxian")
-        self.assertEqual(server.load_voices()["agents"]["default"]["spoken_name"], "Silax")
+        self.assertEqual(server.load_voices()["agents"]["default"]["spoken_name"], "Atlas")
+
+    def test_voice_settings_offer_a_clear_choice_of_how_to_start_talking(self):
+        root = Path(server.__file__).parent
+        page = (root / "index.html").read_text(encoding="utf-8")
+        script = (root / "script.js").read_text(encoding="utf-8")
+        self.assertIn('data-voice-start="name"', page)
+        self.assertIn('data-voice-start="click"', page)
+        self.assertNotIn("voice-always-listen", page + script)
+        self.assertIn('always_listen: option.dataset.voiceStart === "name"', script)
 
 
 if __name__ == "__main__":

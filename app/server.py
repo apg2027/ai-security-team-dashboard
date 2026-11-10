@@ -287,6 +287,7 @@ CONTENT_TYPES = {
     ".webp": "image/webp",
     ".ico": "image/x-icon",
     ".webmanifest": "application/manifest+json; charset=utf-8",
+    ".mp4": "video/mp4",
     ".mjs": "application/javascript; charset=utf-8",
     ".wasm": "application/wasm",
     ".task": "application/octet-stream",
@@ -302,6 +303,8 @@ PWA_PUBLIC = {
     "/icons/apple-touch-icon.png": "icons/apple-touch-icon.png",
     "/logo.png": "logo.png",
     "/favicon.png": "favicon.png",
+    "/splash.mp4": "splash.mp4",
+    "/splash-poster.jpg": "splash-poster.jpg",
     "/logo-art.jpg": "logo-art.jpg",
     "/logo-full.jpg": "logo-full.jpg",
 }
@@ -316,9 +319,9 @@ IMAGE_MAX_AGE = 300         # short: a face should not re-download every render
 CREW = [
     {
         "key": "default",
-        "name": "Scylax",
+        "name": "Atlas",
         "code": "J-00",
-        "initials": "SC",
+        "initials": "AT",
         "role": "Chief of staff",
         "tagline": "Routes work to the crew, verifies results, owns outcomes.",
         # Declared home channel: each agent has its own topic in the Telegram
@@ -476,7 +479,7 @@ def refresh_crew():
     CREW[:] = [dict(member) for member in CORE_CREW if member["key"] not in retired] + discover_specialists()
     NAME_TO_KEY.clear()
     NAME_TO_KEY.update({member["name"]: member["key"] for member in CREW})
-    NAME_TO_KEY.update({"SCYLAX":"default", "Scylax":"default", "JARVIS":"default", "Jarvis":"default"})  # JARVIS/Jarvis: legacy log rows
+    NAME_TO_KEY.update({"ATLAS":"default", "SCYLAX":"default", "Scylax":"default", "JARVIS":"default", "Jarvis":"default"})  # Scylax, JARVIS: older log rows
     KEY_TO_NAME.clear()
     KEY_TO_NAME.update({member["key"]: member["name"] for member in CREW})
     return CREW
@@ -1147,6 +1150,13 @@ def read_gateway(problems):
     # Until a bot is set up, the packaged app runs without a gateway by design: not a fault to report.
     if os.environ.get("MPA_RUNTIME") == "packaged" and not app_gateway_enabled():
         gateway["packaged"] = True
+        return gateway
+
+    # A local test copy with Telegram off that has never run a gateway is also not a fault. A gateway
+    # that ran and stopped leaves this file behind, so a real outage is still reported as one.
+    if (os.environ.get("MPA_RUNTIME") != "packaged" and os.environ.get("JMC_NO_TELEGRAM") == "1"
+            and not GATEWAY_STATE_FILE.exists()):
+        gateway["local_only"] = True
         return gateway
 
     try:
@@ -2278,7 +2288,7 @@ def build_state():
 
     # ---- alerts ----------------------------------------------------------
     alerts = []
-    if gateway["state"] != "running" and not gateway.get("packaged"):
+    if gateway["state"] != "running" and not gateway.get("packaged") and not gateway.get("local_only"):
         alerts.append({"level": "high", "text": "Hermes gateway is not confirmed running"})
     if log["unmatched"]:
         alerts.append(
@@ -3317,6 +3327,9 @@ def _voice_api_key(member):
     # port the app assigned means the key in this home is the app's own; without one, turns use the bundled CLI.
     if os.environ.get("MPA_RUNTIME") == "packaged" and _packaged_gateway_port() is None:
         return ""
+    # A source run with no gateway of its own must not answer through whichever Hermes holds the default port.
+    if os.environ.get("MPA_RUNTIME") != "packaged" and read_gateway([]).get("state") != "running":
+        return ""
     return _env_file_value(member['home'], 'API_SERVER_KEY') or (
         os.environ.get('API_SERVER_KEY', '').strip() if member['key'] == 'default' else '')
 
@@ -3625,7 +3638,7 @@ NOT_A_NAME = {w.casefold() for w in (
     "Have", "Prefers", "Runs", "Uses", "Works", "Timezone", "Working",
     # the accounts a machine is often set up under: a name, but never the buyer's
     "root", "ubuntu", "admin", "administrator", "debian", "ec2-user", "pi",
-    "vagrant", "centos", "fedora", "azureuser", "opc", "hermes", "Scylax",
+    "vagrant", "centos", "fedora", "azureuser", "opc", "hermes", "Scylax", "Atlas",
 )}
 
 
@@ -4980,7 +4993,7 @@ def starting_soul(name, role, instructions):
         f"Your name is {name}. You are a specialist on {owner}'s personal AI crew"
         + (f": {role}." if role else "."),
         "",
-        "Scylax (default profile) is the chief of staff. It routes work to you and checks what "
+        "Atlas (default profile) is the chief of staff. It routes work to you and checks what "
         "comes back. When something is outside your job, say so in one line and name who should "
         "do it instead of attempting it.",
     ]
@@ -5869,6 +5882,9 @@ class Handler(BaseHTTPRequestHandler):
         """
         path = PROJECT_DIR / filename
         extension = path.suffix.lower()
+        if extension == ".mp4":
+            self._send_video(path)
+            return
         try:
             payload = path.read_bytes()
         except OSError:
@@ -5901,6 +5917,57 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(key, value)
         self.end_headers()
         self.wfile.write(payload)
+
+    def _send_video(self, path):
+        """Serve a video with byte ranges. WebKit, which the desktop app runs on, will not play a
+        video from a server that cannot answer a Range request with 206, however small the file."""
+        try:
+            size = path.stat().st_size
+        except OSError:
+            self._send(404, {"error": f"{path.name} not found", "version": VERSION})
+            return
+        start, end, status = 0, size - 1, 200
+        wanted = (self.headers.get("Range") or "").strip()
+        if wanted:
+            import re as _re
+            found = _re.fullmatch(r"bytes=(\d*)-(\d*)", wanted)
+            if not found or not (found.group(1) or found.group(2)):
+                status = 416
+            elif found.group(1):
+                start = int(found.group(1))
+                end = min(int(found.group(2)), size - 1) if found.group(2) else size - 1
+                status = 206 if start <= end and start < size else 416
+            else:
+                start, status = max(0, size - int(found.group(2))), 206
+        if status == 416:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", CONTENT_TYPES[".mp4"])
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            with open(path, "rb") as handle:
+                handle.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = handle.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass   # the player stopped asking, which it does on every seek and when it has enough
 
     def _serve_events(self):
         """Server-Sent Events: push the /api/state snapshot every few seconds.
@@ -6161,7 +6228,7 @@ class Handler(BaseHTTPRequestHandler):
                         member = member_by_key(key)
                         core = key in ARCHIVABLE_CORE
                         if key == "default":
-                            raise ValueError("Scylax always stays active, so it cannot be archived")
+                            raise ValueError("Atlas always stays active, so it cannot be archived")
                         if not member or not (member.get("specialist") or core):
                             raise ValueError("only specialist agents can be archived")
                         confirm = str(payload.get("confirm") or "").strip().casefold()

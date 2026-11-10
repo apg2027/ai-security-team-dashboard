@@ -2,72 +2,160 @@
    Layout, top to bottom:
      1. Greeting + quick launch           - what is going on, where to jump
      2. Command row: Today | Scylax | Act - the assistant is the centrepiece, the two things you
-        act on first (your day, what is waiting on you) sit either side of it at eye level
+        act on first (your day, what is waiting on you) sit either side of it at eye level.
+        The three columns end on one baseline: side cards stretch, the stat tiles pin to the foot.
      3. Deck: GitHub | Knowledge | Results - the long lists, in one even row under the fold line
    Every surface is a token mix of --foreground / --background, so the light presets and the
-   theme presets restyle it without a second set of rules. */
-.home-page {
-  --home-line: color-mix(in srgb, var(--hud-dim) 16%, transparent);
-  --home-card-line: color-mix(in srgb, var(--foreground) 9%, transparent);
-  --home-card-line-hi: color-mix(in srgb, var(--hud-amber) 38%, transparent);
-  --home-card-bg:
-    linear-gradient(180deg, color-mix(in srgb, var(--foreground) 4.5%, transparent), color-mix(in srgb, var(--foreground) 1.25%, transparent)),
-    color-mix(in srgb, var(--background) 74%, transparent);
-  --home-card-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 7%, transparent), 0 26px 50px -34px rgb(0 0 0 / .9);
-  --home-radius: 16px;
-  --home-gap: clamp(1rem, 1.7vw, 1.75rem);
+   theme presets restyle it without a second set of rules.
+
+   Type is fluid. --home-fs is the body size and every other size is a multiple of it, so the
+   page reads the same on a 13" laptop and a 3000px-wide monitor instead of shrinking to 9px
+   labels on the big screen. Nothing on Home is set below ~10.5px. */
+/* The scale lives on :root because the review centre reuses .home-eyebrow outside .home-page. */
+:root {
+  --home-fs: clamp(14px, .3vw + 9.7px, 17.5px);
+  --fs-2xs: calc(var(--home-fs) * .76);
+  --fs-xs: calc(var(--home-fs) * .86);
+  --fs-sm: calc(var(--home-fs) * .93);
+  --fs-md: var(--home-fs);
+  --fs-lg: calc(var(--home-fs) * 1.36);
 }
-.view[data-view="home"] .page.home-page { display: block; padding: 1.6rem clamp(1rem, 2.6vw, 3rem) 5rem; max-width: 1760px; margin: auto; }
+.home-page {
+  --home-line: color-mix(in srgb, var(--foreground) 7%, transparent);
+  --home-card-line: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --home-card-line-hi: color-mix(in srgb, var(--hud-amber) 46%, transparent);
+  --home-card-bg:
+    linear-gradient(180deg, color-mix(in srgb, var(--foreground) 5.5%, transparent), color-mix(in srgb, var(--foreground) 1.5%, transparent) 46%),
+    color-mix(in srgb, var(--background) 78%, transparent);
+  --home-card-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 9%, transparent), 0 1px 2px rgb(0 0 0 / .28), 0 34px 60px -42px rgb(0 0 0 / .95);
+  --home-tile: color-mix(in srgb, var(--hud-amber) 11%, transparent);
+  --home-tile-line: color-mix(in srgb, var(--hud-amber) 24%, transparent);
+  --home-bad: #FF8A8A;
+  --home-good: #7FE3B0;
+  --home-radius: 20px;
+  --home-gap: clamp(1rem, 1.4vw, 1.6rem);
+  --home-pad-x: clamp(1rem, 2.6vw, 3rem);
+  --home-ease: cubic-bezier(.2, .7, .2, 1);
+  position: relative; isolation: isolate;
+  font-size: var(--fs-md);
+}
+.view[data-view="home"] .page.home-page { display: block; padding: 1.5rem var(--home-pad-x) 5rem; max-width: 1920px; margin: auto; }
 body:has(.view[data-view="home"]:not([hidden])) .stage { height: calc(100dvh - var(--header-h)); mask-image: none; -webkit-mask-image: none; }
-body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .22; }
+body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .14; }
+
+/* Ambient light behind the top of the page: a cool wash on the left, a warm one on the right. */
+.home-page::before {
+  content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: min(760px, 100%); pointer-events: none;
+  background:
+    radial-gradient(52% 78% at 8% 0%, color-mix(in srgb, var(--hud) 10%, transparent), transparent 72%),
+    radial-gradient(46% 70% at 94% 2%, color-mix(in srgb, var(--hud-amber) 9%, transparent), transparent 72%);
+  /* The page is capped at 1920px; fade the wash out sideways so a wider window shows no seam. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
 
 /* ---------- 1. Greeting ---------- */
 .home-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; padding: 0 0 1.25rem; }
-.home-eyebrow { display: block; font: 500 9px/1.6 var(--font-sans); letter-spacing: .16em; color: var(--hud-amber); margin: 0 0 .65rem; }
+.home-heading > div:first-child { min-width: 0; }
+.home-eyebrow { display: block; font: 600 var(--fs-2xs)/1.6 var(--font-sans); letter-spacing: .14em; color: var(--hud-amber); margin: 0 0 .6rem; }
 .home-heading h1 {
-  font: 400 clamp(32px, 3.4vw, 54px)/1.1 var(--font-display); letter-spacing: -.04em; margin: 0 0 .7rem;
-  background: linear-gradient(100deg, var(--foreground) 35%, color-mix(in srgb, var(--hud-amber) 70%, var(--foreground)));
+  font: 500 clamp(34px, 3.3vw, 64px)/1.05 var(--font-display); letter-spacing: -.045em; margin: 0 0 .6rem;
+  background: linear-gradient(96deg, var(--foreground) 30%, color-mix(in srgb, var(--hud-amber) 78%, var(--foreground)) 92%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
 }
-#home-brief { margin: 0; font: 400 13.5px/1.7 var(--font-sans); color: var(--hud-dim); max-width: 920px; }
-.home-heading-actions { display: flex; align-items: center; gap: .7rem; flex-shrink: 0; }
-#home-updated { font: 400 10px/1.5 var(--font-sans); color: var(--hud-dim); max-width: 130px; text-align: right; }
-.home-primary, .home-icon-button { color: var(--foreground); background: color-mix(in srgb, var(--hud-amber) 10%, var(--background)); border: 1px solid color-mix(in srgb, var(--hud-amber) 42%, transparent); border-radius: 10px; min-height: 42px; padding: .65rem 1.05rem; font: 500 12px var(--font-sans); cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
-.home-primary { box-shadow: 0 10px 28px -18px var(--hud-amber); }
-.home-icon-button { padding: .3rem .75rem; font-size: 19px; background: transparent; border-color: var(--home-card-line); }
-.home-primary:hover { background: color-mix(in srgb, var(--hud-amber) 20%, var(--background)); transform: translateY(-1px); }
-.home-icon-button:hover { border-color: color-mix(in srgb, var(--hud) 45%, transparent); }
+#home-brief { margin: 0; font: 400 calc(var(--home-fs) * 1.04)/1.65 var(--font-sans); color: var(--hud-dim); max-width: 62em; text-wrap: pretty; }
+.home-heading-actions { display: flex; align-items: center; gap: .6rem; flex-shrink: 0; }
+#home-updated { font: 400 var(--fs-xs)/1.45 var(--font-sans); color: var(--hud-dim); max-width: 150px; text-align: right; }
+
+/* One button system: a solid champagne call to action, glass for everything secondary. */
+.home-primary, .home-icon-button, .home-heading-actions .home-review-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem;
+  min-height: 44px; padding: 0 1.15rem; border-radius: 13px; cursor: pointer; white-space: nowrap;
+  font: 600 var(--fs-sm)/1 var(--font-sans); letter-spacing: 0;
+  transition: background .2s, border-color .2s, box-shadow .2s, transform .2s var(--home-ease);
+}
+.home-primary {
+  color: var(--background);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--hud-amber) 78%, #fff), var(--hud-amber));
+  border: 1px solid color-mix(in srgb, var(--hud-amber) 70%, #fff);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .38), 0 12px 30px -14px color-mix(in srgb, var(--hud-amber) 80%, transparent);
+}
+.home-primary:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 rgb(255 255 255 / .45), 0 16px 36px -14px var(--hud-amber); }
+.home-primary:active { transform: translateY(0); }
+.home-icon-button, .home-heading-actions .home-review-button {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  border: 1px solid var(--home-card-line);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 7%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+.home-icon-button { width: 44px; padding: 0; font-size: 18px; font-weight: 400; }
+.home-icon-button:hover, .home-heading-actions .home-review-button:hover, .home-heading-actions .home-review-button:focus-visible {
+  background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  border-color: color-mix(in srgb, var(--foreground) 22%, transparent);
+}
 .home-icon-button:disabled { opacity: .5; cursor: wait; }
+
+/* ---------- Quick launch: opens each service in its app where possible (see links.js). ---------- */
+.home-launch { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .7rem; margin: 0 0 clamp(1.25rem, 1.8vw, 1.9rem); }
+.home-launch-item {
+  position: relative; display: flex; align-items: center; gap: .75rem; min-height: 56px; padding: .6rem .95rem;
+  border: 1px solid var(--home-card-line); border-radius: 16px;
+  background: var(--home-card-bg); box-shadow: var(--home-card-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+  color: var(--foreground); text-decoration: none; font: 500 var(--fs-sm)/1.2 var(--font-sans);
+  transition: border-color .2s, background .2s, transform .2s var(--home-ease), box-shadow .2s;
+}
+.home-launch-item:hover { border-color: var(--home-card-line-hi); transform: translateY(-2px); box-shadow: var(--home-card-shadow), 0 18px 34px -24px var(--hud-amber); }
+.home-launch-item:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; }
+.home-launch-glyph {
+  display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 11px;
+  background: var(--home-tile); box-shadow: inset 0 0 0 1px var(--home-tile-line);
+  color: var(--hud-amber); font-size: 15px; line-height: 1;
+  transition: background .2s, box-shadow .2s;
+}
+.home-launch-glyph svg { width: 17px; height: 17px; }
+.home-launch-item:hover .home-launch-glyph { background: color-mix(in srgb, var(--hud-amber) 20%, transparent); }
+.home-launch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-launch-count { margin-left: auto; padding: .22rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--hud-amber) 16%, transparent); box-shadow: inset 0 0 0 1px var(--home-tile-line); color: var(--hud-amber); font: 600 var(--fs-2xs)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
 
 /* ---------- 2. Command row ---------- */
 [data-view="home"] .home-grid {
-  grid-template-columns: minmax(270px, 1fr) minmax(420px, 1.55fr) minmax(270px, 1fr);
+  grid-template-columns: minmax(280px, 1fr) minmax(420px, 1.45fr) minmax(280px, 1fr);
   gap: var(--home-gap); padding: 0; align-items: stretch;
 }
-.home-day, .home-attention { min-width: 0; }
-[data-view="home"] .col-right { grid-column: 3; min-width: 0; animation: none; }
+/* Side columns are flex stacks so their cards share the row height and end level with the tiles. */
+.home-day, .home-attention { min-width: 0; display: flex; flex-direction: column; }
+/* Placed explicitly. styles.css reorders .col-mid first below 1100px (for the other views), and
+   with auto placement that dropped Today into the third column and pushed Act onto a second row. */
+[data-view="home"] .home-day { grid-column: 1; grid-row: 1; }
+.home-day > .home-section, .home-attention > .home-section:not(.home-shortcuts) { flex: 1 1 auto; }
+[data-view="home"] .col-right { grid-column: 3; grid-row: 1; min-width: 0; animation: none; }
+[data-view="home"] .col-right > .home-attention { flex: 1 1 auto; }
 
 /* Small zone labels so the row reads left-to-right as Today / Scylax / Act. */
 .home-zone {
-  display: flex; align-items: center; gap: .7rem; margin: 0 0 .85rem;
-  font: 500 9px/1 var(--font-mono); letter-spacing: .28em; text-transform: uppercase; color: var(--hud-dim);
+  display: flex; align-items: center; gap: .8rem; margin: 0 0 .9rem;
+  font: 600 var(--fs-2xs)/1 var(--font-sans); letter-spacing: .2em; text-transform: uppercase; color: color-mix(in srgb, var(--hud-dim) 82%, transparent);
 }
-.home-zone::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--home-line), transparent); }
+.home-zone::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--home-card-line), transparent); }
 
-/* The assistant. It is the point of the page, so it gets the space: the old 360px cap made the
-   avatar a thumbnail between two text columns. It is now sized off the column AND the window
-   height, so on a laptop the crew faces and the chips still land above the fold. */
-[data-view="home"] .col-mid { grid-column: 2; min-width: 0; justify-content: flex-start; padding-top: 0; isolation: isolate; }
+/* The assistant. It is the point of the page, so it gets the space: sized off the column AND the
+   window height, so on a laptop the crew faces and the tiles still land above the fold. */
+[data-view="home"] .col-mid { grid-column: 2; grid-row: 1; order: 0; min-width: 0; justify-content: flex-start; padding-top: 0; isolation: isolate; }
 [data-view="home"] .col-mid::before {
   content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: 0; aspect-ratio: 1; max-height: 100%;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--hud) 13%, transparent) 0%, color-mix(in srgb, var(--hud-amber) 6%, transparent) 36%, transparent 68%);
+  background: radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--hud) 14%, transparent) 0%, color-mix(in srgb, var(--hud-amber) 6%, transparent) 36%, transparent 68%);
 }
-[data-view="home"] .col-mid .kicker { font-size: 8.5px; letter-spacing: .26em; margin-bottom: .35rem; color: var(--hud); }
-/* The margin is headroom for the top of the crew ring, which reaches half a face past the wrap. */
-[data-view="home"] .globe-wrap { width: min(100%, 620px, max(300px, calc(100dvh - 525px))); margin-top: 2rem; }
+[data-view="home"] .col-mid .kicker { font: 600 var(--fs-2xs)/1 var(--font-sans); letter-spacing: .2em; margin-bottom: 2.1rem; color: color-mix(in srgb, var(--hud) 86%, var(--foreground)); }
+[data-view="home"] .col-mid .kicker::before, [data-view="home"] .col-mid .kicker::after { width: 40px; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--hud-amber) 70%, transparent)); }
+[data-view="home"] .col-mid .kicker::after { transform: scaleX(-1); }
+/* The kicker's bottom margin is headroom for the crew ring, which reaches half a face past the
+   wrap. Auto block margins centre the assistant in whatever height the side columns give the row. */
+[data-view="home"] .globe-wrap { width: min(100%, 640px, max(300px, calc(100dvh - 400px - clamp(150px, 11vw, 215px)))); margin-block: auto; }
 /* The sphere is 80% of the wrap, so the faces can tuck up under its rim instead of floating a
-   gap below it - the crew reads as docked to the assistant, and the strip gains ~40px. */
+   gap below it - the crew reads as docked to the assistant. */
 [data-view="home"] .crew-slot { margin-top: -2.4rem; }
 [data-view="home"] .globe { width: 100% !important; }
 
@@ -90,7 +178,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .22; }
   background: repeating-conic-gradient(color-mix(in srgb, var(--hud) 38%, transparent) 0 .6deg, transparent .6deg 6deg);
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
           mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
-  opacity: .55;
+  opacity: .5;
   animation: home-orbit 90s linear infinite reverse;
 }
 [data-view="home"] .globe-wrap.vs-open::before,
@@ -100,102 +188,199 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .22; }
 [data-view="home"] .home-face { box-shadow: 0 10px 24px -14px rgb(0 0 0 / .9); }
 [data-view="home"] .voice-slot { min-height: 24px; height: auto; }
 
-/* Status strip under the crew: four glanceable numbers. */
-[data-view="home"] .col-mid > .chips { margin: .35rem 0 0; width: 100%; max-width: 500px; gap: 10px; }
+/* Stat tiles under the crew: four glanceable numbers, label first, figure large. Each tile
+   carries its own accent (--chip-c) as a tint rising from the foot and a hairline under it. */
+[data-view="home"] .col-mid > .chips { margin: auto 0 0; padding-top: .75rem; width: 100%; max-width: 660px; gap: .7rem; }
 [data-view="home"] .chip {
-  cursor: pointer; text-align: center; font-family: inherit; color: var(--foreground);
-  border-radius: 12px; padding: 12px 8px 10px; gap: 6px;
-  background: var(--home-card-bg); box-shadow: var(--home-card-shadow);
-  transition: border-color 200ms, box-shadow 200ms, transform 200ms;
+  --chip-c: var(--hud-dim);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "icon label" "value value";
+  align-items: center; justify-items: start; align-content: space-between; column-gap: .5rem; row-gap: .7rem;
+  min-height: 86px; padding: .8rem .95rem .85rem; border-radius: 16px; overflow: hidden;
+  cursor: pointer; text-align: left; font-family: inherit; color: var(--foreground);
+  border-color: var(--home-card-line);
+  background:
+    radial-gradient(120% 85% at 50% 125%, color-mix(in srgb, var(--chip-c) 16%, transparent), transparent 62%),
+    var(--home-card-bg);
+  box-shadow: var(--home-card-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+  transition: border-color .2s, box-shadow .2s, transform .2s var(--home-ease);
 }
-[data-view="home"] .chip:hover { transform: translateY(-2px); }
-[data-view="home"] .chip-value { font-size: 22px; }
+[data-view="home"] .chip.amber { --chip-c: var(--hud-amber); }
+[data-view="home"] .chip.cyan { --chip-c: var(--hud); }
+[data-view="home"] .chip.builds { --chip-c: var(--home-good); }
+[data-view="home"] .chip.builds.failing { --chip-c: #FF7B7B; border-color: color-mix(in srgb, #FF7B7B 42%, transparent); }
+[data-view="home"] .chip::after {
+  content: ""; position: absolute; left: 16%; right: 16%; bottom: 0; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--chip-c), transparent); opacity: .75;
+}
+[data-view="home"] .chip:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--chip-c) 48%, transparent); box-shadow: var(--home-card-shadow), 0 18px 34px -22px var(--chip-c); }
+[data-view="home"] .chip.open { border-color: color-mix(in srgb, var(--chip-c) 60%, transparent); }
+[data-view="home"] .chip svg { grid-area: icon; width: 15px; height: 15px; color: var(--chip-c); opacity: .95; }
+[data-view="home"] .chip .chip-label { grid-area: label; font: 600 var(--fs-2xs)/1 var(--font-sans); letter-spacing: .12em; color: var(--hud-dim); }
+[data-view="home"] .chip .chip-value { grid-area: value; font: 500 calc(var(--home-fs) * 2)/1 var(--font-display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--foreground); }
+[data-view="home"] .chip .chip-dot { right: 12px; top: 13px; width: 5px; height: 5px; background: var(--chip-c); color: var(--chip-c); }
 [data-view="home"] .chip .tick { display: none; }
+/* The panel a tile opens (styles.css positions it above the row) takes the card finish. */
+[data-view="home"] .chip-detail { border-radius: 18px; padding: 1.1rem 1.25rem; border-color: var(--home-card-line); background-color: color-mix(in srgb, var(--background) 96%, var(--foreground)); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 9%, transparent), 0 30px 60px -20px rgb(0 0 0 / .85); }
+/* A tile showing several accounts stacks one short line per account instead of one large number. */
+[data-view="home"] .chip .chip-value.multi { display: grid; gap: 3px; width: 100%; font: 500 var(--fs-xs)/1.2 var(--font-sans); letter-spacing: 0; text-align: left; }
+.chip .chip-value.multi span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* ---------- Cards ---------- */
 .home-section {
-  position: relative; padding: 1.2rem 1.3rem 1rem;
+  position: relative; display: flex; flex-direction: column; min-width: 0; padding: 1.3rem 1.4rem 1.15rem;
   border: 1px solid var(--home-card-line); border-radius: var(--home-radius);
   background: var(--home-card-bg); box-shadow: var(--home-card-shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1);
-  transition: border-color .2s ease;
+  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  transition: border-color .25s ease;
 }
-/* A short accent tab on each card's top edge: the one gold note that ties the cards together. */
+/* Edge light along the top of every card, and a soft spotlight that follows the pointer
+   (home.js writes --mx / --my). Both are decoration only and sit under the pointer events. */
 .home-section::before {
-  content: ""; position: absolute; top: -1px; left: 1.3rem; width: 34px; height: 2px; border-radius: 0 0 2px 2px;
-  background: linear-gradient(90deg, var(--hud-amber), color-mix(in srgb, var(--hud-amber) 20%, transparent));
+  content: ""; position: absolute; top: -1px; left: 14%; right: 14%; height: 1px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 30%, transparent), transparent);
 }
-.home-section:hover { border-color: color-mix(in srgb, var(--foreground) 14%, transparent); }
+.home-section::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0;
+  background: radial-gradient(440px circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--hud-amber) 8%, transparent), transparent 62%);
+  transition: opacity .35s ease;
+}
+.home-section:hover { border-color: color-mix(in srgb, var(--foreground) 16%, transparent); }
+.home-section:hover::after { opacity: 1; }
 .home-section + .home-section { margin-top: var(--home-gap); }
-.home-section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: .6rem; }
-.home-section-head h2 { margin: 0; font: 400 19px/1.3 var(--font-display); letter-spacing: -.025em; }
-.home-section-head .home-eyebrow { font-size: 8px; margin-bottom: .45rem; }
-.home-text-button { border: 0; background: transparent; color: var(--hud-dim); font: 500 11px/1.5 var(--font-sans); padding: .25rem 0; cursor: pointer; white-space: nowrap; transition: color .15s; }
-.home-section-head > .home-text-button, .home-section-head > .home-count { margin-top: .9rem; }
-.home-text-button:hover { color: var(--hud); }
-.home-empty { font: 400 12px/1.75 var(--font-sans); color: var(--hud-dim); padding: .6rem 0 .4rem; margin: 0; }
+.home-section > * { position: relative; z-index: 1; }
+
+/* Card header: icon tile, title, a quiet one-line caption under it, and the action on the right. */
+.home-section-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .9rem; }
+.home-section-head > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: .85rem; row-gap: .2rem; min-width: 0; }
+.home-section-head > div::before {
+  content: ""; grid-area: 1 / 1 / 3 / 2; width: 40px; height: 40px; border-radius: 12px;
+  background: var(--home-tile); box-shadow: inset 0 0 0 1px var(--home-tile-line), inset 0 1px 0 color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+.home-section-head > div::after {
+  content: ""; grid-area: 1 / 1 / 3 / 2; place-self: center; width: 19px; height: 19px; background: var(--hud-amber);
+  -webkit-mask: var(--home-icon) center / contain no-repeat; mask: var(--home-icon) center / contain no-repeat;
+}
+.home-section-head h2 { grid-area: 1 / 2; align-self: end; margin: 0; font: 500 var(--fs-lg)/1.2 var(--font-display); letter-spacing: -.03em; overflow-wrap: anywhere; }
+.home-section-head .home-eyebrow { grid-area: 2 / 2; align-self: start; margin: 0; font: 400 var(--fs-xs)/1.35 var(--font-sans); letter-spacing: 0; text-transform: lowercase; color: var(--hud-dim); }
+.home-section-head .home-eyebrow::first-letter { text-transform: uppercase; }
+.home-section { --home-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E"); }
+.home-section:has(> #home-agenda) { --home-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='3'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E"); }
+.home-section:has(> #home-attention) { --home-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2 3 14h9l-1 8 10-12h-9l1-8z'/%3E%3C/svg%3E"); }
+.home-section.home-github { --home-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='5' r='2'/%3E%3Ccircle cx='6' cy='19' r='2'/%3E%3Ccircle cx='18' cy='7' r='2'/%3E%3Cpath d='M6 7v10M18 9c0 5-6 3.5-11 7.5'/%3E%3C/svg%3E"); }
+.home-section.home-knowledge { --home-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4z'/%3E%3Cpath d='M20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z'/%3E%3C/svg%3E"); }
+.home-section.home-results { --home-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 11.1V12a10 10 0 1 1-5.9-9.1'/%3E%3Cpath d='m9 11 3 3L22 4'/%3E%3C/svg%3E"); }
+
+/* Header actions are small glass pills, so they read as buttons without shouting. */
+.home-text-button { border: 0; background: transparent; color: var(--hud-dim); font: 500 var(--fs-xs)/1.5 var(--font-sans); padding: .25rem 0; cursor: pointer; white-space: nowrap; text-decoration: none; transition: color .15s, background .15s, border-color .15s; }
+.home-text-button:hover { color: var(--foreground); }
+.home-section-head > .home-text-button {
+  flex: none; padding: .42rem .8rem; border-radius: 999px; color: color-mix(in srgb, var(--foreground) 82%, var(--hud-dim));
+  background: color-mix(in srgb, var(--foreground) 5%, transparent); box-shadow: inset 0 0 0 1px var(--home-card-line);
+}
+.home-section-head > .home-text-button:hover { color: var(--foreground); background: color-mix(in srgb, var(--hud-amber) 13%, transparent); box-shadow: inset 0 0 0 1px var(--home-card-line-hi); }
+.home-empty { font: 400 var(--fs-sm)/1.7 var(--font-sans); color: var(--hud-dim); padding: .6rem 0 .4rem; margin: 0; text-wrap: balance; }
+/* A card with nothing in it centres its one line under a small marker instead of leaving the
+   sentence stranded in the top-left corner of a tall card. */
+.home-section > div:has(> .home-empty:only-child) { flex: 1 1 auto; display: grid; place-content: center; justify-items: center; min-height: 104px; text-align: center; }
+.home-section > div > .home-empty:only-child { max-width: 30em; padding: 0 0 .5rem; }
+.home-section > div > .home-empty:only-child::before {
+  content: ""; display: block; width: 34px; height: 34px; margin: 0 auto .8rem; border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--hud-dim) 46%, transparent);
+  background: radial-gradient(circle, color-mix(in srgb, var(--hud-dim) 60%, transparent) 0 2.5px, transparent 3.5px);
+}
+
+/* The lists in the command row scroll inside their cards past a sensible height, so one long
+   list cannot stretch the row and leave the other two columns half empty. */
+#home-priorities, #home-agenda, #home-attention {
+  max-height: clamp(280px, 52dvh, 620px); overflow-y: auto; overscroll-behavior: contain;
+  margin-right: -.6rem; padding-right: .6rem;
+  scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hud-dim) 34%, transparent) transparent;
+}
 
 /* Rows: hairline separators, rounded hover, no rule under the last one. */
-.home-item { display: flex; align-items: start; gap: .8rem; padding: .85rem .55rem; margin: 0 -.55rem; width: calc(100% + 1.1rem); color: var(--foreground); background: transparent; border: 0; border-bottom: 1px solid var(--home-line); border-radius: 10px; text-align: left; cursor: pointer; font-family: var(--font-sans); transition: background .15s; }
-.home-item:hover { background: color-mix(in srgb, var(--hud) 6%, transparent); }
+.home-item { display: flex; align-items: start; gap: .8rem; padding: .85rem .65rem; margin: 0 -.65rem; width: calc(100% + 1.3rem); color: var(--foreground); background: transparent; border: 0; border-bottom: 1px solid var(--home-line); border-radius: 12px; text-align: left; cursor: pointer; font-family: var(--font-sans); transition: background .15s; }
+.home-item:hover { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
 .home-item:last-child, div:last-child > .home-item { border-bottom-color: transparent; }
 .home-item-main { display: block; flex: 1; min-width: 0; }
-.home-item-title { display: block; font-size: 13px; line-height: 1.5; font-weight: 500; overflow-wrap: anywhere; }
-.home-item-meta { display: block; font-size: 10px; line-height: 1.7; color: var(--hud-dim); margin-top: .25rem; }
-.home-item-arrow { color: var(--hud-dim); font-size: 13px; padding-top: .15rem; transition: color .15s, transform .15s; }
-.home-item:hover .home-item-arrow { color: var(--hud); transform: translate(1px, -1px); }
-.home-number { color: var(--hud-amber); font: 400 12px/1.8 var(--font-display); min-width: 20px; }
-.home-count { display: inline-grid; place-items: center; min-width: 26px; height: 26px; border-radius: 50%; font: 500 11px var(--font-sans); color: var(--hud-amber); background: color-mix(in srgb, var(--hud-amber) 12%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--hud-amber) 30%, transparent); }
-.home-badge { display: inline-block; font: 500 9px/1.5 var(--font-sans); color: var(--hud-amber); border-left: 2px solid currentColor; padding-left: .5rem; margin: .7rem 0 0; }
-.home-time { min-width: 44px; padding-top: .1rem; color: var(--hud); font: 500 11px/1.7 var(--font-sans); }
-.home-day-heading { margin: .9rem 0 .1rem; color: var(--hud-dim); font: 600 10.5px/1.5 var(--font-sans); letter-spacing: .02em; }
+.home-item-title { display: block; font-size: var(--fs-md); line-height: 1.45; font-weight: 500; letter-spacing: -.005em; overflow-wrap: anywhere; }
+.home-item-meta { display: block; font-size: var(--fs-xs); line-height: 1.6; color: var(--hud-dim); margin-top: .25rem; }
+.home-item-arrow { color: var(--hud-dim); font-size: var(--fs-sm); padding-top: .15rem; opacity: .7; transition: color .15s, transform .2s var(--home-ease), opacity .15s; }
+.home-item:hover .home-item-arrow { color: var(--hud-amber); opacity: 1; transform: translate(2px, -2px); }
+.home-number { color: var(--hud-amber); font: 500 var(--fs-xs)/1.9 var(--font-display); min-width: 22px; font-variant-numeric: tabular-nums; }
+.home-count { flex: none; display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 .5rem; border-radius: 999px; font: 600 var(--fs-xs)/1 var(--font-sans); font-variant-numeric: tabular-nums; color: var(--hud-amber); background: var(--home-tile); box-shadow: inset 0 0 0 1px var(--home-tile-line); }
+/* Status pill above a row title. home.js sets data-tone so a blocker reads differently from a review. */
+.home-badge {
+  display: inline-flex; align-items: center; gap: .4rem; margin: 0 0 .4rem; padding: .16rem .55rem .16rem .5rem; border-radius: 999px;
+  font: 600 var(--fs-2xs)/1.5 var(--font-sans); letter-spacing: .01em;
+  color: var(--badge-c, var(--hud-amber)); background: color-mix(in srgb, var(--badge-c, var(--hud-amber)) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--badge-c, var(--hud-amber)) 28%, transparent);
+}
+.home-badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.home-badge[data-tone="bad"] { --badge-c: var(--home-bad); }
+.home-badge[data-tone="info"] { --badge-c: var(--hud); }
+.home-time { min-width: 44px; padding-top: .1rem; color: var(--hud); font: 500 var(--fs-xs)/1.7 var(--font-sans); font-variant-numeric: tabular-nums; }
+.home-day-heading { margin: 1rem 0 .15rem; color: var(--hud-dim); font: 600 var(--fs-2xs)/1.5 var(--font-sans); letter-spacing: .1em; text-transform: uppercase; }
 .home-day-heading:first-child { margin-top: .25rem; }
-.home-event .home-time { min-width: 72px; }
+.home-event .home-time { min-width: 76px; }
 .home-event-description { white-space: pre-wrap; overflow-wrap: anywhere; }
-.home-shortcuts { display: flex; flex-direction: column; }
-.home-shortcuts > .home-eyebrow { margin-bottom: .35rem; }
-.home-shortcuts > button { display: flex; width: calc(100% + 1.1rem); margin: 0 -.55rem; justify-content: space-between; align-items: center; gap: .75rem; border: 0; border-bottom: 1px solid var(--home-line); border-radius: 10px; background: transparent; color: var(--foreground); font: 400 12.5px var(--font-sans); padding: .85rem .55rem; cursor: pointer; transition: background .15s, color .15s; }
+.home-shortcuts { display: flex; flex-direction: column; padding-bottom: .7rem; }
+.home-shortcuts > .home-eyebrow { margin-bottom: .45rem; color: var(--hud-dim); letter-spacing: .16em; }
+.home-shortcuts > button { display: flex; width: calc(100% + 1.3rem); margin: 0 -.65rem; justify-content: space-between; align-items: center; gap: .75rem; border: 0; border-bottom: 1px solid var(--home-line); border-radius: 12px; background: transparent; color: var(--foreground); font: 500 var(--fs-md) var(--font-sans); padding: .8rem .65rem; cursor: pointer; transition: background .15s, color .15s; }
 .home-shortcuts > button:last-child { border-bottom-color: transparent; }
-.home-shortcuts > button:hover { color: var(--hud); background: color-mix(in srgb, var(--hud) 6%, transparent); }
+.home-shortcuts > button > span:last-child { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--hud-dim); background: color-mix(in srgb, var(--foreground) 5%, transparent); box-shadow: inset 0 0 0 1px var(--home-card-line); font-size: var(--fs-xs); transition: color .15s, background .15s, transform .2s var(--home-ease); }
+.home-shortcuts > button:hover { background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+.home-shortcuts > button:hover > span:last-child { color: var(--background); background: var(--hud-amber); transform: rotate(45deg); }
 
 /* ---------- 3. Deck ---------- */
 /* GitHub is the long list, so it takes a wide left column and the two short cards stack beside
-   it. Three equal stretched columns left Knowledge and Results 60-80% empty, sized to GitHub. */
-.home-deck { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: var(--home-gap); margin-top: clamp(1.75rem, 3vw, 3rem); align-items: start; }
+   it. On a wide monitor all three sit in one row, each scrolling inside an even card. */
+.home-deck { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto 1fr; gap: var(--home-gap); margin-top: clamp(2rem, 3vw, 3.25rem); align-items: start; }
 .home-deck > .home-github { grid-row: 2 / span 2; }
 .home-deck > .home-section + .home-section { margin-top: 0; }
 /* The GitHub feed can run to a dozen rows; it scrolls inside its card so the deck stays even. */
-.home-deck #home-github { max-height: 560px; overflow-y: auto; margin-right: -.5rem; padding-right: .5rem; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hud-amber) 30%, transparent) transparent; }
-.home-results-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; padding-top: .35rem; }
-.home-result { display: flex; flex-direction: column; text-align: left; padding: .9rem 1rem; border: 1px solid var(--home-line); background: color-mix(in srgb, var(--foreground) 2.5%, transparent); border-radius: 12px; color: var(--foreground); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
-.home-result:hover { border-color: var(--home-card-line-hi); background: color-mix(in srgb, var(--hud-amber) 6%, transparent); transform: translateY(-1px); }
-.home-result .home-eyebrow { font-size: 8px; margin-bottom: .2rem; }
-.home-result .home-item-title { font: 400 15px/1.45 var(--font-display); margin: .1rem 0 .45rem; }
+.home-deck #home-github, .home-deck #home-knowledge, .home-deck #home-results { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--hud-dim) 34%, transparent) transparent; }
+.home-deck #home-github { max-height: 560px; overflow-y: auto; overscroll-behavior: contain; margin-right: -.6rem; padding-right: .6rem; }
+@media (min-width: 1500px) {
+  .home-deck { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto; align-items: stretch; }
+  .home-deck > .home-github { grid-row: auto; }
+  .home-deck #home-knowledge, .home-deck #home-results { max-height: 560px; overflow-y: auto; overscroll-behavior: contain; margin-right: -.6rem; padding-right: .6rem; }
+}
+.home-results-list { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .65rem; padding-top: .1rem; }
+.home-result { display: flex; flex-direction: column; text-align: left; padding: .95rem 1.05rem; border: 1px solid var(--home-line); background: color-mix(in srgb, var(--foreground) 3%, transparent); border-radius: 14px; color: var(--foreground); cursor: pointer; transition: border-color .2s, background .2s, transform .2s var(--home-ease); }
+.home-result:hover { border-color: var(--home-card-line-hi); background: color-mix(in srgb, var(--hud-amber) 7%, transparent); transform: translateY(-1px); }
+.home-result .home-eyebrow { font-size: var(--fs-2xs); margin-bottom: .25rem; }
+.home-result .home-item-title { font: 500 calc(var(--home-fs) * 1.1)/1.4 var(--font-display); letter-spacing: -.02em; margin: .1rem 0 .45rem; }
 .home-result .home-item-meta { margin-top: auto; }
 .home-results-list > .home-empty { grid-column: 1 / -1; }
 body.convo-open .home-attention { visibility: hidden; }
 
 /* ---------- Dialogs ---------- */
-.home-task-dialog { width: min(600px, calc(100vw - 2rem)); max-height: 85vh; padding: 2rem; border: 1px solid var(--home-card-line); border-radius: 18px; background: var(--background); color: var(--foreground); box-sizing: border-box; box-shadow: 0 40px 80px -30px rgb(0 0 0 / .8); }
-.home-task-dialog::backdrop { background: rgb(0 0 0 / .7); backdrop-filter: blur(8px); }
-.home-dialog-close { position: absolute; top: .5rem; right: .75rem; border: 0; background: transparent; color: var(--hud-dim); font-size: 28px; width: 44px; height: 44px; cursor: pointer; }
-.home-task-dialog h2 { font: 400 25px/1.4 var(--font-display); padding-right: 1rem; }
-#home-task-body { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 14px/1.8 var(--font-sans); color: var(--hud-dim); }
-.home-dialog-actions { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1.5rem; }
+.home-task-dialog { width: min(620px, calc(100vw - 2rem)); max-height: 85vh; padding: 2.1rem; border: 1px solid var(--home-card-line); border-radius: 22px; background: color-mix(in srgb, var(--background) 96%, var(--foreground)); color: var(--foreground); box-sizing: border-box; box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 9%, transparent), 0 50px 100px -30px rgb(0 0 0 / .85); }
+.home-task-dialog::backdrop { background: rgb(0 0 0 / .66); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.home-dialog-close { position: absolute; top: .6rem; right: .8rem; border: 0; border-radius: 12px; background: transparent; color: var(--hud-dim); font-size: 26px; width: 44px; height: 44px; cursor: pointer; transition: color .15s, background .15s; }
+.home-dialog-close:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 7%, transparent); }
+.home-task-dialog h2 { font: 500 calc(var(--home-fs) * 1.8)/1.3 var(--font-display); letter-spacing: -.03em; padding-right: 1.5rem; }
+#home-task-body { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 var(--fs-md)/1.8 var(--font-sans); color: var(--hud-dim); }
+.home-dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1.6rem; }
 .home-page button:focus-visible { outline: 2px solid var(--hud); outline-offset: 4px; }
 html[data-resolved-mode="light"] .home-page {
   --background: #e9eef4; --foreground: #182536; --hud-dim: #4d6277;
   --hud: #386b91; --hud-amber: #91632b;
-  --home-card-bg: linear-gradient(180deg, rgb(255 255 255 / .78), rgb(255 255 255 / .55));
-  --home-card-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 18px 40px -30px rgb(24 37 54 / .35);
+  --home-card-bg: linear-gradient(180deg, rgb(255 255 255 / .82), rgb(255 255 255 / .58));
+  --home-card-shadow: inset 0 1px 0 rgb(255 255 255 / .9), 0 1px 2px rgb(24 37 54 / .06), 0 22px 44px -32px rgb(24 37 54 / .4);
+  --home-card-line: rgb(24 37 54 / .1);
+  --home-bad: #B4312F; --home-good: #1F7A4D;
   color: var(--foreground); background: var(--background);
 }
 html[data-resolved-mode="light"] .home-page .chip-label { color: var(--hud-dim); }
+html[data-resolved-mode="light"] .home-primary { color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--hud-amber) 86%, #fff), var(--hud-amber)); border-color: var(--hud-amber); }
 
 @media (prefers-reduced-motion: reduce) {
   [data-view="home"] .globe-wrap::before, [data-view="home"] .globe-wrap::after { animation: none; }
   .home-crew { animation: none; }
-  .home-primary:hover, .home-result:hover, [data-view="home"] .chip:hover { transform: none; }
+  .home-primary:hover, .home-result:hover, .home-launch-item:hover, [data-view="home"] .chip:hover { transform: none; }
+  .home-shortcuts > button:hover > span:last-child, .home-item:hover .home-item-arrow { transform: none; }
 }
 
 /* ---------- Responsive ---------- */
@@ -203,180 +388,80 @@ html[data-resolved-mode="light"] .home-page .chip-label { color: var(--hud-dim);
   [data-view="home"] .home-grid { grid-template-columns: minmax(240px, 1fr) minmax(360px, 1.4fr) minmax(240px, 1fr); }
 }
 @media (max-width: 1200px) {
-  .view[data-view="home"] .page.home-page { padding: 1.5rem 1.25rem 5rem; }
+  .home-page { --home-pad-x: 1.25rem; }
+  .view[data-view="home"] .page.home-page { padding-top: 1.5rem; }
   #home-updated { display: none; }
-
 }
 @media (max-width: 900px) {
   .home-heading { align-items: flex-start; }
   .home-heading-actions { flex-wrap: wrap; justify-content: flex-end; }
   [data-view="home"] .home-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  [data-view="home"] .col-mid { grid-column: 1 / -1; order: -1; padding-bottom: 1rem; }
-  [data-view="home"] .col-right { grid-column: 2; }
+  [data-view="home"] .col-mid { grid-column: 1 / -1; grid-row: 1; padding-bottom: 1rem; }
+  [data-view="home"] .home-day { grid-column: 1; grid-row: 2; }
+  [data-view="home"] .col-right { grid-column: 2; grid-row: 2; }
   [data-view="home"] .globe-wrap { width: min(100%, 440px); }
 }
+/* Six tiles stop fitting side by side with their names around 1100px, so the icon stacks over
+   the label from there down rather than truncating "Azure Monitor" to "Azure Mo...". */
+@media (max-width: 1100px) {
+  .home-launch { gap: .5rem; }
+  .home-launch-item { flex-direction: column; justify-content: center; gap: .45rem; min-height: 0; padding: .75rem .3rem; text-align: center; font-size: var(--fs-xs); }
+  .home-launch-name { max-width: 100%; }
+  .home-launch-count { position: absolute; top: 6px; right: 6px; margin: 0; }
+}
 @media (max-width: 680px) {
+  [data-view="home"] .home-grid { grid-template-columns: minmax(0, 1fr); }
+  [data-view="home"] .col-right { grid-column: 1; grid-row: 3; }
   .home-deck { grid-template-columns: minmax(0, 1fr); }
   .home-deck > .home-github { grid-row: auto; }
   .home-deck .home-results-list { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 550px) {
-  .home-heading { flex-direction: column; align-items: stretch; gap: 1rem; }
-  .home-heading-actions { width: 100%; justify-content: flex-end; }
-  #home-updated { display: block; margin-right: auto; text-align: left; }
-  [data-view="home"] .home-grid { grid-template-columns: minmax(0, 1fr); }
-  [data-view="home"] .col-right { grid-column: 1; }
-  .view[data-view="home"] .page.home-page { padding: 1.25rem .9rem 4rem; }
-  [data-view="home"] .globe-wrap { width: min(100%, 320px); }
-  .home-section { padding: 1.05rem 1.05rem .9rem; }
-  .home-section-head h2 { font-size: 18px; }
-  .home-task-dialog { padding: 1.5rem; }
-}
-@media (max-width: 820px) {
-  body:has(.view[data-view="home"]:not([hidden])) .stage { height: auto; overflow: visible; }
-}
-
-/* Quick launch: opens each service in its app where possible (see links.js). */
-.home-launch { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .65rem; margin: 0 0 clamp(1.25rem, 2vw, 1.75rem); }
-.home-launch-item { position: relative; display: flex; align-items: center; gap: .65rem; min-height: 52px; padding: .6rem .85rem; border: 1px solid var(--home-card-line); border-radius: 12px; background: var(--home-card-bg); box-shadow: var(--home-card-shadow); color: var(--foreground); text-decoration: none; font: 500 12px var(--font-sans); transition: border-color .15s, background .15s, transform .15s; }
-.home-launch-item:hover { border-color: var(--home-card-line-hi); background: color-mix(in srgb, var(--hud-amber) 7%, transparent); transform: translateY(-1px); }
-.home-launch-item:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 2px; }
-.home-launch-glyph { display: grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 9px; background: color-mix(in srgb, var(--hud-amber) 13%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hud-amber) 22%, transparent); color: var(--hud-amber); font-size: 15px; line-height: 1; }
-.home-launch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-launch-count { margin-left: auto; padding: .1rem .45rem; border-radius: 999px; background: color-mix(in srgb, var(--hud-amber) 18%, transparent); color: var(--hud-amber); font: 500 10px var(--font-mono); }
-@media (max-width: 900px) {
-  .home-launch { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .45rem; }
-  .home-launch-item { flex-direction: column; justify-content: center; gap: .35rem; padding: .6rem .3rem; text-align: center; font-size: 11px; }
-  .home-launch-name { max-width: 100%; }
-  .home-launch-count { position: absolute; top: 4px; right: 4px; margin: 0; }
+  /* One column: the page is the scroller, so the lists run to their full length. */
+  #home-priorities, #home-agenda, #home-attention { max-height: none; overflow: visible; margin-right: 0; padding-right: 0; }
 }
 /* Six tiles on a phone: tighter text so Calendar / Telegram / Obsidian fit without an ellipsis. */
 @media (max-width: 560px) {
   .home-launch { gap: .35rem; }
-  .home-launch-item { padding: .55rem .1rem; font-size: 9.5px; letter-spacing: -0.01em; }
+  .home-launch-item { padding: .6rem .1rem; border-radius: 13px; font-size: 9.5px; letter-spacing: -0.01em; }
+  .home-launch-glyph { width: 32px; height: 32px; border-radius: 10px; }
 }
-
-/* On GitHub: reviews, pull requests, Actions and notifications. */
-.home-gh-summary { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .5rem; }
-.home-gh-pill { font: 500 10px/1.5 var(--font-sans); padding: .2rem .55rem; border-radius: 999px; color: var(--hud-dim); border: 1px solid color-mix(in srgb, var(--hud-dim) 28%, transparent); }
-.home-gh-pill.bad { color: #FF8A8A; border-color: rgba(255,123,123,.45); background: rgba(255,123,123,.08); }
-.home-gh-pill.good { color: #7FE3B0; border-color: rgba(127,227,176,.4); background: rgba(127,227,176,.07); }
-.home-gh-warn { font: 400 11px/1.65 var(--font-sans); color: var(--hud-amber); border-left: 2px solid currentColor; padding: .15rem 0 .15rem .65rem; margin: .5rem 0; }
-.home-gh-warn a { color: inherit; }
-.home-gh-row { display: flex; align-items: center; gap: .4rem; border-bottom: 1px solid var(--home-line); }
-.home-gh-row:last-child { border-bottom-color: transparent; }
-.home-gh-link { flex: 1 1 0; min-width: 0; width: auto; margin: 0; text-decoration: none; padding: .7rem .4rem; border-bottom: 0; }
-.home-gh-dismiss { flex: 0 0 30px; width: 30px; min-height: 30px; padding: 0; border: 1px solid transparent; border-radius: 8px; color: var(--hud-dim); background: transparent; font: 400 19px/1 var(--font-sans); cursor: pointer; opacity: .55; transition: opacity .15s, color .15s, background .15s, border-color .15s; }
-.home-gh-row:hover .home-gh-dismiss, .home-gh-dismiss:focus-visible { opacity: 1; border-color: color-mix(in srgb, var(--hud-dim) 30%, transparent); }
-.home-gh-dismiss:hover { color: var(--foreground); background: color-mix(in srgb, var(--hud) 9%, transparent); border-color: var(--hud); }
-.home-gh-dismiss:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 3px; }
-.home-dismiss-row { display: flex; align-items: center; gap: .4rem; min-width: 0; border-bottom: 1px solid var(--home-line); }
-.home-dismiss-row > .home-item { flex: 1 1 0; min-width: 0; width: auto; border-bottom: 0; }
-.home-dismiss-card { align-items: flex-start; border-bottom: 0; }
-.home-dismiss-card > .home-result { flex: 1 1 0; min-width: 0; width: auto; }
-.home-dismiss-card > .home-row-dismiss { align-self: flex-start; margin-top: .5rem; }
-.home-row-dismiss { flex: 0 0 30px; width: 30px; min-height: 30px; padding: 0; border: 1px solid transparent; border-radius: 8px; color: var(--hud-dim); background: transparent; font: 400 19px/1 var(--font-sans); cursor: pointer; opacity: .55; transition: opacity .15s, color .15s, background .15s, border-color .15s; }
-.home-dismiss-row:hover .home-row-dismiss, .home-row-dismiss:focus-visible { opacity: 1; border-color: color-mix(in srgb, var(--hud-dim) 30%, transparent); }
-.home-row-dismiss:hover { color: var(--foreground); background: color-mix(in srgb, var(--hud) 9%, transparent); border-color: var(--hud); }
-.home-row-dismiss:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 3px; }
-.home-gh-note { margin: 0 0 .5rem; color: var(--hud-dim); font: 400 10px/1.6 var(--font-sans); }
-.home-deploy-row {
-  display: flex; align-items: center; gap: .7rem; min-height: 54px; margin: .5rem 0 .7rem;
-  padding: .6rem .75rem; border: 1px solid var(--home-line); border-radius: 10px;
-  color: var(--foreground); background: color-mix(in srgb, var(--hud) 4%, transparent);
-  transition: border-color .15s, background .15s;
-}
-.home-deploy-row:hover { border-color: color-mix(in srgb, var(--hud) 42%, var(--home-line)); background: color-mix(in srgb, var(--hud) 8%, transparent); }
-.home-deploy-trigger { display: flex; flex: 1 1 auto; align-items: center; gap: .7rem; min-width: 0; padding: 0; border: 0; border-radius: 6px; color: inherit; background: transparent; text-align: left; font: inherit; cursor: pointer; }
-.home-deploy-trigger:focus-visible, .home-deploy-site:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 3px; }
-.home-deploy-state { flex: 0 0 auto; min-width: 76px; font: 700 9px/1.4 var(--font-sans); letter-spacing: .1em; color: var(--hud-dim); }
-.home-deploy-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: .12rem; min-width: 0; }
-.home-deploy-title { overflow-wrap: anywhere; font: 600 12px/1.45 var(--font-sans); }
-.home-deploy-meta { overflow-wrap: anywhere; color: var(--hud-dim); font: 400 10px/1.5 var(--font-sans); }
-.home-deploy-activity-label { flex: 0 0 auto; color: var(--hud-dim); font: 600 10px/1 var(--font-sans); white-space: nowrap; }
-.home-deploy-site { display: grid; flex: 0 0 30px; place-items: center; border-radius: 7px; color: var(--hud-dim); font: 600 14px/1 var(--font-sans); text-decoration: none; }
-.home-deploy-site:hover { color: var(--foreground); background: color-mix(in srgb, var(--hud) 9%, transparent); }
-.home-deploy-row[data-deploy-state="live"] .home-deploy-state { color: #7FE3B0; }
-.home-deploy-row[data-deploy-state="running"] .home-deploy-state { color: var(--hud-amber); }
-.home-deploy-row[data-deploy-state="failed"] .home-deploy-state { color: #FF8A8A; }
-.home-deploy-row[data-deploy-state="unknown"] .home-deploy-state { color: var(--hud-dim); }
-.home-gh-row .home-item-title { font-size: 12px; }
-.home-gh-state { min-width: 14px; padding-top: .1rem; font: 600 12px/1.55 var(--font-sans); color: var(--hud-dim); text-align: center; }
-.home-gh-row[data-gh-state="failing"] .home-gh-state { color: #FF7B7B; }
-.home-gh-row[data-gh-state="passing"] .home-gh-state { color: #7FE3B0; }
-.home-gh-row[data-gh-state="running"] .home-gh-state { color: var(--hud-amber); }
-.home-gh-agent, .home-gh-tag { display: inline-block; margin: 0 .35rem .3rem 0; padding: .05rem .45rem; border-radius: 4px; font: 600 9px/1.5 var(--font-sans); letter-spacing: .04em; }
-.home-gh-agent { color: #0B1220; background: var(--hud); }
-.home-gh-tag { color: var(--hud-dim); border: 1px solid color-mix(in srgb, var(--hud-dim) 30%, transparent); }
-.home-gh-row[data-gh-state="failing"] .home-gh-tag { color: #FF8A8A; border-color: rgba(255,123,123,.45); }
-.home-gh-issues { display: inline-block; margin-top: .5rem; text-decoration: none; }
-.home-github .home-day-heading { margin-top: .85rem; }
-html[data-resolved-mode="light"] .home-gh-pill.bad, html[data-resolved-mode="light"] .home-gh-row[data-gh-state="failing"] .home-gh-state { color: #B4312F; }
-html[data-resolved-mode="light"] .home-gh-pill.good, html[data-resolved-mode="light"] .home-gh-row[data-gh-state="passing"] .home-gh-state { color: #1F7A4D; }
-.home-gh-agent[data-agent="research"] { background: #7FE3B0; }
-.home-gh-agent[data-agent="assistant"] { background: #B9A6FF; }
-.home-gh-agent[data-agent="scylax"] { background: var(--hud-amber); }
-#home-github-link { text-decoration: none; }
-
-/* "More below" cue. .stage scrolls on its own and macOS hides its scrollbar, so the deck under
-   the command row was invisible until you happened to scroll. Pinned bottom-right, clear of the
-   centred chips; home.js hides it as soon as any of the deck is on screen. */
-.home-more {
-  position: fixed; right: clamp(1rem, 2.4vw, 2.5rem); bottom: 1.4rem; z-index: 40;
-  display: inline-flex; align-items: center; gap: .6rem;
-  padding: .6rem .7rem .6rem 1.05rem; border-radius: 999px; cursor: pointer;
-  color: var(--foreground); font: 500 12px var(--font-sans);
-  background: color-mix(in srgb, var(--background) 82%, transparent);
-  border: 1px solid color-mix(in srgb, var(--hud-amber) 45%, transparent);
-  box-shadow: 0 14px 34px -14px rgb(0 0 0 / .9), 0 0 24px -12px var(--hud-amber);
-  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-  animation: home-more-in .35s ease-out both;
-  transition: border-color .15s, background .15s;
-}
-.home-more[hidden] { display: none; }
-.home-more:hover { border-color: var(--hud-amber); background: color-mix(in srgb, var(--hud-amber) 12%, var(--background)); }
-.home-more-count { padding: .1rem .5rem; border-radius: 999px; font: 500 10px/1.5 var(--font-sans); color: #FF8A8A; background: rgba(255,123,123,.1); border: 1px solid rgba(255,123,123,.4); }
-.home-more-count[hidden] { display: none; }
-.home-more-arrow { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; color: var(--background); background: var(--hud-amber); font-size: 13px; animation: home-more-nudge 2.2s ease-in-out infinite; }
-@keyframes home-more-in { from { opacity: 0; transform: translateY(10px); } }
-@keyframes home-more-nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(3px); } }
-body.convo-open .home-more { display: none; }
-@media (prefers-reduced-motion: reduce) { .home-more, .home-more-arrow { animation: none; } }
-/* Below 820px the page scrolls normally (see .stage above) and the deck is just the next thing. */
-@media (max-width: 820px) { .home-more { display: none !important; } }
-
-/* Section label for the deck, matching Today / Act above it. */
-.home-deck-zone { grid-column: 1 / -1; margin: 0 0 -.4rem; }
-
-/* =================== Device fit: phone, tablet, desktop, installed app ===================
-   Breakpoints, by what changes:
-     > 1100   three columns, full gaps
-     901-1100 three columns, tighter minimums (small laptops, iPad landscape 1024/1180)
-     681-900  avatar on its own row, Today | Act side by side (iPad portrait)
-     <= 680   single column (phones, split-screen tablets)
-   Touch is detected by pointer, not width: an iPad in landscape is 1180px wide and still
-   needs thumb-sized targets. */
-@media (max-width: 1100px) and (min-width: 901px) {
-  [data-view="home"] .home-grid { grid-template-columns: minmax(220px, 1fr) minmax(300px, 1.3fr) minmax(220px, 1fr); gap: 1rem; }
-  .home-section { padding: 1.05rem 1.1rem .9rem; }
-  .home-section::before { left: 1.1rem; }
-}
-@media (max-width: 680px) {
-  [data-view="home"] .home-grid { grid-template-columns: minmax(0, 1fr); }
-  [data-view="home"] .col-right { grid-column: 1; }
-}
-
-/* Phones: the assistant still leads, but sized so the crew and the four numbers are in the
-   first screen at 390x844 instead of a portrait filling it. */
 @media (max-width: 550px) {
+  .home-page { --home-pad-x: .9rem; --home-radius: 18px; }
+  .home-heading { flex-direction: column; align-items: stretch; gap: 1rem; padding-bottom: 1rem; }
+  .home-heading-actions { width: 100%; justify-content: flex-end; }
+  #home-updated { display: block; margin-right: auto; text-align: left; }
+  .view[data-view="home"] .page.home-page { padding-top: 1.25rem; }
+  .home-section { padding: 1.1rem 1.1rem .95rem; }
+  .home-section-head > div::before { width: 36px; height: 36px; border-radius: 11px; }
+  .home-task-dialog { padding: 1.5rem; }
+  /* Phones: the assistant still leads, but sized so the crew and the four numbers are in the
+     first screen at 390x844 instead of a portrait filling it. */
   [data-view="home"] .globe-wrap { width: min(100%, 78vw, 300px); }
   .home-heading h1 { font-size: 32px; margin-bottom: .45rem; }
   #home-brief { font-size: 13px; line-height: 1.6; }
-  .home-heading { padding-bottom: 1rem; }
   .home-launch { margin-bottom: 1rem; }
   [data-view="home"] .col-mid > .chips { gap: 8px; }
-  [data-view="home"] .chip { padding: 10px 4px 9px; border-radius: 11px; }
-  [data-view="home"] .chip-value { font-size: 20px; }
+  [data-view="home"] .chip { min-height: 78px; padding: .7rem .6rem .7rem; border-radius: 14px; row-gap: .5rem; column-gap: .35rem; }
+  [data-view="home"] .chip .chip-value { font-size: 22px; }
+  [data-view="home"] .chip .chip-label { letter-spacing: .06em; }
+  [data-view="home"] .chip .chip-dot { display: none; }
+}
+@media (max-width: 380px) {
+  [data-view="home"] .chip svg { display: none; }
+}
+@media (max-width: 820px) {
+  body:has(.view[data-view="home"]:not([hidden])) .stage { height: auto; overflow: visible; }
+}
+/* 901-1100: three columns, tighter minimums (small laptops, iPad landscape 1024/1180). */
+@media (max-width: 1100px) and (min-width: 901px) {
+  [data-view="home"] .home-grid { grid-template-columns: minmax(220px, 1fr) minmax(300px, 1.3fr) minmax(220px, 1fr); gap: 1rem; }
+  .home-section { padding: 1.1rem 1.1rem .95rem; }
+  .home-section-head > div { column-gap: .65rem; }
+  .home-section-head > div::before { width: 34px; height: 34px; border-radius: 10px; }
+  .home-section-head > div::after { width: 16px; height: 16px; }
+  .home-section-head .home-eyebrow { display: none; }
+  .home-section-head h2 { grid-row: 1 / 3; align-self: center; font-size: calc(var(--home-fs) * 1.2); }
+  [data-view="home"] .chip { padding: .7rem .7rem .75rem; min-height: 80px; }
+  [data-view="home"] .chip .chip-value { font-size: 24px; }
 }
 
 /* Landscape phones: the window is short, so a width-sized avatar would be taller than the
@@ -391,10 +476,105 @@ body.convo-open .home-more { display: none; }
   padding-right: max(var(--home-pad-x, 1rem), env(safe-area-inset-right, 0px));
   padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
 }
-.home-page { --home-pad-x: clamp(1rem, 2.6vw, 3rem); }
-@media (max-width: 1200px) { .home-page { --home-pad-x: 1.25rem; } }
-@media (max-width: 550px)  { .home-page { --home-pad-x: .9rem; } .view[data-view="home"] .page.home-page { padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px)); } }
-.home-more { bottom: calc(1.4rem + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 550px) { .view[data-view="home"] .page.home-page { padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px)); } }
+
+/* ---------- On GitHub: reviews, pull requests, Actions and notifications. ---------- */
+.home-gh-summary { display: flex; flex-wrap: wrap; gap: .45rem; margin: 0 0 .6rem; }
+.home-gh-pill { font: 600 var(--fs-2xs)/1.5 var(--font-sans); padding: .25rem .7rem; border-radius: 999px; color: var(--hud-dim); background: color-mix(in srgb, var(--foreground) 4%, transparent); border: 1px solid color-mix(in srgb, var(--hud-dim) 26%, transparent); font-variant-numeric: tabular-nums; }
+.home-gh-pill.bad { color: var(--home-bad); border-color: color-mix(in srgb, var(--home-bad) 45%, transparent); background: color-mix(in srgb, var(--home-bad) 9%, transparent); }
+.home-gh-pill.good { color: var(--home-good); border-color: color-mix(in srgb, var(--home-good) 40%, transparent); background: color-mix(in srgb, var(--home-good) 8%, transparent); }
+.home-gh-warn { font: 400 var(--fs-xs)/1.65 var(--font-sans); color: var(--hud-amber); border-left: 2px solid currentColor; padding: .15rem 0 .15rem .7rem; margin: .5rem 0; }
+.home-gh-warn a { color: inherit; }
+.home-gh-row { display: flex; align-items: center; gap: .4rem; border-bottom: 1px solid var(--home-line); }
+.home-gh-row:last-child { border-bottom-color: transparent; }
+.home-gh-link { flex: 1 1 0; min-width: 0; width: auto; margin: 0; text-decoration: none; padding: .75rem .5rem; border-bottom: 0; }
+.home-gh-dismiss, .home-row-dismiss { flex: 0 0 30px; width: 30px; min-height: 30px; padding: 0; border: 1px solid transparent; border-radius: 9px; color: var(--hud-dim); background: transparent; font: 400 18px/1 var(--font-sans); cursor: pointer; opacity: .45; transition: opacity .15s, color .15s, background .15s, border-color .15s; }
+.home-gh-row:hover .home-gh-dismiss, .home-gh-dismiss:focus-visible,
+.home-dismiss-row:hover .home-row-dismiss, .home-row-dismiss:focus-visible { opacity: 1; border-color: color-mix(in srgb, var(--hud-dim) 30%, transparent); }
+.home-gh-dismiss:hover, .home-row-dismiss:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 8%, transparent); border-color: color-mix(in srgb, var(--foreground) 26%, transparent); }
+.home-gh-dismiss:focus-visible, .home-row-dismiss:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 3px; }
+.home-dismiss-row { display: flex; align-items: center; gap: .4rem; min-width: 0; border-bottom: 1px solid var(--home-line); }
+.home-dismiss-row:last-child { border-bottom-color: transparent; }
+.home-dismiss-row > .home-item { flex: 1 1 0; min-width: 0; width: auto; margin: 0; padding-left: .5rem; border-bottom: 0; }
+.home-dismiss-card { align-items: flex-start; border-bottom: 0; }
+.home-dismiss-card > .home-result { flex: 1 1 0; min-width: 0; width: auto; }
+.home-dismiss-card > .home-row-dismiss { align-self: flex-start; margin-top: .55rem; }
+.home-gh-note { margin: 0 0 .5rem; color: var(--hud-dim); font: 400 var(--fs-xs)/1.6 var(--font-sans); }
+.home-deploy-row {
+  display: flex; align-items: center; gap: .8rem; min-height: 58px; margin: 0 0 .8rem;
+  padding: .7rem .85rem; border: 1px solid var(--home-line); border-radius: 14px;
+  color: var(--foreground); background: color-mix(in srgb, var(--foreground) 3%, transparent);
+  transition: border-color .15s, background .15s;
+}
+.home-deploy-row:hover { border-color: color-mix(in srgb, var(--hud) 42%, var(--home-line)); background: color-mix(in srgb, var(--hud) 7%, transparent); }
+.home-deploy-trigger { display: flex; flex: 1 1 auto; align-items: center; gap: .8rem; min-width: 0; padding: 0; border: 0; border-radius: 6px; color: inherit; background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.home-deploy-trigger:focus-visible, .home-deploy-site:focus-visible { outline: 2px solid var(--hud-amber); outline-offset: 3px; }
+.home-deploy-state { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .4rem; padding: .22rem .6rem; border-radius: 999px; font: 700 var(--fs-2xs)/1.4 var(--font-sans); letter-spacing: .08em; color: var(--hud-dim); background: color-mix(in srgb, currentColor 11%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 26%, transparent); }
+.home-deploy-state::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.home-deploy-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: .12rem; min-width: 0; }
+.home-deploy-title { overflow-wrap: anywhere; font: 600 var(--fs-sm)/1.45 var(--font-sans); }
+.home-deploy-meta { overflow-wrap: anywhere; color: var(--hud-dim); font: 400 var(--fs-xs)/1.5 var(--font-sans); }
+.home-deploy-activity-label { flex: 0 0 auto; color: var(--hud-dim); font: 600 var(--fs-xs)/1 var(--font-sans); white-space: nowrap; }
+.home-deploy-site { display: grid; flex: 0 0 30px; height: 30px; place-items: center; border-radius: 9px; color: var(--hud-dim); font: 600 14px/1 var(--font-sans); text-decoration: none; }
+.home-deploy-site:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.home-deploy-row[data-deploy-state="live"] .home-deploy-state { color: var(--home-good); }
+.home-deploy-row[data-deploy-state="running"] .home-deploy-state { color: var(--hud-amber); }
+.home-deploy-row[data-deploy-state="failed"] .home-deploy-state { color: var(--home-bad); }
+.home-deploy-row[data-deploy-state="unknown"] .home-deploy-state { color: var(--hud-dim); }
+.home-gh-row .home-item-title { font-size: var(--fs-sm); }
+.home-gh-state { min-width: 14px; padding-top: .1rem; font: 600 var(--fs-sm)/1.55 var(--font-sans); color: var(--hud-dim); text-align: center; }
+.home-gh-row[data-gh-state="failing"] .home-gh-state { color: #FF7B7B; }
+.home-gh-row[data-gh-state="passing"] .home-gh-state { color: var(--home-good); }
+.home-gh-row[data-gh-state="running"] .home-gh-state { color: var(--hud-amber); }
+.home-gh-agent, .home-gh-tag { display: inline-block; margin: 0 .35rem .35rem 0; padding: .08rem .5rem; border-radius: 6px; font: 600 var(--fs-2xs)/1.5 var(--font-sans); letter-spacing: .02em; }
+.home-gh-agent { color: #0B1220; background: var(--hud); }
+.home-gh-tag { color: var(--hud-dim); border: 1px solid color-mix(in srgb, var(--hud-dim) 30%, transparent); }
+.home-gh-row[data-gh-state="failing"] .home-gh-tag { color: var(--home-bad); border-color: color-mix(in srgb, var(--home-bad) 45%, transparent); }
+.home-gh-issues { display: inline-block; margin-top: .5rem; text-decoration: none; }
+.home-github .home-day-heading { margin-top: .9rem; }
+html[data-resolved-mode="light"] .home-gh-row[data-gh-state="failing"] .home-gh-state { color: #B4312F; }
+.home-gh-agent[data-agent="research"] { background: #7FE3B0; }
+.home-gh-agent[data-agent="assistant"] { background: #B9A6FF; }
+.home-gh-agent[data-agent="scylax"] { background: var(--hud-amber); }
+#home-github-link { text-decoration: none; }
+
+/* "More below" cue. .stage scrolls on its own and macOS hides its scrollbar, so the deck under
+   the command row was invisible until you happened to scroll. It sits beside the Talk / Chat
+   dock (conversation-shell.css: right 20px, 126px wide, 56px tall) so the floating controls
+   share one corner. At rest it is a single round arrow (with a red dot when builds are failing),
+   because it floats over the foot of the right-hand column; hover or focus opens it out to the
+   label and the count. home.js hides it as soon as any of the deck is on screen. */
+.home-more {
+  position: fixed; right: 158px; bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 6px); z-index: 40;
+  display: inline-flex; align-items: center; height: 44px;
+  padding: 0 7px; border-radius: 999px; cursor: pointer;
+  color: var(--foreground); font: 500 var(--fs-sm) var(--font-sans);
+  background: color-mix(in srgb, var(--background) 86%, transparent);
+  border: 1px solid var(--home-card-line);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 9%, transparent), 0 18px 40px -16px rgb(0 0 0 / .9);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
+  animation: home-more-in .35s ease-out both;
+  transition: border-color .15s, background .15s;
+}
+.home-more[hidden] { display: none; }
+.home-more:hover, .home-more:focus-visible { border-color: var(--home-card-line-hi); background: color-mix(in srgb, var(--hud-amber) 12%, var(--background)); }
+.home-more-text, .home-more-count { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width .3s var(--home-ease), opacity .2s, margin .3s var(--home-ease), padding .3s var(--home-ease); }
+.home-more:hover .home-more-text, .home-more:focus-visible .home-more-text { max-width: 18em; margin: 0 .6rem 0 .55rem; opacity: 1; }
+.home-more:not(:hover):not(:focus-visible) .home-more-count { padding-inline: 0; border-width: 0; }
+.home-more:hover .home-more-count, .home-more:focus-visible .home-more-count { max-width: 9em; margin-right: .55rem; opacity: 1; }
+.home-more:has(.home-more-count:not([hidden]))::after { content: ""; position: absolute; top: -2px; right: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--home-bad); box-shadow: 0 0 0 2px var(--background); }
+.home-more-count { padding: .12rem .55rem; border-radius: 999px; font: 600 var(--fs-2xs)/1.5 var(--font-sans); white-space: nowrap; color: var(--home-bad); background: color-mix(in srgb, var(--home-bad) 10%, transparent); border: 1px solid color-mix(in srgb, var(--home-bad) 40%, transparent); }
+.home-more-count[hidden] { display: none; }
+.home-more-arrow { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: var(--background); background: var(--hud-amber); font-size: 13px; animation: home-more-nudge 2.2s ease-in-out infinite; }
+@keyframes home-more-in { from { opacity: 0; transform: translateY(10px); } }
+@keyframes home-more-nudge { 0%, 60%, 100% { transform: none; } 30% { transform: translateY(3px); } }
+body.convo-open .home-more { display: none; }
+@media (prefers-reduced-motion: reduce) { .home-more, .home-more-arrow { animation: none; } .home-more-text, .home-more-count { transition: none; } }
+/* Below 820px the page scrolls normally (see .stage above) and the deck is just the next thing. */
+@media (max-width: 820px) { .home-more { display: none !important; } }
+
+/* Section label for the deck, matching Today / Act above it. */
+.home-deck-zone { grid-column: 1 / -1; margin: 0 0 -.4rem; }
 
 /* Touch: hover does not exist, so nothing may depend on it, and every control is a 44px target. */
 @media (hover: none) {
@@ -402,12 +582,13 @@ body.convo-open .home-more { display: none; }
   .home-gh-dismiss, .home-row-dismiss { opacity: .8; border-color: transparent; }
   .home-primary:hover, .home-result:hover, .home-launch-item:hover, [data-view="home"] .chip:hover { transform: none; }
   .home-section:hover { border-color: var(--home-card-line); }
+  .home-section:hover::after { opacity: 0; }
   .home-item:active, .home-shortcuts > button:active, .home-result:active { background: color-mix(in srgb, var(--hud) 9%, transparent); }
   .home-launch-item:active, [data-view="home"] .chip:active { transform: scale(.97); }
 }
 @media (pointer: coarse) {
   .home-text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .1rem; }
-  .home-section-head > .home-text-button { margin-top: .35rem; }
+  .home-section-head > .home-text-button { padding: 0 .9rem; }
   .home-gh-dismiss, .home-row-dismiss { flex-basis: 44px; width: 44px; min-height: 44px; }
   .home-icon-button, .home-primary { min-height: 44px; min-width: 44px; }
   .home-item, .home-shortcuts > button { min-height: 48px; }
@@ -415,7 +596,3 @@ body.convo-open .home-more { display: none; }
      but leaves ~25px wide - a sliver. Square it up. */
   [data-view="home"] .chip-detail [data-chip-close] { min-width: 44px; min-height: 44px; font-size:20px; border-radius: 10px; }
 }
-
-/* A tile showing several accounts stacks one short line per account instead of one large number. */
-.chip .chip-value.multi { display: grid; gap: 2px; width: 100%; font-size: 0.72rem; line-height: 1.15; text-align: center; }
-.chip .chip-value.multi span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

@@ -490,66 +490,31 @@ body {
 .chip.builds .chip-dot { background: var(--chip-c); }
 .chip.builds.failing .chip-dot { animation: chip-loading-dot 1.2s ease-in-out infinite; }
 
-/* ---------- 9. Boot overlay: the logo as a turning sphere, ~5s ----------
-   The owner's picture fills the window, redrawn on a canvas by the script after #boot in
-   index.html: coloured lines with signals along them, and the disc inside the ring turned as a
-   sphere that lands at 3.4s. The name dissolves in over it from 2.6s, then the whole scene fades
-   into the dashboard at 4.6s.
-   --u is one pixel of the 2000x1116 picture: it covers the window, unless the ring would then
-   not fit its width, as on a phone. Keep the 4.6s + 700ms in step with the removal in script.js. */
+/* ---------- 9. Boot overlay: splash.mp4 ----------
+   The video fills the window. #boot gets .bt-leave from the script after it in index.html when the
+   video is about to end, and dissolves over 700ms; the same script removes it afterwards. */
 #boot {
-  --u: min(max(100vw / 2000, 100vh / 1116), 88vw / 858);
   pointer-events: none;
   position: fixed;
   inset: 0;
   z-index: 2147483000;   /* over everything, including the floating Talk / Chat dock */
   overflow: hidden;
-  background: #07080b;
+  background: #0f151b;   /* the video's own edge colour, for the bars when a tall window shows it whole */
   color: #fff;
-  animation: boot-out 700ms cubic-bezier(0.45, 0, 0.55, 1) 4600ms forwards;
 }
-#boot .bt-logo {
-  position: absolute; left: 50%; top: 50%;
-  width: calc(2000 * var(--u)); height: calc(1116 * var(--u));
-  transform: translate(-50%, -50%);
-  opacity: 0;
-  animation: bt-logo-in 1300ms cubic-bezier(0.22, 1, 0.36, 1) 80ms forwards;
-}
-#boot .bt-art, #boot .bt-final, #boot .bt-sphere { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-/* Only the name is taken from this picture, so the coloured lines keep running around it. */
-#boot .bt-final {
-  -webkit-mask-image: radial-gradient(ellipse 14% 7.5% at 50% 50.2%, #000 70%, transparent 100%);
-          mask-image: radial-gradient(ellipse 14% 7.5% at 50% 50.2%, #000 70%, transparent 100%);
-  opacity: 0; animation: bt-fade 1200ms cubic-bezier(0.45, 0, 0.55, 1) 2600ms forwards;
-}
+#boot.bt-leave { animation: boot-out 700ms cubic-bezier(0.45, 0, 0.55, 1) forwards; }
+#boot .bt-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+/* A tall window would crop the logo away, so it shows the whole picture instead. */
+@media (max-aspect-ratio: 1/1) { #boot .bt-video { object-fit: contain; } }
 #boot .bt-skip {
   position: absolute; left: 0; right: 0; bottom: 28px; text-align: center;
   font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase;
-  color: rgba(255,255,255,0.3);
-  opacity: 0; animation: bt-fade 800ms ease-out 1.6s forwards;
+  color: rgba(255,255,255,0.35); text-shadow: 0 0 8px rgba(0,0,0,0.8);
+  opacity: 0; animation: bt-fade 800ms ease-out 1.2s forwards;
 }
-/* Tall windows: the picture stops short of the top and bottom, so let its edges melt away. */
-@media (max-aspect-ratio: 5/4) {
-  #boot .bt-logo {
-    -webkit-mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent);
-            mask-image: linear-gradient(transparent, #000 8%, #000 92%, transparent);
-  }
-}
-
-@keyframes boot-out   { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.06); } }
-@keyframes bt-fade    { from { opacity: 0; } to { opacity: 1; } }
-@keyframes bt-logo-in { from { opacity: 0; } to { opacity: 1; } }
-
+@keyframes boot-out { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.04); } }
+@keyframes bt-fade  { from { opacity: 0; } to { opacity: 1; } }
 @media (max-width: 560px) { #boot .bt-skip { display: none; } }
-
-/* Reduced motion: the finished logo, with no movement. */
-@media (prefers-reduced-motion: reduce) {
-  #boot *, #boot *::before, #boot *::after {
-    animation-duration: 1ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-  }
-}
 /* ---------- 9b. Sub-pages: shared page shell ---------- */
 .page-shell {
   position: relative; z-index: 10;
@@ -1747,10 +1712,11 @@ button.cd-row:focus-visible {
   background: none; border: 1px solid rgba(255,255,255,0.13);
   transition: transform 200ms cubic-bezier(0.22,0.9,0.24,1), border-color 200ms, box-shadow 220ms;
 }
-/* Greyed so the agent in the globe stays the focus; a face gets its colour back when you reach for it. */
+/* Dimmed so the agent in the globe stays the focus, with enough colour left to tell each agent's
+   background apart; a face comes up to full strength when you reach for it. */
 .home-face img {
   width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 20%; display: block;
-  filter: grayscale(1) brightness(0.75); opacity: 0.7; transition: filter 200ms ease, opacity 200ms ease;
+  filter: saturate(0.85) brightness(0.8); opacity: 0.88; transition: filter 200ms ease, opacity 200ms ease;
 }
 .home-face:hover img, .home-face:focus-visible img { filter: none; opacity: 1; }
 .home-face:hover { transform: translateY(-3px) scale(1.06); }
@@ -3967,6 +3933,14 @@ html.m-no-particles #particles { display: none !important; }
 .work-automation-status:empty { display: none; }
 @media(max-width:800px) { .work-automation { grid-template-columns: 1fr; } }
 
+.voice-start { margin:1.25rem 0 .25rem; }
+.voice-start-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; margin-top:.5rem; }
+.voice-start-option { display:grid; gap:.3rem; padding:.85rem 1rem; text-align:left; font:inherit; color:rgba(255,255,255,.72); background:transparent; border:1px solid rgba(255,255,255,.14); border-radius:10px; cursor:pointer; transition:border-color .15s ease, background-color .15s ease; }
+.voice-start-option strong { color:var(--foreground); font-weight:600; }
+.voice-start-option:hover { border-color:rgba(213,179,123,.45); }
+.voice-start-option:focus-visible { outline:2px solid var(--hud-amber); outline-offset:2px; }
+.voice-start-option.active { border-color:var(--hud-amber); background-color:#101827; }
+@media(max-width:650px) { .voice-start-options { grid-template-columns:1fr; } }
 .voice-extra { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin:1rem 0; color:rgba(255,255,255,.78); }
 .voice-extra label { display:flex; align-items:center; gap:.5rem; }
 .voice-extra input[type=range] { accent-color:var(--hud-amber); }
@@ -4043,4 +4017,105 @@ html.is-standalone button, html.is-standalone a, html.is-standalone .chip { -web
   0% { box-shadow: 0 0 0 rgba(255, 184, 77, 0); }
   50% { box-shadow: 0 0 10px rgba(255, 184, 77, 0.4); }
   100% { box-shadow: 0 0 0 rgba(255, 184, 77, 0); }
+}
+
+/* =================== Top bar refresh ===================
+   Desktop widths only (the phone drawer below 821px keeps its own rules). Three things changed:
+     - Legible navigation. Tabs were 9px uppercase Montserrat tracked at .26em; they are now 13px
+       sentence-case Inter, which is both easier to read and ~90px narrower across the strip.
+     - Quiet chrome. Neutral hairlines and one soft fill for the active tab, with gold kept for the
+       active icon, instead of a glowing gold pill on a gold-ruled bar.
+     - A status cluster that fits. Time / Date / Uplink each sat under an 8px label and the block
+       ran off the right edge at 1440px. The labels are gone, the gateway state is a pill, and the
+       groups drop out in order (date, tab icons, time) as the window narrows.
+   Colours are token mixes, so the theme presets and light mode restyle it with no extra rules.
+   Appended last on purpose: the header was tuned at six breakpoints above, all at this
+   specificity, so this block has to win on order. */
+@media (min-width: 821px) {
+  .topbar {
+    padding: 0.7rem clamp(1rem, 2.2vw, 2.25rem); gap: 1rem;
+    background: color-mix(in srgb, var(--background) 74%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+    box-shadow: 0 18px 40px -32px rgb(0 0 0 / 0.9);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  }
+  .brand { gap: 0.75rem; }
+  .brand-icon { width: 34px; height: 34px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 8px 20px -10px var(--hud-amber); }
+  .brand-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+  .brand-sub { font-family: var(--font-sans); font-size: 10px; font-weight: 500; letter-spacing: 0.14em; margin-top: 4px; }
+
+  .nav-tabs {
+    gap: 2px; padding: 4px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
+    background: color-mix(in srgb, var(--foreground) 4%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+  button.nav-tab {
+    font-family: var(--font-sans); font-size: 13px; font-weight: 500; line-height: 1;
+    text-transform: none; letter-spacing: -0.005em;
+    padding: 8px 13px; gap: 7px;
+    color: color-mix(in srgb, var(--foreground) 62%, transparent);
+    transition: color 200ms, background 200ms, box-shadow 200ms;
+  }
+  .nav-tab svg { width: 14px; height: 14px; flex: none; color: currentColor; opacity: 0.7; }
+  .nav-tab:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+  .nav-tab:hover svg { color: currentColor; opacity: 1; }
+  .nav-tab.active {
+    color: var(--foreground);
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 11%, transparent), inset 0 1px 0 color-mix(in srgb, var(--foreground) 12%, transparent), 0 8px 18px -12px rgb(0 0 0 / 0.9);
+  }
+  .nav-tab.active svg { color: var(--hud-amber); opacity: 1; }
+  .nav-tab.active::after { display: none; }
+  .nav-tab:focus-visible, .nav-tools-toggle:focus-visible, .nav-tools-item:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
+  .nav-tools-toggle { color: color-mix(in srgb, var(--foreground) 55%, transparent); }
+  .nav-tools-menu {
+    top: calc(100% + 10px); min-width: 190px; padding: 6px; border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
+    background: color-mix(in srgb, var(--background) 94%, var(--foreground));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 8%, transparent), 0 24px 50px -18px rgb(0 0 0 / 0.75);
+  }
+  .nav-tools-item {
+    padding: 9px 12px; border-radius: 9px;
+    font-family: var(--font-sans); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
+    color: color-mix(in srgb, var(--foreground) 76%, transparent);
+  }
+  .nav-tools-item:hover, .nav-tools-item.active { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+
+  .topbar-status { gap: 0.9rem; }
+  .topbar-status .status-label, .topbar-status .status-divider { display: none; }
+  .status-block { flex-direction: row; align-items: center; }
+  .status-time, .status-date { margin-top: 0; font-family: var(--font-sans); font-size: 13px; line-height: 1; letter-spacing: 0; }
+  .status-time { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--foreground); }
+  .status-date { font-weight: 400; color: color-mix(in srgb, var(--foreground) 56%, transparent); }
+  .uplink {
+    margin-top: 0; gap: 8px; padding: 7px 12px 7px 10px; border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
+  }
+  .uplink-text { display: inline-block; font-family: var(--font-sans); font-size: 12px; font-weight: 500; line-height: 1; letter-spacing: 0; text-transform: none; color: color-mix(in srgb, var(--foreground) 82%, transparent); }
+  .uplink-text::first-letter { text-transform: uppercase; }
+}
+/* Fit, widest to narrowest. Each step drops the least useful thing still on the bar. */
+@media (min-width: 821px) and (max-width: 1730px) {
+  .topbar-status .status-block:has(#clock-date) { display: none; }
+}
+@media (min-width: 821px) and (max-width: 1520px) {
+  /* The gateway text is already hidden here (see "Header fit with TEN tabs"); the pill closes
+     to a round light rather than leaving a lopsided capsule around a single dot. */
+  .uplink { padding: 9px; }
+  button.nav-tab { padding: 8px 11px; }
+}
+@media (min-width: 821px) and (max-width: 1340px) {
+  .topbar { padding: 0.7rem 1rem; gap: 0.75rem; }
+  .nav-tab svg { display: none; }
+  button.nav-tab { padding: 8px 12px; }
+}
+@media (min-width: 821px) and (max-width: 1180px) {
+  .topbar-status .status-block:has(#clock-time) { display: none; }
+  button.nav-tab { padding: 8px 9px; }
+}
+@media (min-width: 821px) and (max-width: 980px) {
+  .brand-name { display: none; }
+  button.nav-tab { font-size: 12.5px; padding: 8px 8px; }
 }

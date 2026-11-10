@@ -163,7 +163,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandlerWithReply {
 
         case .platform:
             return [
-                "app": "My Personal Assistant",
+                "app": AppPaths.displayName,
                 "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
                 "build": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
                 "packaged": ProcessInfo.processInfo.environment["MPA_RUNTIME"] == "packaged"

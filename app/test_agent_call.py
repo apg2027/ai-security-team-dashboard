@@ -10,7 +10,7 @@ from unittest import mock
 import server
 
 ROOT = Path(__file__).parent
-CREW = [{"key": "default", "name": "Scylax"}, {"key": "gate", "name": "Gate"}, {"key": "signal", "name": "Signal"},
+CREW = [{"key": "default", "name": "Atlas"}, {"key": "gate", "name": "Gate"}, {"key": "signal", "name": "Signal"},
         {"key": "watch", "name": "Watch"}, {"key": "patch", "name": "Patch"}, {"key": "job-reader", "name": "Job Reader"}]
 
 
@@ -45,8 +45,8 @@ class AgentCallTests(unittest.TestCase):
     def test_calling_the_current_agent_keeps_the_whole_message(self):
         self.assertEqual(self.calls("Hey Gate, status?", current="gate"), [None])
 
-    def test_scylax_can_be_called_back_even_when_misheard(self):
-        self.assertEqual(self.calls("Hey Scylax", "hey sky lax", current="gate"),
+    def test_atlas_can_be_called_back_even_when_misheard(self):
+        self.assertEqual(self.calls("Hey Atlas", "hey atlus", current="gate"),
                          [{"key": "default", "rest": ""}, {"key": "default", "rest": ""}])
 
     def test_always_listening_answers_a_name_said_on_its_own(self):
@@ -58,23 +58,18 @@ class AgentCallTests(unittest.TestCase):
         self.assertEqual(self.calls("Watch, look at this", "watch the logs", "we need to watch that", "hello there",
                                     "gate keeper", wake=True), [None] * 5)
 
-    def test_always_listening_takes_a_request_straight_after_scylax(self):
-        for heard in ("Scylax", "skylax", "sky lax", "sky lacks"):
+    def test_always_listening_takes_a_request_straight_after_atlas(self):
+        for heard in ("Atlas", "atlus"):
             self.assertEqual(self.calls(heard + " what is on today", current="gate", wake=True),
                              [{"key": "default", "rest": "what is on today"}], heard)
 
-    def test_more_mishearings_of_scylax_count_when_said_alone(self):
-        for heard in ("Skylar", "Skyler", "skylark", "Silas", "sky lark", "sigh lax"):
-            self.assertEqual(self.calls(heard, current="gate", wake=True), [{"key": "default", "rest": ""}], heard)
-        self.assertEqual(self.calls("Silas called me", "skylark song", current="gate", wake=True), [None, None])
+    def test_a_misheard_atlas_only_counts_when_said_alone(self):
+        self.assertEqual(self.calls("at lass", current="gate", wake=True), [{"key": "default", "rest": ""}])
+        self.assertEqual(self.calls("at lass we are done", current="gate", wake=True), [None])
 
-    def test_si_lax_spellings_count(self):
-        for heard in ("Silax", "si lax", "sill axe", "Celex", "silacks"):
-            self.assertEqual(self.calls(heard, current="gate", wake=True), [{"key": "default", "rest": ""}], heard)
-        for heard in ("Silax", "si lax", "Silex"):
-            self.assertEqual(self.calls(heard + " what is on today", current="gate", wake=True),
-                             [{"key": "default", "rest": "what is on today"}], heard)
-        self.assertEqual(self.calls("Celex report is ready", "sill axe handle", current="gate", wake=True), [None, None])
+    def test_the_old_name_no_longer_calls_anyone(self):
+        self.assertEqual(self.calls("Hey Scylax", "Silax", "Scylax what is on today", "skylark", current="gate", wake=True),
+                         [None] * 4)
 
     def test_always_listening_wakes_the_agent_already_selected(self):
         self.assertEqual(self.calls("Hey Gate", current="gate", wake=True), [{"key": "gate", "rest": ""}])

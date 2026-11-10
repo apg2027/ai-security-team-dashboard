@@ -78,8 +78,8 @@
       "google": "en-US-Neural2-H"
     },
     "default": {
-      "spoken_name": "Silax",
-      "greeting": "Hey {name}, Scylax here. What do you need?",
+      "spoken_name": "Atlas",
+      "greeting": "Hey {name}, Atlas here. What do you need?",
       "kokoro": "bm_daniel",
       "elevenlabs": "onwK4e9ZLuTAKqWW03F9",
       "google": "en-GB-Neural2-B",

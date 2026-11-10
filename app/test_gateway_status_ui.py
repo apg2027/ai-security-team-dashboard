@@ -71,6 +71,7 @@ def run():
                     ({"state": "running", "telegram": "up"}, "healthy", "Fully healthy", "rgb(155, 232, 176)"),
                     ({"state": "running", "telegram": "connected"}, "healthy", "Fully healthy", "rgb(155, 232, 176)"),
                     ({"state": "stopped", "telegram": "disabled"}, "down", "Gateway down", "rgb(255, 90, 77)"),
+                    ({"state": "stopped", "telegram": "disabled", "local_only": True}, "healthy", "Gateway off by design", "rgb(155, 232, 176)"),
                 ]
                 for gateway, level, text, color in cases:
                     page.evaluate("gateway => applyState({...window.ScylaxState, gateway})", gateway)

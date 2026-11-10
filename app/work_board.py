@@ -25,7 +25,7 @@ from typing import Any, Optional
 PROFILE = {"default", "dev", "research", "assistant"}
 IDENT = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-NAMES = {"default": "Scylax", "dev": "Dev", "research": "Research", "assistant": "Assistant"}
+NAMES = {"default": "Atlas", "dev": "Dev", "research": "Research", "assistant": "Assistant"}
 ROOT_MARK = "Kanban Swarm v1 planning/root card"
 STEP_MARK = re.compile(r"Swarm root / shared blackboard: `([A-Za-z0-9_-]{1,100})`")
 GOAL_MARK = re.compile(r"^- Goal: (.+)$", re.M)
@@ -473,7 +473,7 @@ def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[st
             tmp.write(raw_bytes)
             tmp_path = Path(tmp.name)
         try:
-            attach_args = ["kanban", "attach", ident, str(tmp_path), "--name", filename, "--author", "Scylax"]
+            attach_args = ["kanban", "attach", ident, str(tmp_path), "--name", filename, "--author", "Atlas"]
             if data.get("mime_type"):
                 attach_args += ["--content-type", str(data["mime_type"])]
             output = _run(binary, *attach_args, board=board_slug)

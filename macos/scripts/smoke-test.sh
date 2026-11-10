@@ -7,7 +7,7 @@
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP="$HERE/build/My Personal Assistant.app"
+APP="$HERE/build/SCYLAX - AI Security Dashboard.app"
 BIN="$APP/Contents/MacOS/MyPersonalAssistant"
 PORT="${MPA_PORT:-8897}"
 SUPPORT="$HOME/Library/Application Support/My Personal Assistant"

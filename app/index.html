@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Scylax · Mission Control</title>
+  <title>SCYLAX - AI Security Dashboard</title>
   <link rel="icon" type="image/png" href="/favicon.png" />
   <!-- Installable app (PWA). iOS ignores SVG touch icons, so it gets a PNG. -->
   <script>
@@ -17,7 +17,7 @@
   <meta name="theme-color" content="#090C14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Scylax" />
+  <meta name="apple-mobile-web-app-title" content="SCYLAX" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
   <meta name="description" content="Agentic HUD dashboard template — plain HTML/CSS/JS, no build step." />
@@ -52,150 +52,45 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
 <body>
 <script>try{var _m=JSON.parse(localStorage.getItem("Scylax-motion")||"{}");if(_m.all)document.documentElement.classList.add("m-off");Object.keys(_m).forEach(function(k){if(k!=="all"&&_m[k])document.documentElement.classList.add("m-no-"+k)});var _no={};Object.keys(_m).forEach(function(k){if(k!=="all")_no[k]=!!_m[k]});window.__MOTION__={off:!!_m.all,no:_no};}catch(e){window.__MOTION__={off:false,no:{}};}</script>
 
-  <!-- ============ BOOT OVERLAY (~5s, plays once, click or key skips) ============
-       The logo itself. logo-art.jpg is the owner's image without the name; the circle inside its
-       ring is wrapped onto a sphere that turns once and comes to rest exactly where the picture
-       has it. Its lines are coloured by the way they run, with signals racing along them.
-       The name is cut from logo-full.jpg, the same image with the name, and dissolves in.
-       The sphere is drawn in a worker where the browser allows it, because the first seconds
-       are when the main thread is busiest parsing the app. -->
+  <!-- ============ BOOT OVERLAY (plays once per load, click or key skips) ============
+       The splash is splash.mp4: the logo bursting into light and settling into the stars. It
+       is served with byte ranges (server.py, _send_video), which the desktop app's WebKit needs.
+       It plays with its sound where the browser allows that, and silently where it does not.
+       When it is about to end, #boot gets .bt-leave and dissolves into the dashboard; the poster
+       is the first frame, so there is never a black flash while the video loads.
+       Fallbacks: a video that will not play, or is slow to start, simply gets out of the way. -->
   <div id="boot" aria-hidden="true">
-    <div class="bt-logo">
-      <img class="bt-art" src="/logo-art.jpg" alt="" fetchpriority="high" />
-      <canvas class="bt-sphere" id="bt-sphere"></canvas>
-      <img class="bt-final" src="/logo-full.jpg" alt="" fetchpriority="high" />
-    </div>
+    <video class="bt-video" src="/splash.mp4" poster="/splash-poster.jpg" autoplay playsinline preload="auto"></video>
     <div class="bt-skip">click or press any key to skip</div>
   </div>
 
   <script>
   (function () {
+    var boot = document.getElementById("boot"), video = boot && boot.querySelector("video");
     var cls = document.documentElement.classList;
-    var canvas = document.getElementById("bt-sphere");
-    if (!canvas || cls.contains("m-no-boot") || cls.contains("m-off") || cls.contains("no-motion")) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;   // the still logo, as it is
+    if (!video || cls.contains("m-no-boot") || cls.contains("m-off") || cls.contains("no-motion")) return;   // script.js takes it out
+    var left = false, started = false;
+    function leave() { if (!left) { left = true; boot.classList.add("bt-leave"); } }
+    boot.addEventListener("animationend", function (e) { if (e.target === boot && left) boot.remove(); });
+    function giveUp() { video.pause(); boot.remove(); }
 
-    /* Self-contained: it is stringified into the worker, so it may use nothing from outside. */
-    function turnSphere(scope, c, origin) {
-      var LAND_AT = 3.4, END = 5.6, START = performance.now();
-      var gl = c.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false });
-      if (!gl) return;
-      function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
-      var prog = gl.createProgram();
-      gl.attachShader(prog, shader(gl.VERTEX_SHADER, "attribute vec2 a;varying vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}"));
-      gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, [
-        "precision highp float;varying vec2 v;uniform sampler2D t;uniform float yaw,tilt,lit,edge,now;",
-        "const vec2 PIC=vec2(2000.,1116.),CEN=vec2(1012.,550.5),RAD=vec2(429.,449.5);",
-        "const float R=.975,PI=3.14159265;",
-        // Read slightly blurred, so a line's direction is steady across its whole width.
-        "float lum(vec2 u){return dot(texture2D(t,u,1.6).rgb,vec3(.3333));}",
-        "float rnd(float n){return fract(sin(n*91.7)*43758.5453);}",
-        "vec3 pal(float x){",
-        "  x=fract(x)*5.;float f=fract(x);",
-        "  vec3 a=vec3(.30,.78,1.),b=vec3(1.,.72,.30),c=vec3(.38,.95,.62),d=vec3(.72,.58,1.),e=vec3(1.,.42,.62);",
-        "  if(x<1.)return mix(a,b,f);if(x<2.)return mix(b,c,f);if(x<3.)return mix(c,d,f);if(x<4.)return mix(d,e,f);return mix(e,a,f);",
-        "}",
-        // Which way the line runs at this point, read from the picture's own curvature, so the
-        // colour and the signals follow the real lines with no list of where they are.
-        "vec3 art(vec2 uv){",
-        "  vec3 tex=texture2D(t,uv).rgb;float l0=dot(tex,vec3(.3333));",
-        "  float rise=l0-dot(texture2D(t,uv,4.5).rgb,vec3(.3333));",      // brighter than its surroundings: a line, not the glow in the corners
-        "  float mask=smoothstep(.02,.11,rise);",
-        "  if(mask<=0.)return tex;",
-        "  vec2 d=vec2(4.)/PIC;float lc=lum(uv);",
-        "  float l=lum(uv-vec2(d.x,0.)),r=lum(uv+vec2(d.x,0.)),u=lum(uv-vec2(0.,d.y)),w=lum(uv+vec2(0.,d.y));",
-        "  float xy=(lum(uv+d)+lum(uv-d)-lum(uv+vec2(d.x,-d.y))-lum(uv+vec2(-d.x,d.y)))*.25;",
-        "  float ang=.5*atan(2.*xy+1e-5,(l+r-2.*lc)-(u+w-2.*lc)+1e-5);",
-        "  vec2 dir=vec2(cos(ang),sin(ang));",
-        "  if(dot(dir,vec2(-.866,.5))<0.)dir=-dir;",           // one travel direction per line
-        "  vec3 tint=pal(ang/PI+.5);",
-        "  vec2 p=uv*PIC/PIC.y;",
-        "  float line=floor(dot(p,vec2(-dir.y,dir.x))*45.+.5)*1.3+floor((ang+1.5708)*2.86+.5)*17.;",
-        "  float seed=rnd(line);",
-        "  float phase=dot(p,dir)*3.2-now*(.75+seed*.9)+seed*7.;",
-        "  float f=fract(phase),on=step(.3,rnd(floor(phase)+seed*31.));",
-        "  float pulse=on*pow(min(f/.8,1.),4.)*(1.-smoothstep(.8,.85,f));",
-        "  vec3 lines=tint*l0*1.6;",
-        "  return mix(tex,lines,mask*.9)+(tint*2.6+vec3(1.1))*pulse*mask*smoothstep(.03,.15,rise);",
-        "}",
-        "vec3 ball(vec2 q){",
-        // The point on the sphere under this pixel, turned back to where it sits on the picture.
-        "  vec3 n=vec3(q/R,sqrt(max(0.,1.-dot(q,q)/(R*R))));",
-        "  float ct=cos(tilt),st=sin(tilt),cy=cos(yaw),sy=sin(yaw);",
-        "  vec3 a=vec3(n.x,ct*n.y+st*n.z,-st*n.y+ct*n.z);",
-        "  vec3 b=vec3(cy*a.x+sy*a.z,a.y,-sy*a.x+cy*a.z);",
-        "  vec2 px=CEN+vec2(b.x,-b.y)*R*RAD;",
-        "  vec3 c=art(px/PIC);",
-        // Rounded light while it turns; none once it has landed.
-        "  return c*mix(.42+.68*pow(n.z,.8),1.,lit)+vec3(.62,.72,.86)*pow(1.-n.z,3.)*.3*(1.-lit);",
-        "}",
-        "void main(){",
-        "  vec2 px=vec2(v.x*.5+.5,.5-v.y*.5)*PIC;",
-        "  vec2 q=(px-CEN)/RAD;q.y=-q.y;",
-        "  float r=length(q);",
-        "  vec3 c;",
-        "  if(r<R-edge)c=ball(q);",
-        "  else if(r>R)c=art(px/PIC);",
-        "  else c=mix(art(px/PIC),ball(q*min(1.,(R-.0005)/r)),smoothstep(R,R-edge,r));",
-        "  gl_FragColor=vec4(c,1.);",
-        "}"].join("\n")));
-      gl.linkProgram(prog); gl.useProgram(prog);
-      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      gl.vertexAttribPointer(gl.getAttribLocation(prog, "a"), 2, gl.FLOAT, false, 0, 0);
-      gl.enableVertexAttribArray(gl.getAttribLocation(prog, "a"));
-      gl.viewport(0, 0, c.width, c.height);
-      var u = {};
-      ["yaw", "tilt", "lit", "edge", "now"].forEach(function (n) { u[n] = gl.getUniformLocation(prog, n); });
-      gl.uniform1f(u.edge, 2 * 2000 / 858 / c.width);
-
-      function smooth(x) { x = Math.max(0, Math.min(1, x)); return x * x * x * (x * (6 * x - 15) + 10); }
-      function paint(t) {
-        var x = Math.min(1, t / LAND_AT);
-        gl.uniform1f(u.yaw, -2 * Math.PI * Math.pow(1 - x, 2.4));   // one turn, slowing to rest at zero
-        gl.uniform1f(u.tilt, 0.26 * (1 - smooth(x)));
-        gl.uniform1f(u.lit, smooth((t - (LAND_AT - 1)) / 1));
-        gl.uniform1f(u.now, t);
-        gl.drawArrays(gl.TRIANGLES, 0, 3);
-      }
-      function frame(now) {
-        var t = (now - START) / 1000;
-        if (t > END) return;
-        paint(t);
-        scope.requestAnimationFrame(frame);
-      }
-      fetch(origin + "/logo-art.jpg")
-        .then(function (r) { return r.blob(); })
-        .then(function (b) { return createImageBitmap(b, { resizeWidth: 2048, resizeHeight: 1024, resizeQuality: "high" }); })
-        .then(function (img) {
-          gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-          gl.generateMipmap(gl.TEXTURE_2D);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-          scope.requestAnimationFrame(frame);
-        })
-        .catch(function () { /* the still picture is underneath */ });
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {   // the still first frame, then on
+      video.removeAttribute("autoplay"); video.pause();
+      setTimeout(leave, 1800);
+      return;
     }
-
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var scale = Math.min(dpr, 2200 / canvas.clientWidth);
-    canvas.width = Math.round(canvas.clientWidth * scale);
-    canvas.height = Math.round(canvas.clientHeight * scale);
-    try {
-      if (canvas.transferControlToOffscreen && new OffscreenCanvas(1, 1).getContext("webgl")) {
-        var url = URL.createObjectURL(new Blob(["onmessage=function(e){(" + turnSphere + ")(self,e.data.canvas,e.data.origin)}"], { type: "text/javascript" }));
-        var worker = new Worker(url);
-        var off = canvas.transferControlToOffscreen();
-        worker.postMessage({ canvas: off, origin: location.origin }, [off]);
-        URL.revokeObjectURL(url);
-        setTimeout(function () { worker.terminate(); }, 8000);
-        return;
-      }
-    } catch (e) { /* drawn on this thread below */ }
-    turnSphere(window, canvas, location.origin);
+    video.addEventListener("playing", function () { started = true; });
+    video.addEventListener("error", giveUp);
+    video.addEventListener("ended", leave);
+    video.addEventListener("timeupdate", function () {
+      if (video.duration && video.duration - video.currentTime < 0.8) leave();
+    });
+    setTimeout(function () { if (!started) giveUp(); }, 5000);   // never hold the dashboard hostage
+    var attempt = video.play();
+    if (attempt && attempt.catch) attempt.catch(function () {
+      video.muted = true;   // autoplay with sound was refused; silent autoplay is always allowed
+      video.play().catch(giveUp);
+    });
   })();
   </script>
 
@@ -238,7 +133,10 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
           Comms
         </button>
-        <button type="button" class="nav-tab" data-nav="work">Work</button>
+        <button type="button" class="nav-tab" data-nav="work">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M8 7v9M12 7v5M16 7v7"/></svg>
+          Work
+        </button>
         <button type="button" class="nav-tab" data-nav="schedule">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
           Automations
@@ -310,7 +208,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <div><p class="home-eyebrow" id="home-date">YOUR DAY, IN FOCUS</p><h1 id="home-greeting">Your day, in focus.</h1><p id="home-brief">Connecting your day and your crew.</p></div>
           <div class="home-heading-actions"><button type="button" class="home-review-button" id="home-review-button" aria-haspopup="dialog" aria-controls="approval-center">Reviews <span id="home-review-count" hidden></span></button><span id="home-updated" role="status">Loading your overview…</span><button type="button" class="home-icon-button" id="home-refresh" aria-label="Refresh Home overview">↻</button><button type="button" class="home-primary" data-home-action="capture">＋ Capture a task</button></div>
         </header>
-        <nav class="home-launch" aria-label="Open your apps"><a class="home-launch-item" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="gmail"><span class="home-launch-glyph" aria-hidden="true">✉</span><span class="home-launch-name">Email</span><span class="home-launch-count" id="home-launch-mail" hidden></span></a><a class="home-launch-item" href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="calendar"><span class="home-launch-glyph" aria-hidden="true">◷</span><span class="home-launch-name">Calendar</span><span class="home-launch-count" id="home-launch-calendar" hidden></span></a><a class="home-launch-item" href="https://app.wiz.io/" target="_blank" rel="noopener noreferrer" data-launch="wiz"><span class="home-launch-glyph" aria-hidden="true">◈</span><span class="home-launch-name">Wiz</span></a><a class="home-launch-item" href="https://web.analysiscenter.veracode.com/" target="_blank" rel="noopener noreferrer" data-launch="veracode"><span class="home-launch-glyph" aria-hidden="true">◎</span><span class="home-launch-name">Veracode</span></a><a class="home-launch-item" href="https://portal.azure.com/#view/Microsoft_Azure_Monitoring/AzureMonitoringBrowseBlade" target="_blank" rel="noopener noreferrer" data-launch="azuremonitor"><span class="home-launch-glyph" aria-hidden="true">▲</span><span class="home-launch-name">Azure Monitor</span></a><a class="home-launch-item" href="https://github.com/" target="_blank" rel="noopener noreferrer" data-launch="github"><span class="home-launch-glyph" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 3.5-11 7.8"/></svg></span><span class="home-launch-name">GitHub</span></a></nav>
+        <nav class="home-launch" aria-label="Open your apps"><a class="home-launch-item" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="gmail"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7.5 8.5 6 8.5-6"/></svg></span><span class="home-launch-name">Email</span><span class="home-launch-count" id="home-launch-mail" hidden></span></a><a class="home-launch-item" href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="calendar"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><span class="home-launch-name">Calendar</span><span class="home-launch-count" id="home-launch-calendar" hidden></span></a><a class="home-launch-item" href="https://app.wiz.io/" target="_blank" rel="noopener noreferrer" data-launch="wiz"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 0 0 .6-8.96A6 6 0 0 0 6.34 11.5 3.75 3.75 0 0 0 7 19z"/></svg></span><span class="home-launch-name">Wiz</span></a><a class="home-launch-item" href="https://web.analysiscenter.veracode.com/" target="_blank" rel="noopener noreferrer" data-launch="veracode"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.6 2.9 8.1 7 10 4.1-1.9 7-5.400 7-10V6z"/><path d="m9 12 2.2 2.2L15 10.4"/></svg></span><span class="home-launch-name">Veracode</span></a><a class="home-launch-item" href="https://portal.azure.com/#view/Microsoft_Azure_Monitoring/AzureMonitoringBrowseBlade" target="_blank" rel="noopener noreferrer" data-launch="azuremonitor"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></span><span class="home-launch-name">Azure Monitor</span></a><a class="home-launch-item" href="https://github.com/" target="_blank" rel="noopener noreferrer" data-launch="github"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 3.5-11 7.8"/></svg></span><span class="home-launch-name">GitHub</span></a></nav>
         <div class="grid home-grid">
           <aside class="home-day" aria-label="Your day">
             <p class="home-zone" aria-hidden="true"><span>Today</span></p>
@@ -538,7 +436,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <div class="convo-head">
                 <span class="convo-avatar"><img id="convo-avatar" src="" alt="" onerror="this.style.display='none'"></span>
                 <div class="convo-who">
-                  <div class="convo-name" id="convo-name">Scylax</div>
+                  <div class="convo-name" id="convo-name">Atlas</div>
                   <div class="convo-state" id="convo-state">listening</div>
                 </div>
                 <button type="button" class="convo-end" id="convo-end" title="End the conversation">End</button>
@@ -556,7 +454,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         <!-- Workstreams: the long, scrolling lists live in one even row under the command
              row, so the avatar stays the centre of the page instead of a GitHub feed
              stretching the left column past the fold. -->
-        <button type="button" class="home-more" id="home-more" hidden aria-controls="home-deck"><span class="home-more-text">GitHub, knowledge &amp; results</span><span class="home-more-count" id="home-more-count" hidden></span><span class="home-more-arrow" aria-hidden="true">↓</span></button>
+        <button type="button" class="home-more" id="home-more" hidden aria-controls="home-deck" title="GitHub, knowledge &amp; results are below"><span class="home-more-text">GitHub, knowledge &amp; results</span><span class="home-more-count" id="home-more-count" hidden></span><span class="home-more-arrow" aria-hidden="true">↓</span></button>
         <div class="home-deck" id="home-deck">
           <p class="home-zone home-deck-zone" aria-hidden="true"><span>Workstreams</span></p>
           <section class="home-section home-github"><header class="home-section-head"><div><span class="home-eyebrow">SHIPPING WITH THE CREW</span><h2>On GitHub</h2></div><a class="home-text-button" id="home-github-link" href="https://github.com/" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a></header><div id="home-github" aria-live="polite"><p class="home-empty">Waiting for GitHub…</p></div></section>
@@ -819,7 +717,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <form method="dialog" class="cr-form" id="cr-form">
             <span class="cr-eyebrow">New specialist</span>
             <h2 class="cr-title" id="cr-dialog-title">Create a specialist</h2>
-            <p class="cr-form-sub">This makes a new Hermes profile. It starts with Scylax's model, keys and tools, and an identity written from what you enter here. You can change all of it afterwards in Agent setup.</p>
+            <p class="cr-form-sub">This makes a new Hermes profile. It starts with Atlas's model, keys and tools, and an identity written from what you enter here. You can change all of it afterwards in Agent setup.</p>
             <label class="cr-field"><span>Name</span><input id="cr-name" maxlength="48" required placeholder="e.g. Data Engineer" autocomplete="off"></label>
             <label class="cr-field"><span>Profile name</span><input id="cr-key" maxlength="32" placeholder="data-engineer" autocomplete="off" spellcheck="false"><small>Lowercase letters, numbers and dashes. This is the folder under ~/.hermes/profiles and can't be changed later.</small></label>
             <label class="cr-field"><span>What it does</span><input id="cr-role" maxlength="160" placeholder="Pipelines, warehouse models and data quality checks" autocomplete="off"></label>
@@ -1049,7 +947,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <form id="work-mission-form" class="wk-form" data-pane="mission" hidden>
             <label class="wk-field"><span>What outcome do you want?</span><textarea name="goal" rows="4" placeholder="e.g. Find the three best CRM options for a 5-person team" required maxlength="1000"></textarea></label>
             <fieldset class="wk-field"><legend>Lead agents <em>pick one or more</em></legend><div class="wk-pick" data-pick="workers"></div></fieldset>
-            <ol class="wk-flow" aria-label="How a mission runs"><li>Lead agents work</li><li>Scylax checks</li><li>Scylax sums up</li></ol>
+            <ol class="wk-flow" aria-label="How a mission runs"><li>Lead agents work</li><li>Atlas checks</li><li>Atlas sums up</li></ol>
             <footer class="wk-form-foot"><p class="wk-hint"></p><button class="wk-btn wk-primary">Create mission</button></footer>
             <p class="wk-form-msg" role="alert"></p>
           </form>
@@ -1374,7 +1272,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                 <div class="meter-label">Preview</div>
                 <div class="set-preview" id="set-preview">
                   <div class="set-preview-card">
-                    <span class="set-preview-kicker">Scylax · Chief of staff</span>
+                    <span class="set-preview-kicker">Atlas · Chief of staff</span>
                     <span class="set-preview-line">Routing 3 requests to the crew</span>
                     <span class="set-preview-track"><i></i></span>
                     <span class="set-preview-chip">online</span>
@@ -1421,11 +1319,17 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <div class="ctl-voice-sub">how Scylax listens and speaks</div>
           <div class="scenario-grid" id="scenario-grid"><!-- built by script.js --></div>
           <div class="scenario-foot" id="scenario-foot"></div>
+          <div class="voice-start" role="group" aria-labelledby="voice-start-label">
+            <div class="meter-label" id="voice-start-label">How you start talking</div>
+            <div class="voice-start-options">
+              <button type="button" class="voice-start-option" data-voice-start="name" aria-pressed="false"><strong>Call by name</strong><span>Say an agent's name and they answer. The mic listens while the app is open.</span></button>
+              <button type="button" class="voice-start-option" data-voice-start="click" aria-pressed="false"><strong>Click to talk</strong><span>Click an agent to speak to them. The mic stays off until you do.</span></button>
+            </div>
+          </div>
           <div class="voice-extra">
             <span>Local engine: Piper · Alan and three agent voices</span>
             <label>Local speech speed <input id="voice-speed" type="range" min="0.5" max="2" step="0.1"><span id="voice-speed-label"></span></label>
             <label class="voice-check"><input id="voice-auto-greet" type="checkbox"> Play greetings automatically</label>
-            <label class="voice-check"><input id="voice-always-listen" type="checkbox"> Always listen for "Hey" and an agent's name while the app is open</label>
             <label>Speech input <select id="voice-input-mode"><option value="browser">Browser</option><option value="studio">ElevenLabs</option><option value="google">Google Cloud</option></select></label>
             <label>Interaction <select id="voice-interaction"><option value="manual">Manual push to talk</option><option value="hands_free">Hands free</option></select></label>
           </div>
@@ -1523,13 +1427,13 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <dl class="set-rows">
                 <div class="set-row"><dt>Owner</dt><dd><span id="set-ws-owner">—</span><small>Read from the first line of <code>~/.hermes/memories/USER.md</code>. Edit that file to change it.</small></dd></div>
                 <div class="set-row"><dt>Address</dt><dd><span id="set-ws-address">—</span><small id="set-ws-reach"></small></dd></div>
-                <div class="set-row"><dt>Crew</dt><dd><span>Scylax, DEV, RESEARCH, ASSISTANT</span><small>Each agent is its own Hermes profile.</small></dd></div>
+                <div class="set-row"><dt>Crew</dt><dd><span>Atlas, DEV, RESEARCH, ASSISTANT</span><small>Each agent is its own Hermes profile.</small></dd></div>
               </dl>
             </section>
 
             <section class="set-panel" data-set-panel="crew-archive" hidden>
               <header class="set-panel-head"><h2>Manage your crew.</h2><span class="set-scope">Workspace</span></header>
-              <p class="set-panel-sub">Disable and archive agents to remove them from the active crew and Telegram route. Scylax always stays active. Restore them within 30 days; after that, their saved profiles and conversations are permanently deleted.</p>
+              <p class="set-panel-sub">Disable and archive agents to remove them from the active crew and Telegram route. Atlas always stays active. Restore them within 30 days; after that, their saved profiles and conversations are permanently deleted.</p>
               <div id="crew-archive-root" aria-live="polite"><p class="set-panel-sub">Loading crew…</p></div>
             </section>
 
@@ -1735,7 +1639,7 @@ loudness, so one agent is not a whisper and the next a shout; without it they pl
 Four agents, each a separate Hermes profile with its own memory, its own workspace and its own
 Telegram channel. They do not share context, and that is deliberate.
 
-- **Scylax** — Chief of Staff. Routes work, verifies it, reports back. Never does a specialist's
+- **Atlas** — Chief of Staff. Routes work, verifies it, reports back. Never does a specialist's
   job when one of them owns it.
 - **DEV** — Engineering. Builds and maintains this dashboard, the server and the crew's tools.
 - **RESEARCH** — Intelligence. Finds things out from live sources, and says when a source is thin
@@ -1745,7 +1649,7 @@ Telegram channel. They do not share context, and that is deliberate.
 
 &gt; Each agent has its own topic in your Telegram group, so the whole crew is reachable from your
 &gt; phone without this dashboard. A message in DEV's topic runs as the real DEV, with its own memory
-&gt; and its own tools — not Scylax wearing a costume.
+&gt; and its own tools — not Atlas wearing a costume.
 
 ## Where things live
 
@@ -1779,7 +1683,7 @@ tunnel yourself. There is no password, so that unreachability is the protection.
 &gt; `ps aux | grep tailscaled`. If you see `--tun=userspace-networking` and other people are on
 &gt; your tailnet, treat the dashboard as reachable by them.
 
-&gt; Your mail and calendar are reachable by Scylax and ASSISTANT only. DEV and RESEARCH are blocked
+&gt; Your mail and calendar are reachable by Atlas and ASSISTANT only. DEV and RESEARCH are blocked
 &gt; at the tool-call layer, not merely instructed to stay away — an agent with a terminal that has
 &gt; only been TOLD not to read your mail will eventually find another way, and believe it is being
 &gt; helpful.
@@ -1806,7 +1710,7 @@ the globe or the spacebar instead of tapping when you need to think mid-sentence
 
 **A Telegram topic answers as the wrong agent.** Nearly always one of three things: the thread id
 in the routing map does not match that topic, multi-profile mode is off, or the gateway was not
-restarted after the routing changed. Ask Scylax to audit the routing rather than guessing.
+restarted after the routing changed. Ask Atlas to audit the routing rather than guessing.
 
 **Every figure shows a dash.** Work outward: is the server running, does it answer when asked
 directly, is the browser console clean, is the page actually reaching the endpoint.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds "My Personal Assistant.app" and a versioned zip + manifest under macos/build/.
+# Builds "SCYLAX - AI Security Dashboard.app" and a versioned zip + manifest under macos/build/.
 #
 # Signing: uses MPA_CODESIGN_IDENTITY when set. Otherwise picks the first
 # "Apple Development" identity, or falls back to an ad-hoc signature. Notarization is
@@ -8,7 +8,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
-APP_NAME="My Personal Assistant"
+APP_NAME="SCYLAX - AI Security Dashboard"
 BIN_NAME="MyPersonalAssistant"
 BUNDLE_ID="local.mypersonalassistant.app"
 VERSION="$(tr -d '[:space:]' < "$HERE/VERSION")"
@@ -59,9 +59,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>My Personal Assistant uses the microphone for voice conversations in the assistant.</string>
+    <string>SCYLAX uses the microphone for voice conversations in the assistant.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>My Personal Assistant turns what you say into text so the assistant can answer you.</string>
+    <string>SCYLAX turns what you say into text so the assistant can answer you.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key><true/>

@@ -95,7 +95,7 @@ struct MenuBarContent: View {
             NSWorkspace.shared.activateFileViewerSelecting([AppPaths.backendLog])
         }
         Divider()
-        Button("Quit My Personal Assistant") { NSApp.terminate(nil) }
+        Button("Quit \(AppPaths.displayName)") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 

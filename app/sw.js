@@ -1,4 +1,4 @@
-/* Scylax Mission Control service worker.
+/* SCYLAX - AI Security Dashboard service worker.
    It deliberately caches NOTHING the app reads. The server marks markup, script and style
    no-store so an edit shows on the next reload, and every /api/ answer is live; a worker that
    cached either would quietly serve yesterday's dashboard. Its only jobs are to make the app
@@ -21,7 +21,7 @@ self.addEventListener('activate', event => {
 
 const offlinePage = () => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090C14"><title>Scylax · Offline</title>
+<meta name="theme-color" content="#090C14"><title>SCYLAX · Offline</title>
 <style>
   :root{color-scheme:dark}
   body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#090C14;color:#E8EDF5;
@@ -35,7 +35,7 @@ const offlinePage = () => new Response(`<!doctype html><html lang="en"><head><me
          background:rgba(213,179,123,.12);color:#E8EDF5;font:500 14px inherit;cursor:pointer}
 </style></head><body><main>
 <img src="${ICON}" alt="">
-<h1>Mission Control is out of reach</h1>
+<h1>SCYLAX is out of reach</h1>
 <p>This device can't reach your Scylax server right now. Check your connection, then try again.</p>
 <button onclick="location.reload()">Try again</button>
 </main></body></html>`, {status: 503, headers: {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'}});

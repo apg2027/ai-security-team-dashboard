@@ -178,15 +178,14 @@ const pillClass = (state) => ({
 (function bootOverlay() {
   const boot = document.getElementById("boot");
   if (!boot) return;
-  const finish = () => boot.remove();
+  const finish = () => { boot.querySelector("video")?.pause(); boot.remove(); };
   // Switched off in Control? Do not wait out the timeline - take it out now, before it
   // paints a frame. The class is set by the inline script at the top of the body.
   if (document.documentElement.classList.contains("m-no-boot") ||
       document.documentElement.classList.contains("m-off")) { finish(); return; }
-  // MUST outlast the CSS. The sequence runs 0 -> 4.60s and then dissolves over 700ms, so
-  // it finishes at 5.30s. Removing the node earlier would cut the animation off mid-fade,
-  // which is exactly what a 2050ms timeout did when the boot was shorter.
-  setTimeout(finish, 5350);
+  // The splash video ends and removes itself (the script after #boot in index.html). This is only
+  // the backstop, so it must outlast the video: 10s of it, 700ms of fade, and time to load.
+  setTimeout(finish, 20000);
   // A click or key still skips it - nobody should be held hostage by an animation.
   window.addEventListener("click", finish, { once: true });
   window.addEventListener("keydown", finish, { once: true });
@@ -1508,7 +1507,7 @@ let HOME_AGENT = "default";
 
 function homeAgentName() {
   const c = CREW.find((x) => x.key === HOME_AGENT);
-  return c ? c.name : "Scylax";
+  return c ? c.name : "Atlas";
 }
 
 function setHomeAgent(key, { greet = true, alwaysGreet = false } = {}) {
@@ -1541,7 +1540,7 @@ fetch("/api/owner", { cache: "no-store" })
   .catch(() => {});
 
 const GREETINGS = {
-  default:   (n) => `${n}Scylax here. What do you need?`,
+  default:   (n) => `${n}Atlas here. What do you need?`,
   dev:       (n) => `${n}DEV here. What are we building?`,
   research:  (n) => `${n}RESEARCH here. What should I look into?`,
   assistant: (n) => `${n}ASSISTANT here. What can I take off your plate?`,
@@ -2245,14 +2244,14 @@ function vsBeginTurn(keepReply) {
   VS.open = true;
   VS.said = "how is the crew doing";
   VS.reply = demo === "long"
-    ? "All four are healthy. Scylax has handled thirty-one events today, mostly your own voice "
+    ? "All four are healthy. Atlas has handled thirty-one events today, mostly your own voice "
     + "turns and the messaging thread. RESEARCH ran five, including the research sweep you asked "
     + "for this morning, which finished cleanly and is in the library. DEV and ASSISTANT have one "
     + "apiece and have been idle since. Nothing has failed and nothing is blocked. Disk is at "
     + "two percent and memory at eleven, so the machine is barely breathing. The only thing I "
     + "would flag is that the gateway heartbeat is over an hour old, which is normal for a "
     + "quiet day but worth knowing."
-    : "The crew is quiet: Scylax has run 31 events today, RESEARCH 5, DEV and ASSISTANT one each. "
+    : "The crew is quiet: Atlas has run 31 events today, RESEARCH 5, DEV and ASSISTANT one each. "
     + "Nothing has failed.";
   VS.state = "tap the globe to talk again";
   VS.cls = "";
@@ -2339,8 +2338,11 @@ function renderVoiceSettings() {
   const interaction = document.getElementById("voice-interaction");
   if (speed) { speed.value = VOICE_CFG.speed || 1; if (speedLabel) speedLabel.textContent = Number(speed.value).toFixed(1) + "×"; }
   if (auto) auto.checked = !!VOICE_CFG.auto_greet;
-  const alwaysListen = document.getElementById("voice-always-listen");
-  if (alwaysListen) alwaysListen.checked = !!VOICE_CFG.always_listen;
+  document.querySelectorAll?.("[data-voice-start]")?.forEach((option) => {
+    const chosen = (option.dataset.voiceStart === "name") === !!VOICE_CFG.always_listen;
+    option.classList.toggle("active", chosen);
+    option.setAttribute("aria-pressed", String(chosen));
+  });
   if (interaction) interaction.value = VOICE_CFG.interaction_mode || "manual";
   const localEngine = document.getElementById("voice-local-engine");
   if (localEngine) localEngine.value = VOICE_CFG.local_engine || "kokoro";
@@ -2415,7 +2417,9 @@ document.getElementById("voice-speed")?.addEventListener("input", event => {
 });
 document.getElementById("voice-speed")?.addEventListener("change", event => saveVoicePreference({speed:Number(event.target.value)}).catch(e => toast(e.message, "bad")));
 document.getElementById("voice-auto-greet")?.addEventListener("change", event => saveVoicePreference({auto_greet:event.target.checked}).catch(e => toast(e.message, "bad")));
-document.getElementById("voice-always-listen")?.addEventListener("change", event => saveVoicePreference({always_listen:event.target.checked}).catch(e => toast(e.message, "bad")));
+document.querySelectorAll?.("[data-voice-start]")?.forEach((option) => option.addEventListener("click", () => {
+  saveVoicePreference({ always_listen: option.dataset.voiceStart === "name" }).catch((e) => toast(e.message, "bad"));
+}));
 document.getElementById("voice-interaction")?.addEventListener("change", event => saveVoicePreference({interaction_mode:event.target.value}).catch(e => toast(e.message, "bad")));
 document.getElementById("voice-cast")?.addEventListener("change", event => {
   const input = event.target.closest("[data-cast-agent]"); if (!input) return;
@@ -3878,6 +3882,10 @@ function gatewayStatus(gateway = {}) {
     return { level: "healthy", text: "Local",
       detail: "Running on this Mac. Telegram and scheduled jobs need a Hermes gateway, which this app does not run." };
   }
+  if (gateway.local_only) {
+    return { level: "healthy", text: "Gateway off by design",
+      detail: "This local test copy runs without a gateway. Typed chat and voice still work." };
+  }
   if (gateway.state !== "running") {
     return { level: "down", text: "Gateway down", detail: "Gateway is not running." };
   }
@@ -4266,7 +4274,7 @@ document.addEventListener("submit", function (e) {
    crew list becomes cards in each agent's colour. */
 let DOCS_LOADED = false;
 const DOCS_CREW = {
-  Scylax:    { accent: "#D5B37B", icon: "M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM3 22a9 9 0 0 1 18 0" },
+  Atlas:     { accent: "#D5B37B", icon: "M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM3 22a9 9 0 0 1 18 0" },
   DEV:       { accent: "#72D7FF", icon: "m8 6-6 6 6 6M16 6l6 6-6 6" },
   RESEARCH:  { accent: "#9BE8B0", icon: "M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM21 21l-4.35-4.35" },
   ASSISTANT: { accent: "#C9A6FF", icon: "M4 5h16v14H4zM4 6l8 6 8-6" },
@@ -5281,7 +5289,7 @@ function modelsSet(agent, provider, model, done) {
   }).then((r) => r.json()).then((res) => {
     if (res.ok) {
       delete MODELS.pick[agent];        // stop overriding: follow what the agent actually is
-      toast(`${agent === "default" ? "Scylax" : agent.toUpperCase()} now runs on ${model}`);
+      toast(`${agent === "default" ? "Atlas" : agent.toUpperCase()} now runs on ${model}`);
       if (done) done(true);
     } else {
       toast(res.error || "could not change the model", "bad");

@@ -33,6 +33,8 @@
   }
   function show() {
     if (dialog.open) return;
+    // A modal dialog sits above everything, the splash included, so wait for the splash to finish.
+    if (document.getElementById('boot')) { setTimeout(show, 400); return; }
     returnFocus = document.activeElement;
     dialog.showModal();
     dialog.querySelector('[data-approval-close]').focus();
@@ -51,7 +53,7 @@
     const fields = Object.entries(row.arguments || {}).map(([key, value]) =>
       `<dt>${E(key.replaceAll('_', ' '))}</dt><dd>${E(value === null ? 'Not set' : typeof value === 'object' ? JSON.stringify(value, null, 2) : value)}</dd>`).join('');
     return `<article class="approval-card" data-approval-card="${E(row.id)}"><h4>${E(row.summary)}</h4>` +
-      `<small class="approval-card-meta">${E(row.provider)} · ${E(row.profile === 'operator' ? 'You' : row.profile === 'default' ? 'Scylax' : row.profile.toUpperCase())} · ${E(new Date(row.created * 1000).toLocaleString())}</small>` +
+      `<small class="approval-card-meta">${E(row.provider)} · ${E(row.profile === 'operator' ? 'You' : row.profile === 'default' ? 'Atlas' : row.profile.toUpperCase())} · ${E(new Date(row.created * 1000).toLocaleString())}</small>` +
       `<dl>${fields}</dl><details><summary>Request details</summary><pre>${E(JSON.stringify(row.arguments || {}, null, 2))}</pre></details>` +
       `<div class="approval-card-actions"><button type="button" data-action-approve="${E(row.id)}" ${deciding.has('action:' + row.id) ? 'disabled' : ''}>Approve &amp; run</button><button type="button" class="approval-deny" data-action-reject="${E(row.id)}" ${deciding.has('action:' + row.id) ? 'disabled' : ''}>Reject</button></div></article>`;
   }

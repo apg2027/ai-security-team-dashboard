@@ -23,7 +23,7 @@
     return [owner(task.assignee), task.status || 'todo', date ? 'Due ' + new Date(date).toLocaleDateString([], {month:'short',day:'numeric'}) : ''].filter(Boolean).join(' · ');
   }
   function taskRow(task, n, badge = '') {
-    return `<button type="button" class="home-item" data-home-task="${escape(task.id)}">${n ? `<span class="home-number">0${n}</span>` : ''}<span class="home-item-main">${badge ? `<span class="home-badge">${escape(badge)}</span>` : ''}<span class="home-item-title">${escape(task.title || task.id)}</span><span class="home-item-meta">${escape(taskMeta(task))}</span></span><span class="home-item-arrow" aria-hidden="true">↗</span></button>`;
+    return `<button type="button" class="home-item" data-home-task="${escape(task.id)}">${n ? `<span class="home-number">0${n}</span>` : ''}<span class="home-item-main">${badge ? `<span class="home-badge"${badge === 'Needs unblocking' ? ' data-tone="bad"' : ''}>${escape(badge)}</span>` : ''}<span class="home-item-title">${escape(task.title || task.id)}</span><span class="home-item-meta">${escape(taskMeta(task))}</span></span><span class="home-item-arrow" aria-hidden="true">↗</span></button>`;
   }
   function ageText(minutes) {
     if (typeof minutes !== 'number') return '';
@@ -300,7 +300,7 @@
     html('home-attention', (workError ? empty(workError) : '') + visibleReviews.slice(0,5).map(t =>
       homeDismissRow(taskRow(t, null, t.status === 'blocked' ? 'Needs unblocking' : 'Ready for review'), taskDismissKey(t), t.title || t.id)).join('') +
       visibleAlerts.slice(0,2).map(a => {
-        const row = `<button type="button" class="home-item" data-home-action="alerts"><span class="home-item-main"><span class="home-badge">System alert</span><span class="home-item-title">${escape(a.text || a.title || 'System alert')}</span><span class="home-item-meta">Open alerts ↗</span></span></button>`;
+        const row = `<button type="button" class="home-item" data-home-action="alerts"><span class="home-item-main"><span class="home-badge" data-tone="info">System alert</span><span class="home-item-title">${escape(a.text || a.title || 'System alert')}</span><span class="home-item-meta">Open alerts ↗</span></span></button>`;
         return homeDismissRow(row, alertDismissKey(a), a.text || a.title || 'system alert');
       }).join('') +
       (!visibleReviews.length && !visibleAlerts.length ? empty(attentionEmpty) : ''));
@@ -502,4 +502,19 @@
       {rootMargin: '0px 0px -60px 0px'}).observe(deck);
     more.addEventListener('click', () => deck.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}));
   }
+
+  // Card spotlight: home.css paints a soft glow at --mx / --my on the card under the pointer.
+  // Mouse only - a finger has no hover, and one write per frame keeps it off the layout path.
+  let spotlightFrame = 0;
+  root.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || spotlightFrame) return;
+    const card = event.target.closest?.('.home-section');
+    if (!card) return;
+    spotlightFrame = requestAnimationFrame(() => {
+      spotlightFrame = 0;
+      const box = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${event.clientX - box.left}px`);
+      card.style.setProperty('--my', `${event.clientY - box.top}px`);
+    });
+  }, {passive: true});
 })();
