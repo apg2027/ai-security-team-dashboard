@@ -491,7 +491,7 @@ body {
 .chip.builds.failing .chip-dot { animation: chip-loading-dot 1.2s ease-in-out infinite; }
 
 /* ---------- 9. Boot overlay: splash.mp4 ----------
-   The video fills the window. #boot gets .bt-leave from the script after it in index.html when the
+   The overlay fills the window. #boot gets .bt-leave from the script after it in index.html when the
    video is about to end, and dissolves over 700ms; the same script removes it afterwards. */
 #boot {
   pointer-events: none;
@@ -499,13 +499,11 @@ body {
   inset: 0;
   z-index: 2147483000;   /* over everything, including the floating Talk / Chat dock */
   overflow: hidden;
-  background: #0f151b;   /* the video's own edge colour, for the bars when a tall window shows it whole */
+  background: #0f151b;
   color: #fff;
 }
 #boot.bt-leave { animation: boot-out 700ms cubic-bezier(0.45, 0, 0.55, 1) forwards; }
-#boot .bt-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
-/* A tall window would crop the logo away, so it shows the whole picture instead. */
-@media (max-aspect-ratio: 1/1) { #boot .bt-video { object-fit: contain; } }
+#boot .bt-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
 #boot .bt-skip {
   position: absolute; left: 0; right: 0; bottom: 28px; text-align: center;
   font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase;
