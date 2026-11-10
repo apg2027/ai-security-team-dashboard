@@ -68,6 +68,11 @@ class LibraryTests(unittest.TestCase):
             row["obsidian"]["paused"] = True
             self.assertEqual(server.vault_brief(atlas), "")
 
+    def test_the_reply_is_the_last_box_not_the_plan_before_a_tool_call(self):
+        raw = ("↻ Resumed session x\n╭─ ⚕ Hermes ─╮\n[Agent]: Step 1 of 1 - Searching\n╰────╯\n"
+               "╭─ ⚕ Hermes ─╮\nFound 3 notes.\n╰────╯\nResume this session with:\n")
+        self.assertEqual(server.strip_cli_framing(raw), "Found 3 notes.")
+
     def test_delete_moves_the_document_aside_with_a_timestamp(self):
         first = server.soft_delete_doc("you", self.write("you", "plan.md", "first"))
         second = server.soft_delete_doc("you", self.write("you", "plan.md", "second"))

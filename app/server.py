@@ -2576,12 +2576,16 @@ def strip_cli_framing(raw):
         ╰─────────────────╯
     so the box is the primary parse. The line-filter below it is the fallback
     for any output that arrives without one.
+
+    A model that writes a line before calling a tool ("Step 1 of 1 - Searching…")
+    gets that line printed in a box of its own ahead of the answer's box, so the
+    LAST box is the answer; taking the first returned only the agent's plan.
     """
     text = (raw or "").replace("\r", "")
     lines = text.split("\n")
 
     top = next(
-        (i for i, line in enumerate(lines) if line.lstrip().startswith("╭")), None
+        (i for i in range(len(lines) - 1, -1, -1) if lines[i].lstrip().startswith("╭")), None
     )
     if top is not None:
         end = next(
@@ -3223,6 +3227,10 @@ def run_agent_turn(member, text, route_out=None):
         library = _with_library(member)
         if library:
             env["HERMES_EPHEMERAL_SYSTEM_PROMPT"] = library
+        # Same stall retry as the streaming path: Hermes otherwise waits 180 s on a silent Gemini stream, which
+        # used most of CHAT_TIMEOUT_SECONDS and left no time for the retry that usually answers quickly.
+        import voice_runtime
+        env["HERMES_STREAM_STALE_TIMEOUT"] = voice_runtime.STALL_RETRY_SECONDS
         completed = subprocess.run(
             command,
             capture_output=True,
