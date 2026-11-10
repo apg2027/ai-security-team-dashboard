@@ -2437,6 +2437,25 @@ def session_uses_profile_model(member, session_id):
         return True  # Preserve the existing session when its metadata is unreadable.
 
 
+def session_has_current_identity(member, session_id):
+    """Whether a session started after this agent's SOUL.md last changed.
+
+    Hermes freezes the system prompt when a session starts, so an older session keeps answering
+    with the identity it began with. Starting a new session keeps the older conversation intact.
+    """
+    try:
+        changed = (Path(member["home"]) / "SOUL.md").stat().st_mtime
+        with ro_connect(Path(member["home"]) / "state.db") as conn:
+            row = conn.execute("SELECT started_at FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        return not row or not row["started_at"] or row["started_at"] >= changed
+    except (OSError, TypeError, sqlite3.Error):
+        return True  # Preserve the existing session when either side is unreadable.
+
+
+def session_can_resume(member, session_id):
+    return session_uses_profile_model(member, session_id) and session_has_current_identity(member, session_id)
+
+
 def chat_history(member):
     """That agent's newest conversation, in the shape the page reads.
 
@@ -3118,7 +3137,7 @@ def run_agent_turn(member, text, route_out=None):
     and appends to the same session.
     """
     session_id, _ = newest_session(member)
-    if session_id and not session_uses_profile_model(member, session_id):
+    if session_id and not session_can_resume(member, session_id):
         session_id = None
     route = _jev_route_for(member, session_id, text)
     if route_out is not None and route:
@@ -3274,7 +3293,7 @@ def stream_agent_turn(member, text):
     import voice_runtime
     session_id, _ = newest_session(member)
     key = _voice_api_key(member)
-    if not key or not session_id or not session_uses_profile_model(member, session_id):
+    if not key or not session_id or not session_can_resume(member, session_id):
         yield from _stream_cli_agent_turn(member, text)
         return
     route = _jev_route_for(member, session_id, text)
@@ -3316,7 +3335,7 @@ def _stream_cli_agent_turn(member, text, prepared=None):
     import voice_runtime
     if prepared is None:
         session_id, _ = newest_session(member)
-        if session_id and not session_uses_profile_model(member, session_id):
+        if session_id and not session_can_resume(member, session_id):
             session_id = None
         route = _jev_route_for(member, session_id, text)
     else:

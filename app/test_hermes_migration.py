@@ -36,6 +36,30 @@ class CandidateModelTests(unittest.TestCase):
                 self.assertEqual(conn.execute("SELECT model FROM sessions WHERE id='prior-session'").fetchone()[0],
                                  "gpt-5.6-sol")
 
+    def test_identity_change_starts_new_conversation_and_preserves_old_row(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            soul = home / "SOUL.md"
+            soul.write_text("Your name is Dev.", encoding="utf-8")
+            with sqlite3.connect(home / "state.db") as conn:
+                conn.execute("CREATE TABLE sessions (id TEXT PRIMARY KEY, model TEXT, model_config TEXT, started_at REAL)")
+                conn.execute("INSERT INTO sessions VALUES ('prior-session', NULL, NULL, 100)")
+            member = {"key": "dev", "name": "DEV", "home": home}
+            completed = subprocess.CompletedProcess([], 1, "", "simulated failure")
+
+            def command_when_soul_changed_at(moment):
+                os.utime(soul, (moment, moment))
+                with (mock.patch.object(server, "newest_session", return_value=("prior-session", "cli")),
+                      mock.patch.object(server, "_jev_route_for", return_value=None),
+                      mock.patch.object(server.subprocess, "run", return_value=completed) as run):
+                    server.run_agent_turn(member, "hello")
+                return run.call_args.args[0]
+
+            self.assertNotIn("--resume", command_when_soul_changed_at(200))
+            self.assertIn("--resume", command_when_soul_changed_at(50))
+            with sqlite3.connect(home / "state.db") as conn:
+                self.assertEqual(conn.execute("SELECT count(*) FROM sessions").fetchone()[0], 1)
+
     def test_dashboard_oneshot_session_is_remembered(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
