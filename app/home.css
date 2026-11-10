@@ -382,27 +382,13 @@ body.convo-open .home-attention { visibility: hidden; }
 
 /* The dark Midnight Home borrows graphite, cyan light and circuit traces from the intro. */
 .home-circuit { display: none; }
-html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) {
-  --home-splash-cyan: #78e4f3;
-  --home-splash-graphite: #0b1115;
-}
 html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .app:has(.view[data-view="home"]:not([hidden])) {
-  background: var(--home-splash-graphite);
+  background: var(--scylax-graphite);
 }
-html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .app:has(.view[data-view="home"]:not([hidden])) .topbar {
-  background: color-mix(in srgb, var(--home-splash-graphite) 93%, transparent);
-  border-bottom-color: color-mix(in srgb, var(--home-splash-cyan) 19%, transparent);
-}
-html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .nav-tab[data-nav="home"].active {
-  color: #e7f5f7;
-  background: color-mix(in srgb, var(--home-splash-cyan) 12%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--home-splash-cyan) 30%, transparent);
-}
-html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .nav-tab[data-nav="home"].active svg { color: var(--home-splash-cyan); }
 html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .home-page {
-  --home-accent: var(--home-splash-cyan);
-  --hud: var(--home-splash-cyan);
-  --background: var(--home-splash-graphite);
+  --home-accent: var(--scylax-cyan);
+  --hud: var(--scylax-cyan);
+  --background: var(--scylax-graphite);
   --foreground: #edf6f8;
   --hud-dim: #a7bbc2;
   --home-card-line: #293d46;

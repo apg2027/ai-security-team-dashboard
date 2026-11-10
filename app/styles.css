@@ -4114,6 +4114,87 @@ html.is-standalone button, html.is-standalone a, html.is-standalone .chip { -web
   button.nav-tab { padding: 8px 9px; }
 }
 @media (min-width: 821px) and (max-width: 980px) {
-  .brand-name { display: none; }
   button.nav-tab { font-size: 12.5px; padding: 8px 8px; }
+}
+
+/* ---------- Splash wordmark and shared navigation ---------- */
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) {
+  --scylax-cyan: #78e4f3;
+  --scylax-graphite: #0b1115;
+}
+.topbar {
+  --chrome-accent: var(--scylax-cyan, var(--hud));
+  --chrome-surface: var(--scylax-graphite, var(--background));
+  --chrome-line: color-mix(in srgb, var(--chrome-accent) 25%, var(--chrome-surface));
+  --chrome-raised: color-mix(in srgb, var(--chrome-surface) 94%, var(--foreground));
+  background: var(--chrome-surface);
+  border-bottom-color: var(--chrome-line);
+}
+.topbar .brand-icon {
+  flex: none;
+  box-shadow: 0 0 0 1px var(--chrome-line), 0 0 16px color-mix(in srgb, var(--chrome-accent) 15%, transparent);
+}
+.brand-name { display: grid; gap: 3px; color: var(--foreground); text-transform: uppercase; }
+.brand-wordmark {
+  font: 400 1.35rem/1 var(--font-display);
+  letter-spacing: .12em;
+}
+.brand-descriptor {
+  font: 600 .625rem/1.15 var(--font-display);
+  letter-spacing: .14em;
+  color: color-mix(in srgb, var(--foreground) 75%, var(--chrome-surface));
+}
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .brand-wordmark {
+  color: #88afb6;
+  -webkit-text-stroke: .45px #dcfaff;
+  text-shadow: 0 0 13px rgb(120 228 243 / .38);
+}
+.topbar .brand-sub {
+  color: color-mix(in srgb, var(--foreground) 62%, var(--chrome-surface));
+  letter-spacing: .1em;
+}
+.topbar button.nav-tab, .topbar .nav-tools-item {
+  font-family: var(--font-display);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: .015em;
+  color: color-mix(in srgb, var(--foreground) 75%, var(--chrome-surface));
+}
+.topbar button.nav-tab { border-radius: 7px; }
+.topbar button.nav-tab:hover, .topbar .nav-tools-item:hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--chrome-accent) 9%, var(--chrome-surface));
+}
+.topbar button.nav-tab:is(.active, [aria-expanded="true"]) {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--chrome-accent) 13%, var(--chrome-surface));
+  border-color: var(--chrome-line);
+  box-shadow: inset 0 0 0 1px var(--chrome-line), inset 0 -2px 0 var(--chrome-accent);
+}
+.topbar .nav-tab svg { color: currentColor; stroke-width: 1.6; }
+.topbar .nav-tab:is(.active, [aria-expanded="true"]) svg { color: var(--chrome-accent); opacity: 1; }
+.topbar .nav-tools-toggle[aria-expanded="true"] { color: var(--chrome-accent); }
+.topbar :is(.nav-tab, .nav-tools-toggle, .nav-tools-item, .nav-burger):focus-visible {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: 2px;
+}
+@media (min-width: 821px) {
+  .topbar .nav-tabs, .topbar .nav-tools-menu {
+    border-color: var(--chrome-line);
+    border-radius: 11px;
+    background: linear-gradient(155deg, var(--chrome-raised), var(--chrome-surface));
+  }
+}
+@media (min-width: 821px) and (max-width: 980px) {
+  .topbar button.nav-tab { padding-inline: 7px; }
+  .brand-wordmark { font-size: 1.2rem; }
+}
+@media (max-width: 820px) {
+  .topbar .nav-tabs { background: var(--chrome-surface); border-left-color: var(--chrome-line); }
+  .topbar .nav-tools-menu { border-left-color: var(--chrome-line); }
+  .topbar button.nav-tab { font-size: .875rem; }
+  .topbar button.nav-tab:is(.active, [aria-expanded="true"]) { box-shadow: inset 2px 0 0 var(--chrome-accent); }
+  .topbar .nav-burger { border-color: var(--chrome-line); }
+  .topbar .nav-burger span { background: var(--chrome-accent); }
+  .brand-wordmark { font-size: 1.2rem; }
 }

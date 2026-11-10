@@ -101,19 +101,19 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <img src="/logo.png" width="36" height="36" alt="" />
         </div>
         <div>
-          <div class="hud-serif brand-name">Scylax Central Command</div>
+          <div class="brand-name"><span class="brand-wordmark">Scylax</span> <span class="brand-descriptor">Central Command</span></div>
           <div class="hud-mono brand-sub" data-live="brand-sub">Mission Control</div>
         </div>
       </div>
 
       <!-- Phone navigation. The same buttons serve both layouts - on a narrow screen CSS
-           turns this element into a slide-in drawer rather than a pill strip, so there is one
+           turns this element into a slide-in drawer, so there is one
            set of controls and one set of handlers, and nothing can drift between them. -->
       <button type="button" class="nav-burger" id="nav-burger"
               aria-label="Open navigation" aria-expanded="false" aria-controls="nav-tabs">
         <span></span><span></span><span></span>
       </button>
-      <nav class="nav-tabs" id="nav-tabs">
+      <nav class="nav-tabs" id="nav-tabs" aria-label="Main navigation">
         <button type="button" class="nav-tab active" data-nav="home">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
           Home
