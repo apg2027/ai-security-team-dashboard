@@ -100,6 +100,7 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 
 /* ---------- Quick launch: opens each service in its app where possible (see links.js). ---------- */
 .home-launch {
+  position: relative; z-index: 12;   /* above .grid (z 10) so an open dropdown is never painted under the cards */
   display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px;
   margin: 0 0 clamp(1.25rem, 1.8vw, 1.9rem); padding: 4px;
   background: var(--home-card-bg); border: 1px solid var(--home-card-line); border-radius: var(--home-radius);
@@ -112,8 +113,8 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
   color: var(--foreground); text-decoration: none; font: 500 var(--fs-sm)/1.2 var(--font-sans);
   transition: border-color .2s, background .2s, transform .2s var(--home-ease), box-shadow .2s;
 }
-.home-launch-item + .home-launch-item::before {
-  content: ""; position: absolute; inset: 24% auto 24% -3px; width: 1px; background: var(--home-card-line);
+.home-launch > * + *::before {
+  content: ""; position: absolute; inset: 24% auto 24% -3px; width: 1px; background: var(--home-card-line); pointer-events: none;
 }
 .home-launch-item:hover { border-color: var(--home-card-line-hi); background: var(--home-tile); }
 .home-launch-item:focus-visible { outline: 2px solid var(--home-accent); outline-offset: 2px; }
@@ -124,7 +125,37 @@ body:has(.view[data-view="home"]:not([hidden])) #city { opacity: .08; }
 }
 .home-launch-glyph svg { width: 18px; height: 18px; stroke-width: 1.6; }
 .home-launch-item:is(:hover,:focus-visible) .home-launch-glyph { color: var(--foreground); }
-.home-launch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-launch-name { min-width: 0; line-height: 1.25; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* Tiles that are buttons (Kanban Board opens a page in the app; Security Tools and Comms Channels
+   open a menu) look and size exactly like the link tiles. */
+button.home-launch-item { width: 100%; text-align: left; cursor: pointer; appearance: none; -webkit-appearance: none; font-family: var(--font-sans); }
+.home-launch-group { position: relative; display: grid; min-width: 0; }
+.home-launch-group.open { z-index: 30; }
+.home-launch-group.open > .home-launch-trigger { border-color: var(--home-card-line-hi); background: var(--home-tile); }
+.home-launch-group.open .home-launch-glyph { color: var(--foreground); }
+.home-launch-caret { flex: none; margin-left: auto; color: var(--hud-dim); transition: transform .2s var(--home-ease), color .2s; }
+.home-launch-group.open .home-launch-caret { transform: rotate(180deg); color: var(--home-accent); }
+.home-launch-menu {
+  position: absolute; z-index: 30; top: calc(100% + 8px); left: 0; min-width: max(100%, 236px); padding: 6px;
+  border: 1px solid var(--home-card-line); border-radius: 16px;
+  background: color-mix(in srgb, var(--background) 95%, var(--foreground));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 9%, transparent), 0 30px 60px -20px rgb(0 0 0 / .8);
+  transform-origin: 20% 0; animation: home-menu-in .16s var(--home-ease) both;
+}
+.home-launch-menu[hidden] { display: none; }
+[data-launch-group="comms"] .home-launch-menu { left: auto; right: 0; transform-origin: 80% 0; }
+.home-launch-menu-title { margin: 0; padding: .55rem .75rem .4rem; font: 600 var(--fs-2xs)/1.3 var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--hud-dim); }
+.home-launch-menu-item {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .65rem .75rem; border-radius: 11px;
+  color: var(--foreground); text-decoration: none; font: 500 var(--fs-md)/1.3 var(--font-sans);
+  transition: background .15s, color .15s;
+}
+.home-launch-menu-item > span:last-child { color: var(--hud-dim); font-size: var(--fs-sm); transition: color .15s, transform .2s var(--home-ease); }
+.home-launch-menu-item:hover, .home-launch-menu-item:focus-visible { background: color-mix(in srgb, var(--foreground) 7%, transparent); outline: none; }
+.home-launch-menu-item:hover > span:last-child, .home-launch-menu-item:focus-visible > span:last-child { color: var(--home-accent); transform: translate(2px, -2px); }
+.home-launch-menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--hud); }
+@keyframes home-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 .home-launch-count { margin-left: auto; padding: .22rem .55rem; border-radius: 999px; background: var(--home-tile); box-shadow: inset 0 0 0 1px var(--home-tile-line); color: var(--home-accent); font: 600 var(--fs-2xs)/1.2 var(--font-sans); font-variant-numeric: tabular-nums; }
 
 /* ---------- 2. Command row ---------- */
@@ -436,6 +467,8 @@ html[data-resolved-mode="light"] .home-page .chip-label { color: var(--hud-dim);
 html[data-resolved-mode="light"] .home-primary { color: #fff; background: linear-gradient(180deg, color-mix(in srgb, var(--hud-amber) 86%, #fff), var(--hud-amber)); border-color: var(--hud-amber); }
 
 @media (prefers-reduced-motion: reduce) {
+  .home-launch-menu { animation: none; }
+  .home-launch-caret { transition: none; }
   [data-view="home"] .globe-wrap::before, [data-view="home"] .globe-wrap::after { animation: none; }
   .home-crew { animation: none; }
   .home-primary:hover, .home-result:hover, .home-launch-item:hover, [data-view="home"] .chip:hover { transform: none; }
@@ -467,6 +500,8 @@ html[data-resolved-mode="light"] .home-primary { color: #fff; background: linear
   .home-launch-item { flex-direction: column; justify-content: center; gap: .45rem; min-height: 0; padding: .75rem .3rem; text-align: center; font-size: var(--fs-xs); }
   .home-launch-name { max-width: 100%; }
   .home-launch-count { position: absolute; top: 6px; right: 6px; margin: 0; }
+  .home-launch-caret { position: absolute; top: 8px; right: 8px; margin: 0; }
+  .home-launch-menu { min-width: 220px; }
 }
 @media (max-width: 680px) {
   [data-view="home"] .home-grid { grid-template-columns: minmax(0, 1fr); }
@@ -481,7 +516,13 @@ html[data-resolved-mode="light"] .home-primary { color: #fff; background: linear
 @media (max-width: 560px) {
   .home-launch { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-launch-item { padding: .6rem .25rem; font-size: var(--fs-2xs); }
-  .home-launch-item:nth-child(4)::before { display: none; }
+  .home-launch > :nth-child(4)::before { display: none; }
+  .home-launch-caret { top: 6px; right: 5px; width: 10px; height: 10px; }
+  /* Three columns: Security Tools is the right-hand tile of row one and Comms Channels the middle tile
+     of row two, so both menus hang from their tile's right edge and stay on screen. */
+  .home-launch-menu { min-width: min(220px, calc(100vw - 2 * var(--home-pad-x))); }
+  [data-launch-group="tools"] .home-launch-menu { left: auto; right: 0; }
+  [data-launch-group="comms"] .home-launch-menu { left: auto; right: 0; }
 }
 @media (max-width: 550px) {
   .home-page { --home-pad-x: .9rem; --home-radius: 18px; }
@@ -644,6 +685,7 @@ body.convo-open .home-more { display: none; }
   .home-launch-item:active, [data-view="home"] .chip:active { transform: scale(.97); }
 }
 @media (pointer: coarse) {
+  .home-launch-menu-item { min-height: 48px; }
   .home-text-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .1rem; }
   .home-section-head > .home-text-button { padding: 0 .9rem; }
   .home-gh-dismiss, .home-row-dismiss { flex-basis: 44px; width: 44px; min-height: 44px; }

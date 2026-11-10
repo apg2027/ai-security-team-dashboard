@@ -273,7 +273,7 @@
     // With several accounts the badge follows the main one, since one total would hide it.
     const mainMail = (mail.accounts || []).length > 1 ? mail.accounts[0] : null;
     badge('home-launch-mail', mail.connected ? (mainMail ? mainMail.count : mail.count) : null, mainMail ? `${mainMail.label} unread` : 'unread');
-    badge('home-launch-calendar', calendar.connected ? calendar.today : null, 'today');
+    badge('home-launch-kanban', loaded && !workError ? active.length : null, 'open');
 
     const rank = {urgent:0,high:1,normal:2,medium:2,low:3};
     const ordered = active.filter(t => !['blocked','review'].includes(t.status)).sort((a,b) =>
@@ -502,6 +502,43 @@
       {rootMargin: '0px 0px -60px 0px'}).observe(deck);
     more.addEventListener('click', () => deck.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}));
   }
+
+  // Quick-launch dropdowns (Security Tools, Comms Channels). One open at a time; Escape, a click
+  // elsewhere, or choosing a link closes it. Arrow keys move through the items.
+  const launchGroups = [...root.querySelectorAll('.home-launch-group')];
+  const setLaunchMenu = (group, open, restoreFocus = false) => {
+    const trigger = group.querySelector('.home-launch-trigger'), menu = group.querySelector('.home-launch-menu');
+    group.classList.toggle('open', open);
+    menu.hidden = !open;
+    trigger.setAttribute('aria-expanded', String(open));
+    if (!open && restoreFocus) trigger.focus();
+  };
+  const closeLaunchMenus = () => launchGroups.forEach(group => setLaunchMenu(group, false));
+  launchGroups.forEach(group => {
+    const trigger = group.querySelector('.home-launch-trigger'), menu = group.querySelector('.home-launch-menu');
+    const items = () => [...menu.querySelectorAll('[role="menuitem"]')];
+    trigger.addEventListener('click', event => {
+      const open = menu.hidden;
+      launchGroups.forEach(other => setLaunchMenu(other, other === group && open));
+      if (open && event.detail === 0) items()[0]?.focus();   // keyboard-initiated: land on the first item
+    });
+    menu.addEventListener('click', event => { if (event.target.closest('a')) setLaunchMenu(group, false); });
+    group.addEventListener('keydown', event => {
+      const list = items(), at = list.indexOf(document.activeElement);
+      if (event.key === 'Escape' && !menu.hidden) { event.preventDefault(); setLaunchMenu(group, false, true); }
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (menu.hidden) { launchGroups.forEach(other => setLaunchMenu(other, other === group)); list[0]?.focus(); return; }
+        const next = event.key === 'ArrowDown' ? (at + 1) % list.length : (at <= 0 ? list.length - 1 : at - 1);
+        list[next]?.focus();
+      } else if (event.key === 'Tab' && !menu.hidden) {
+        // Leaving the list by Tab closes it rather than leaving a menu hanging open.
+        setTimeout(() => { if (!group.contains(document.activeElement)) setLaunchMenu(group, false); }, 0);
+      }
+    });
+  });
+  document.addEventListener('click', event => { if (!event.target.closest('.home-launch-group')) closeLaunchMenus(); });
+  document.addEventListener('scylax:view', closeLaunchMenus);
 
   // Card spotlight: home.css paints a soft glow at --mx / --my on the card under the pointer.
   // Mouse only - a finger has no hover, and one write per frame keeps it off the layout path.
