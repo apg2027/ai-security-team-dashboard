@@ -83,7 +83,7 @@
     const text = input.value.trim();
     if (!text || send.disabled) return;
     input.value = '';
-    sendChat(text, CHAT_AGENT);
+    sendChatOrCallAgent(text);
     input.focus();
   });
   input.addEventListener('keydown', event => {

@@ -44,6 +44,9 @@ In hands-free mode, silence does not end the conversation; use **End voice** or 
 you are finished. Manual mode still ends an untouched microphone turn after thirty seconds.
 The page returns to its resting state about a second after the conversation ends.
 
+**Call an agent by name** to switch: "Hey Gate", "Talk to Signal", or "Switch to Scout". Say what you
+need straight after the name and they answer it, or stop at the name and they greet you.
+
 **Switch agent mid-flow** by pressing another number. The new agent greets you and you carry on
 with them.
 

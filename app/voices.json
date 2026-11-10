@@ -26,6 +26,46 @@
     "elevenlabs": "onwK4e9ZLuTAKqWW03F9"
   },
   "agents": {
+    "gate": {
+      "spoken_name": "Gate",
+      "greeting": "Hey {name}, Gate here. Whose access are we checking?"
+    },
+    "ledger": {
+      "spoken_name": "Ledger",
+      "greeting": "Hey {name}, Ledger here. What evidence do you need?"
+    },
+    "patch": {
+      "spoken_name": "Patch",
+      "greeting": "Hey {name}, Patch here. What needs fixing?"
+    },
+    "proof": {
+      "spoken_name": "Proof",
+      "greeting": "Hey {name}, Proof here. What should I verify?"
+    },
+    "relay": {
+      "spoken_name": "Relay",
+      "greeting": "Hey {name}, Relay here. What's happening?"
+    },
+    "scout": {
+      "spoken_name": "Scout",
+      "greeting": "Hey {name}, Scout here. What are we investigating?"
+    },
+    "signal": {
+      "spoken_name": "Signal",
+      "greeting": "Hey {name}, Signal here. Which advisory should I check?"
+    },
+    "steward": {
+      "spoken_name": "Steward",
+      "greeting": "Hey {name}, Steward here. What risk are we weighing?"
+    },
+    "trace": {
+      "spoken_name": "Trace",
+      "greeting": "Hey {name}, Trace here. Which AI product are we reviewing?"
+    },
+    "watch": {
+      "spoken_name": "Watch",
+      "greeting": "Hey {name}, Watch here. What should we detect?"
+    },
     "default": {
       "spoken_name": "Scylax",
       "greeting": "Hey {name}, Scylax here. What do you need?",

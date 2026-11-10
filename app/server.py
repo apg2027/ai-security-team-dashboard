@@ -3547,7 +3547,7 @@ NAME_PATTERN = re.compile(r"[A-Za-z][a-zA-Z'’\-]{1,19}")   # lowercase unix us
 # Reading that literally would return an empty name on a machine where the name
 # is plainly on disk — the same failure as caching a key's absence. The label is
 # skipped, then the next token is validated as a name like any other.
-OWNER_LABEL = re.compile(r"^\s*(?:owner|user|name|about)\s*[:\-]\s*(.*)$", re.I)
+OWNER_LABEL = re.compile(r"^\s*(?:(?:owner|user)\s+name(?:\s+confirmed)?|owner|user|name|about)\s*[:\-]\s*(.*)$", re.I)
 # Capitalisation alone is not enough: an unlabelled first line like "The crew is
 # configured for production use." yields "The", and "Hey The, Scylax here" is
 # precisely the greeting-the-wrong-person failure this is meant to prevent.
@@ -7018,7 +7018,7 @@ class Handler(BaseHTTPRequestHandler):
         # styles.css deliberately: the Docs tab fetches it, and without the route
         # the fetch 404s and the tab falls back to the copy baked into the page —
         # so the file you edit never appears and nothing tells you why.
-        if path in ("/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/favicon.svg", "/sw.js", "/docs.md"):
+        if path in ("/agent-call.js", "/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/favicon.svg", "/sw.js", "/docs.md"):
             name = path.lstrip("/")
             if name == "docs.md" and not (PROJECT_DIR / "docs.md").exists():
                 # No file written yet: serve the manual the design carries, so the

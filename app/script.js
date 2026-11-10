@@ -1511,12 +1511,12 @@ function homeAgentName() {
   return c ? c.name : "Scylax";
 }
 
-function setHomeAgent(key) {
+function setHomeAgent(key, { greet = true, alwaysGreet = false } = {}) {
   if (!CREW.some((c) => c.key === key)) return;
   HOME_AGENT = key;
   const img = document.getElementById("globe-portrait-img");
   if (img) img.setAttribute("href", key === "default" && !window.__CUSTOM_PORTRAITS__?.default ? "/avatar-default-cutout.png" : AV(key));
-  greetAsAgent(key);
+  if (greet) greetAsAgent(key, alwaysGreet);
   renderHomeCrew();
 }
 
@@ -1551,8 +1551,8 @@ let GREET_AUDIO = null;
 let GREET_SEQ = 0;              // which greeting is current; a newer one cancels an older one
 let GREET_MIC_TIMER = null;
 
-function greetAsAgent(key) {
-  if (!VOICE_CFG.auto_greet) return;
+function greetAsAgent(key, alwaysGreet = false) {
+  if (!VOICE_CFG.auto_greet && !alwaysGreet) return;   // being called by name is always answered
   const card = document.getElementById("globe-greet");
   const txt = document.getElementById("globe-greet-text");
   if (!card || !txt) return;
@@ -3053,6 +3053,17 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
 
 function pttSend(text) {
   if (!text) { pttState("did not catch that", "bad"); return; }
+  const call = agentCallIn(text, CREW, HOME_AGENT);
+  if (call) {
+    chatLiveDrop();     // what was just said belongs to the agent being called, not the one left behind
+    if (!call.rest) {
+      pttSaid(""); pttState("", "");
+      setHomeAgent(call.key, { alwaysGreet: true });
+      return;
+    }
+    setHomeAgent(call.key, { greet: false });
+    text = call.rest;
+  }
   const turn = ++ptt.replyTurn;
   const current = () => ptt.replyTurn === turn;
   let agentEntry = null;
@@ -4070,6 +4081,18 @@ function sendChat(text, forKey) {
     });
 }
 
+/* Typed chat: "Hey Gate" moves the conversation to Gate, and anything after the name goes to Gate. */
+function sendChatOrCallAgent(text) {
+  const call = agentCallIn(text, CREW, CHAT_AGENT);
+  if (!call) return sendChat(text, CHAT_AGENT);
+  if (ptt.convo) {
+    if (ptt.listening) pttCancel();
+    setHomeAgent(call.key, call.rest ? { greet: false } : { alwaysGreet: true });
+  }
+  loadChat(call.key);
+  if (call.rest) return sendChat(call.rest, call.key);
+}
+
 document.addEventListener("click", function (e) {
   const pick = e.target.closest("[data-chat]");
   if (pick) { loadChat(pick.dataset.chat); return; }
@@ -4082,7 +4105,7 @@ document.addEventListener("submit", function (e) {
     if (!input) return;
     const text = input.value.trim();
     input.value = "";
-    sendChat(text);
+    sendChatOrCallAgent(text);
   }
 });
 
