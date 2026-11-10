@@ -52,6 +52,22 @@ class LibraryTests(unittest.TestCase):
         self.assertTrue(combined.startswith("Speak briefly.\n\n"))
         self.assertIn("Weekly brief", combined)
 
+    def test_only_agents_assigned_to_the_vault_are_told_about_it(self):
+        atlas, other = server.CREW[0], {"key": "elsewhere", "name": "Other"}
+        row = {"obsidian": {"agents": [atlas["key"]], "access": "approval", "vault": str(self.root / "Knowledge")}}
+        import connections
+        with mock.patch.object(connections, "load", return_value=row):
+            brief = server.vault_brief(atlas)
+            self.assertIn('Obsidian vault "Knowledge"', brief)
+            self.assertIn("owner approves it", brief)
+            self.assertNotIn(str(self.root), brief)
+            self.assertEqual(server.vault_brief(other), "")
+            self.assertIn("Knowledge base:", server._with_library(atlas, "Speak briefly."))
+            row["obsidian"]["access"] = "read_only"
+            self.assertIn("read only for you", server.vault_brief(atlas))
+            row["obsidian"]["paused"] = True
+            self.assertEqual(server.vault_brief(atlas), "")
+
     def test_delete_moves_the_document_aside_with_a_timestamp(self):
         first = server.soft_delete_doc("you", self.write("you", "plan.md", "first"))
         second = server.soft_delete_doc("you", self.write("you", "plan.md", "second"))

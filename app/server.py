@@ -5469,13 +5469,52 @@ def library_brief(member):
     return "\n".join(lines)
 
 
+VAULT_WRITE_RULES = {
+    "approval": "To create or change a note, call scylax_connection_request_action with provider 'obsidian', slug "
+                "OBSIDIAN_WRITE_NOTE and arguments path, text and version (the version from your latest read; null "
+                "for a new note); the owner approves it in Integrations before it is saved.",
+    "full": "To create or change a note, call scylax_connection_request_action with provider 'obsidian', slug "
+            "OBSIDIAN_WRITE_NOTE and arguments path, text and version (the version from your latest read; null for "
+            "a new note); it is saved straight away.",
+}
+
+
+def vault_brief(member):
+    """Per-turn note for an agent assigned to the Obsidian vault, or "" when it is not.
+
+    The connection tools only call it "obsidian" with "notes"/"note" operations, so an agent asked about the
+    knowledge base did not connect the two. Reads and writes stay on those tools, which enforce the owner's
+    access level; this note never hands out the vault's folder for direct file access."""
+    import connections
+    row = connections.load().get("obsidian") or {}
+    if (member["key"] not in row.get("agents", []) or row.get("paused") or row.get("removed")
+            or not row.get("vault")):
+        return ""
+    name = connections.vault_name(row["vault"])
+    access = row.get("access", "read_only")
+    write = VAULT_WRITE_RULES.get(access, "The connection is read only for you, so you cannot change notes; "
+                                          "tell the owner what you would change instead.")
+    return (
+        f"Knowledge base: you are assigned the owner's Obsidian vault \"{name}\". When the owner mentions the "
+        f"knowledge base, the wiki, the vault or their notes, they mean this vault, not your skills and not your "
+        f"Library shelf. Use the scylax_connection_read tool with provider 'obsidian': operation 'notes' with a "
+        f"query of one word or phrase finds up to 50 notes whose path or text contains it (an empty query lists "
+        f"notes), and operation 'note' with the note's relative path as the query reads it. {write} Use these "
+        f"tools for the vault rather than file or terminal tools."
+    )
+
+
 def _with_library(member, instruction=None):
-    """`instruction` followed by the agent's Library note; the note alone when there is no instruction."""
-    try:
-        brief = library_brief(member)
-    except Exception:
-        return instruction
-    return f"{instruction}\n\n{brief}" if instruction else brief
+    """`instruction` followed by the agent's Library and knowledge-base notes; the notes alone without one."""
+    parts = [instruction] if instruction else []
+    for brief in (library_brief, vault_brief):
+        try:
+            text = brief(member)
+        except Exception:
+            continue
+        if text:
+            parts.append(text)
+    return "\n\n".join(parts) or instruction
 
 
 # --------------------------------------------------------------------------
