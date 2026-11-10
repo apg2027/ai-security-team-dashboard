@@ -33,6 +33,8 @@ __pycache__/
 .pytest_cache/
 node_modules/
 .DS_Store
+# zsh completion cache, written because the dev launcher points ZDOTDIR at scripts/shell.
+scripts/shell/.zcompdump*
 
 # Local coding-tool state.
 .serena/
