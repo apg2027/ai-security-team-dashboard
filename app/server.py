@@ -5447,26 +5447,32 @@ def content_shelves(problems):
 LIBRARY_BRIEF_TITLES = 25
 
 
-def library_brief(member):
-    """Per-turn note telling an agent where its Library shelf is.
+def library_brief(member, index=True):
+    """Note telling an agent where its Library shelf is.
 
     Without it an agent asked about "the library" or "my documents" has no idea the dashboard keeps a
     shelf of Markdown files for it, and answers about its skills instead. The note carries absolute paths
-    (the native API gateway does not run in this folder) and the newest titles, so the agent can answer at
-    once and use its file tools for the rest. It is applied per turn, never stored in the session."""
+    (the native API gateway and Kanban workers do not run in this folder). With `index` it also gives the
+    count and newest titles, for the per-turn note on dashboard chats; without, it is the fixed text kept in
+    the agent's config for Kanban, cron and Telegram runs (see agent_configs)."""
     shelf = CONTENT_DIR / member["key"]
-    try:
-        files = [p for p in shelf.iterdir() if p.is_file() and p.suffix.lower() == ".md"] if shelf.is_dir() else []
-        files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
-    except OSError:
-        files = []
+    files = []
+    if index:
+        try:
+            files = [p for p in shelf.iterdir() if p.is_file() and p.suffix.lower() == ".md"] if shelf.is_dir() else []
+            files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            files = []
+    count = f"the {len(files)} Markdown files" if index else "the Markdown files"
     lines = [
         f"Your Library shelf: the owner's dashboard has a Library page of documents, and the ones tagged to you "
-        f"({member['name']}) are the {len(files)} Markdown files in {shelf}/ . When the owner mentions the "
-        f"library, your documents or your files, they mean this folder, not your skills. You have read and "
-        f"write access: use your file and terminal tools to list, search, read and edit these files, and save "
-        f"any new document there as one .md file whose first line is '# Title'. The owner's own documents are "
-        f"in {CONTENT_DIR / OWNER_SHELF}/ and other crew members' shelves are the other folders in {CONTENT_DIR}/ .",
+        f"({member['name']}) are {count} in {shelf}/ . When the owner or a task mentions the library, the "
+        f"documents, the files or records on the system, they mean these folders, not your skills. You have read "
+        f"and write access: use your file and terminal tools to list, search, read and edit these files, and save "
+        f"any new document or report there as one .md file whose first line is '# Title'. The owner's own "
+        f"documents are in {CONTENT_DIR / OWNER_SHELF}/ and other crew members' shelves are the other folders in "
+        f"{CONTENT_DIR}/ . Search inside that folder (give your search tool its path), because searches of the "
+        f"whole disk are refused.",
     ]
     if files:
         lines.append(f"Newest {min(len(files), LIBRARY_BRIEF_TITLES)} on your shelf:")
@@ -5512,9 +5518,43 @@ def vault_brief(member):
     )
 
 
+def managed_prompt(member):
+    """The fixed Library and knowledge-base text kept in the agent's config.yaml (agent_configs)."""
+    return "\n\n".join(text for text in (library_brief(member, index=False), vault_brief(member)) if text)
+
+
+def _owner_system_prompt(member):
+    """What the owner wrote in the agent's own `agent.system_prompt`, without the managed block.
+
+    Dashboard turns set HERMES_EPHEMERAL_SYSTEM_PROMPT, which Hermes uses INSTEAD of that setting, so the
+    owner's text is carried over here; the managed block is left out because the per-turn note replaces it."""
+    try:
+        import agent_configs
+        import yaml
+        config = yaml.safe_load((Path(member["home"]) / "config.yaml").read_text(encoding="utf-8")) or {}
+        text = (config.get("agent") or {}).get("system_prompt") or ""
+        return agent_configs.owner_prompt(text) if isinstance(text, str) else ""
+    except Exception:
+        return ""
+
+
+def sync_agent_configs():
+    """Repair every crew config (app paths, the Composio lock hook, the managed prompt). Never raises."""
+    try:
+        import agent_configs
+        runtime = os.environ.get("MPA_RUNTIME_ROOT") if os.environ.get("MPA_RUNTIME") == "packaged" else None
+        changed = agent_configs.sync(list(CREW), managed_prompt, HERMES_HOME, runtime)
+        if changed:
+            print("agent configs updated: " + ", ".join(changed), flush=True)
+        return changed
+    except Exception as exc:
+        print(f"agent configs not updated: {exc}", flush=True)
+        return []
+
+
 def _with_library(member, instruction=None):
     """`instruction` followed by the agent's Library and knowledge-base notes; the notes alone without one."""
-    parts = [instruction] if instruction else []
+    parts = [text for text in (_owner_system_prompt(member), instruction) if text]
     for brief in (library_brief, vault_brief):
         try:
             text = brief(member)
@@ -7599,6 +7639,8 @@ def main():
         signal.signal(signal.SIGTERM, _stop_children_then_exit)
     server = DashboardHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
+    if os.environ.get("JMC_PREVIEW") != "1":
+        sync_agent_configs()
     if os.environ.get('JMC_PREVIEW') != '1':
         import development
         development.start_dispatcher(HERMES_BIN)

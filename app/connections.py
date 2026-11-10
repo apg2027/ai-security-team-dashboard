@@ -389,6 +389,9 @@ def sync_profiles(data,profiles):
         pre.append({'command':shlex.quote(sys.executable)+' '+shlex.quote(str(context.ROOT/'connection_guard.py')),'timeout':10})
         hooks['pre_tool_call']=pre;config['hooks']=hooks
         write_with_backup(path,yaml.safe_dump(config,sort_keys=False,allow_unicode=True))
+    # The knowledge-base line in each agent's managed prompt follows the Obsidian assignment (agent_configs).
+    sync=getattr(context.runtime(),'sync_agent_configs',None)
+    if sync:sync()
 
 def configure(body):
     provider=body.get('provider');action=body.get('action')
