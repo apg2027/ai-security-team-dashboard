@@ -28,7 +28,7 @@ PROVIDERS = {
  'gmail':('Gmail','Your inbox and message summaries.'),
  'azure_devops':('Azure DevOps','Work items, repos, pull requests, pipelines and wiki.'),
 }
-KEYCHAIN_SERVICE='scylax-azure-devops'  # where the owner keeps the Azure DevOps token (azure_devops.py)
+KEYCHAIN_SERVICE='scylax-azure-devops'  # the Azure DevOps token's name in the secret store (secret_store.py)
 LOCAL_PROVIDERS=('obsidian','azure_devops')  # not Composio toolkits: no Composio account to connect or choose
 class ConnectionError(ValueError): pass
 
@@ -280,7 +280,7 @@ def snapshot(fresh=False):
             org=saved.get('organization') or ''
             ready=bool(azure_devops.ORGANIZATION.fullmatch(org) and azure_devops.has_token(org))
         result.append({'id':key,'name':name,'description':description,'connected':ready,
-          **({'organization':saved.get('organization') or '','keychain_service':KEYCHAIN_SERVICE} if key=='azure_devops' else {}),
+          **({'organization':saved.get('organization') or '','keychain_service':KEYCHAIN_SERVICE,'secret_help':__import__('azure_devops').token_help(saved.get('organization') or 'organization')} if key=='azure_devops' else {}),
           'paused':bool(saved.get('paused')),'removed':bool(saved.get('removed')),
           'status':'removed' if saved.get('removed') else 'paused' if saved.get('paused') else 'connected' if ready else 'choose_account' if len(safe_accounts(key,catalog))>1 else 'not_connected',
           'accounts':safe_accounts(key,catalog),'account':account['id'] if account else '',

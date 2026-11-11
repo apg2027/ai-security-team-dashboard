@@ -45,7 +45,7 @@ def connection(provider,profile=None,label=None,fresh=True):
     if provider=='azure_devops':
         import azure_devops
         org=azure_devops.organization(row)
-        if not azure_devops.has_token(org):raise c.ConnectionError(azure_devops.TOKEN_HELP)
+        if not azure_devops.has_token(org):raise c.ConnectionError(azure_devops.token_help(org))
         return row
     if provider!='obsidian':
         catalog=c.accounts(True) if fresh else c.accounts_for_read()

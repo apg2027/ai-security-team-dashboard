@@ -1,7 +1,8 @@
 """Azure DevOps for agents, through Microsoft's Azure DevOps MCP server (@azure-devops/mcp, pinned below).
 
 The app starts the server itself for each request, signed in with a personal access token that the owner keeps in
-the macOS Keychain. The token is read only to hand it to that one server process: it is never written to a file,
+the app's secret store (secret_store.py: the macOS Keychain locally, Azure Key Vault when hosted). The token is read
+only to hand it to that one server process: it is never written to a file,
 returned, logged or put in an agent's environment. Agents reach DevOps only through the scylax_connection tools,
 so the usual rules apply: reads run straight away, and anything that could change DevOps waits in the owner review
 queue (connection_actions) unless the connection is set to full access.
@@ -22,11 +23,13 @@ import time
 from pathlib import Path
 
 import connections as c
+import secret_store
 
 PROVIDER = 'azure_devops'
 PREFIX = 'AZURE_DEVOPS_'
 PACKAGE = '@azure-devops/mcp@2.11.0'
-KEYCHAIN_SERVICE = 'scylax-azure-devops'
+SECRET_NAME = 'scylax-azure-devops'  # in the app's secret store (secret_store.py); account = organization
+KEYCHAIN_SERVICE = SECRET_NAME
 ORGANIZATION = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,48}[A-Za-z0-9])?')
 
 # Read-only in 2.11.0 (the server marks each of these readOnlyHint).
@@ -41,9 +44,6 @@ READS = frozenset({
 # Tools whose "action" decides: these actions only read. Others ("reorder" a backlog) are changes.
 MIXED = {'pipelines_artifact': frozenset({'list', 'download'}), 'wit_backlog': frozenset({'list', 'list_work_items'})}
 
-TOKEN_HELP = ('Store an Azure DevOps personal access token in the Keychain first. In Terminal run: '
-              'security add-generic-password -U -s ' + KEYCHAIN_SERVICE + ' -a <organization> -w '
-              '(it asks for the token, so the token is not saved in your shell history).')
 
 class ToolFailed(c.ConnectionError):
     """DevOps answered and said the tool failed (so a change did not happen as asked)."""
@@ -61,24 +61,19 @@ def organization(row):
 
 
 def has_token(org):
-    """Whether the Keychain holds a token for this organization, without reading the token."""
-    try:
-        return subprocess.run(['/usr/bin/security', 'find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', org],
-                              stdin=subprocess.DEVNULL, capture_output=True, timeout=10).returncode == 0
-    except (OSError, subprocess.TimeoutExpired):
-        return False
+    """Whether a token is stored for this organization, without reading it."""
+    return secret_store.exists(SECRET_NAME, org)
+
+
+def token_help(org='<organization>'):
+    return 'Store an Azure DevOps personal access token first. ' + secret_store.how_to_store(SECRET_NAME, org)
 
 
 def _token(org):
     try:
-        r = subprocess.run(['/usr/bin/security', 'find-generic-password', '-s', KEYCHAIN_SERVICE, '-a', org, '-w'],
-                           stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.TimeoutExpired):
-        raise c.ConnectionError('The Keychain is unavailable.') from None
-    value = r.stdout.strip() if r.returncode == 0 else ''
-    if not value:
-        raise c.ConnectionError(TOKEN_HELP)
-    return value
+        return secret_store.get(SECRET_NAME, org)
+    except secret_store.SecretError as error:
+        raise c.ConnectionError(str(error)) from None
 
 
 def _npx():
