@@ -574,7 +574,7 @@ OPERATIONS={
  'notion':{'search':'Search pages','page':'Read a page'},
  'gmail':{'messages':'Find messages','message':'Read message summary'},
  'obsidian':{'notes':'List or search notes','note':'Read a note'},
- 'azure_devops':{'projects':'List projects','work_items':'Search work items'},
+ 'azure_devops':{'projects':'List projects','repositories':'List Git repositories (query: project name)','work_items':'Search work items'},
 }
 
 def proxy(provider,account,url,method='GET',payload=None,headers=()):
@@ -595,7 +595,10 @@ def proxy(provider,account,url,method='GET',payload=None,headers=()):
 
 def read(body,profile=None):
     provider=body.get('provider');operation=body.get('operation');query=body.get('query','')
-    if provider not in OPERATIONS or operation not in OPERATIONS[provider]:raise ConnectionError('Unsupported operation.')
+    if provider not in OPERATIONS:raise ConnectionError('Unsupported operation.')
+    if operation not in OPERATIONS[provider]:
+        # Agents stopped here believing the data was out of reach; the action search covers far more.
+        raise ConnectionError('Unsupported operation. This tool offers '+', '.join(OPERATIONS[provider])+'. For anything else, find a read action with scylax_connection_search and run it with scylax_connection_execute_read.')
     if not isinstance(query,str) or len(query)>500:raise ConnectionError('Query must be under 500 characters.')
     settings=load();row=settings.get(provider,{})
     if row.get('paused') or row.get('removed'):raise ConnectionError('This connection is paused or removed.')

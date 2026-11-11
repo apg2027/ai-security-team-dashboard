@@ -26,7 +26,7 @@ def tools():
         return {'name':name,'description':description,'inputSchema':{'type':'object','properties':{**common,**props},'required':['provider',*required],'additionalProperties':False}}
     return [
       {'name':'scylax_connection_status','description':'List your assigned connections and permission levels.','inputSchema':{'type':'object','properties':{},'additionalProperties':False}},
-      tool('scylax_connection_read','Read an assigned connection. Operations: '+json.dumps({p:connections.OPERATIONS.get(p,{}) for p in providers}),{'operation':{'type':'string'},'query':{'type':'string','maxLength':500}},['operation']),
+      tool('scylax_connection_read','Quick reads of an assigned connection. For anything not listed, use scylax_connection_search then scylax_connection_execute_read. Operations: '+json.dumps({p:connections.OPERATIONS.get(p,{}) for p in providers}),{'operation':{'type':'string'},'query':{'type':'string','maxLength':500}},['operation']),
       tool('scylax_connection_search','Discover available service actions for an assigned connection.',{'query':{'type':'string','maxLength':1000}},['query']),
       tool('scylax_connection_schema','Inspect an action input schema before preparing an action.',{'slug':{'type':'string'}},['slug']),
       tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. For azure_devops, run actions whose search result says kind "read". Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'}},['slug','arguments']),

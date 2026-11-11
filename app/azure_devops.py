@@ -235,9 +235,13 @@ def call(row, slug, arguments, timeout=90):
 
 
 def read(row, operation, query):
-    """The Explore panel's views: projects, and a work item search."""
+    """The simple read views (Explore panel and scylax_connection_read): projects, a project's repositories, work item search."""
     if operation == 'projects':
         return {'data': call(row, slug_of('core_list_projects'), {'top': 50})}
+    if operation == 'repositories':
+        if not query.strip():
+            raise c.ConnectionError('Enter the project name, for example DevSecOps_Dojo.')
+        return {'data': call(row, slug_of('repo_repository'), {'action': 'list', 'project': query.strip()})}
     if not query.strip():
         raise c.ConnectionError('Enter text to search work items.')
     return {'data': call(row, slug_of('search_workitem'), {'searchText': query.strip(), 'top': 25})}

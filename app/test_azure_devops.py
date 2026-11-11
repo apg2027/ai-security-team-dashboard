@@ -143,5 +143,21 @@ class QueueTests(unittest.TestCase):
         self.assertIn('security add-generic-password', str(caught.exception))
 
 
+class SimpleReadTests(unittest.TestCase):
+    def test_repositories_view_lists_a_projects_repos(self):
+        seen = []
+        with patch.object(ado, 'call', lambda row, slug, args: seen.append((slug, args)) or []):
+            ado.read({'organization': 'org'}, 'repositories', ' DevSecOps_Dojo ')
+        self.assertEqual(seen, [('AZURE_DEVOPS_REPO_REPOSITORY', {'action': 'list', 'project': 'DevSecOps_Dojo'})])
+        with self.assertRaises(c.ConnectionError):
+            ado.read({'organization': 'org'}, 'repositories', '')
+
+    def test_unsupported_view_points_to_action_search(self):
+        with self.assertRaises(c.ConnectionError) as caught:
+            c.read({'provider': 'azure_devops', 'operation': 'pipelines'})
+        self.assertIn('scylax_connection_search', str(caught.exception))
+        self.assertIn('repositories', str(caught.exception))
+
+
 if __name__ == '__main__':
     unittest.main()
