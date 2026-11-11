@@ -1,6 +1,6 @@
 """Keep every crew member's Hermes config.yaml pointing at this app, its hook and its documents.
 
-Runs when the dashboard starts and after connection assignments change. Three repairs, each a no-op when
+Runs when the dashboard starts and after connection assignments change. Four repairs, each a no-op when
 the config is already right, and every rewrite keeps the previous file in the Versions backups:
 
 1. App paths. Connection helpers and the connection guard are written with the bundle's absolute path.
@@ -11,7 +11,10 @@ the config is already right, and every rewrite keeps the previous file in the Ve
    which refused any tool call whose TEXT mentioned Composio, file writes included. That original is never
    changed; this app installs its own copy (hooks/tools-lock.sh) into its Hermes home and points the hook
    there, keeping the original grants file argument.
-3. A managed block at the end of `agent.system_prompt` saying where the agent's Library shelf is (and the
+3. Container paths in each agent's SOUL.md. The crew's identity files were written for a container whose
+   volume was /opt/data; on this machine the activity log and the agent's state are rewritten to the app's
+   data folder and the agent's Hermes home (left alone where /opt/data really exists).
+4. A managed block at the end of `agent.system_prompt` saying where the agent's Library shelf is (and the
    Obsidian vault, when assigned). Kanban workers, cron jobs and Telegram start Hermes themselves and never
    receive the dashboard's per-turn note, so without this they cannot find the documents. Any text the
    owner wrote in `agent.system_prompt` is kept above the block.
@@ -138,11 +141,55 @@ def install_lock(hermes_home):
     return target
 
 
-def sync(members, managed_for, hermes_home, runtime_root=None):
-    """Repair each member's config.yaml. Returns the profile keys that were rewritten."""
+# The crew came from a container whose writable volume was /opt/data. Their identity files still send them
+# there ("append one line to /opt/data/nexora/data/activity.log", "your own state lives under /opt/data"), and
+# on this Mac that folder does not exist: agents searched it, tried to write to it, and had commands refused.
+CONTAINER_ROOT = Path("/opt/data")
+_OLD_LOG = re.compile(r"`?/opt/data/nexora/data/activity\.log`?")
+_OLD_ROOT = re.compile(r"`?/opt/data(?![\w.-])/?`?")
+ACTIVITY_LOG = "activity.log"
+
+
+def soul_paths(text, hermes_home, data_dir):
+    """`text` with container paths swapped for this machine's: the activity log in the app's data folder, and
+    the agent's state in its Hermes home. Paths go in backticks, because the app's folder has spaces in it and
+    an agent must quote it in a command. Unchanged when this machine really has /opt/data (the container)."""
+    if not text or "/opt/data" not in text or CONTAINER_ROOT.exists():
+        return text
+    text = _OLD_LOG.sub(f"`{Path(data_dir) / ACTIVITY_LOG}`", text)
+    return _OLD_ROOT.sub(f"`{Path(hermes_home)}`", text)
+
+
+def repair_souls(members, hermes_home, data_dir):
+    """Rewrite container paths in every crew member's SOUL.md. Returns the keys of the files changed."""
+    changed = []
+    for member in members:
+        path = Path(member["home"]) / "SOUL.md"
+        if not path.is_file() or path.is_symlink():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        fixed = soul_paths(text, hermes_home, data_dir)
+        if fixed != text:
+            write_with_backup(path, fixed)
+            changed.append(member["key"])
+    if changed:
+        log = Path(data_dir) / ACTIVITY_LOG     # so the first append has somewhere to go
+        try:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.touch(exist_ok=True)
+        except OSError:
+            pass
+    return changed
+
+
+def sync(members, managed_for, hermes_home, runtime_root=None, data_dir=None):
+    """Repair each member's config.yaml (and, given `data_dir`, its SOUL.md). Returns the keys rewritten."""
     bundle = Path(runtime_root).parents[2] if runtime_root else None
     lock = install_lock(hermes_home)
-    rewritten = []
+    rewritten = repair_souls(members, hermes_home, data_dir) if data_dir else []
     for member in members:
         path = Path(member["home"]) / "config.yaml"
         if not path.is_file() or path.is_symlink():
@@ -155,5 +202,6 @@ def sync(members, managed_for, hermes_home, runtime_root=None):
             continue
         if repair(config, managed_for(member), bundle=bundle, lock=lock):
             write_with_backup(path, yaml.safe_dump(config, sort_keys=False, allow_unicode=True))
-            rewritten.append(member["key"])
+            if member["key"] not in rewritten:
+                rewritten.append(member["key"])
     return rewritten

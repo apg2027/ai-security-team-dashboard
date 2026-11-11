@@ -5045,6 +5045,8 @@ def create_specialist(payload):
     if result.get("error") or not result.get("ok"):
         return 400, {"ok": False, "error": str(result.get("error") or "Hermes did not create the profile.")}
     refresh_crew()
+    # The new profile's config is cloned from Atlas's, managed Library note included; give it its own now.
+    sync_agent_configs()
     member = member_by_key(key)
     print(f"specialist created: {key} ({name})", flush=True)
     out = {"ok": True, "key": key, "name": member["name"] if member else name}
@@ -5073,6 +5075,7 @@ def _install_job_agents():
         created = job_agents.ensure(HERMES_HOME, DATA_DIR, _create_job_agent)
         if created:
             refresh_crew()
+            sync_agent_configs()
             print("job agents created: " + ", ".join(created), flush=True)
     except Exception as exc:  # noqa: BLE001 - the dashboard runs fine without them
         print(f"job agents not installed: {type(exc).__name__}: {exc}", flush=True)
@@ -5473,6 +5476,14 @@ def library_brief(member, index=True):
         f"documents are in {CONTENT_DIR / OWNER_SHELF}/ and other crew members' shelves are the other folders in "
         f"{CONTENT_DIR}/ . Search inside that folder (give your search tool its path), because searches of the "
         f"whole disk are refused.",
+        # Unattended runs (Kanban cards, scheduled jobs) refuse inline scripts because nobody is there to approve
+        # them; an agent that reached for `python3 -c` to list its shelf blocked its card and asked the owner to
+        # run the script. Plain commands and the file tools are not refused.
+        "Work with these files using your file tools (search_files, read_file, write_file, patch) or plain "
+        "commands such as ls -t \"<folder>\" | head, cat and grep, quoting paths because they contain spaces. Do "
+        "not run inline scripts (python3 -c, bash -c, node -e): a run without the owner present, such as a Kanban "
+        "card or a scheduled job, refuses them and your task stops. To add a line to a log file, use write_file or "
+        "patch, or printf '<line>\\n' >> \"<path>\".",
     ]
     if files:
         lines.append(f"Newest {min(len(files), LIBRARY_BRIEF_TITLES)} on your shelf:")
@@ -5543,7 +5554,7 @@ def sync_agent_configs():
     try:
         import agent_configs
         runtime = os.environ.get("MPA_RUNTIME_ROOT") if os.environ.get("MPA_RUNTIME") == "packaged" else None
-        changed = agent_configs.sync(list(CREW), managed_prompt, HERMES_HOME, runtime)
+        changed = agent_configs.sync(list(CREW), managed_prompt, HERMES_HOME, runtime, data_dir=DATA_DIR)
         if changed:
             print("agent configs updated: " + ", ".join(changed), flush=True)
         return changed

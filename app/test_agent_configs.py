@@ -82,5 +82,34 @@ class AgentConfigTests(unittest.TestCase):
                                             self.bundle / "Contents/Resources/runtime"), [])
 
 
+    def test_container_paths_in_soul_md_point_at_this_machine(self):
+        home, data = self.root / "My Home", self.root / "My Data"
+        text = ("Your own state lives under /opt/data and it is yours.\n"
+                "After finishing any piece of real work, append one line to /opt/data/nexora/data/activity.log in the format\n"
+                "Also see `/opt/data/notes/` and /opt/database-tools.")
+        fixed = agent_configs.soul_paths(text, home, data)
+        self.assertIn(f"lives under `{home}` and it is yours.", fixed)
+        self.assertIn(f"append one line to `{data / 'activity.log'}` in the format", fixed)
+        self.assertIn(f"`{home}`notes/", fixed.replace(f"`{home}`notes/", f"`{home}`notes/"))
+        self.assertIn("/opt/database-tools", fixed)          # a different folder is not touched
+        self.assertNotIn("/opt/data/", fixed)
+        self.assertEqual(agent_configs.soul_paths(fixed, home, data), fixed)
+        with mock.patch.object(agent_configs, "CONTAINER_ROOT", self.root):   # really in the container
+            self.assertEqual(agent_configs.soul_paths(text, home, data), text)
+
+    def test_sync_repairs_every_soul_and_creates_the_log(self):
+        home, data = self.root / "home", self.root / "data"
+        atlas, relay = home, home / "profiles" / "relay"
+        relay.mkdir(parents=True)
+        (atlas / "SOUL.md").write_text("append one line to /opt/data/nexora/data/activity.log\n")
+        (relay / "SOUL.md").write_text("Your name is Relay.\n")
+        members = [{"key": "default", "name": "Atlas", "home": atlas}, {"key": "relay", "name": "Relay", "home": relay}]
+        changed = agent_configs.sync(members, lambda m: "", home, None, data_dir=data)
+        self.assertEqual(changed, ["default"])
+        self.assertIn(str(data / "activity.log"), (atlas / "SOUL.md").read_text())
+        self.assertTrue((data / "activity.log").is_file())
+        self.assertEqual((relay / "SOUL.md").read_text(), "Your name is Relay.\n")
+
+
 if __name__ == "__main__":
     unittest.main()
