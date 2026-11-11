@@ -923,9 +923,10 @@
       const ids = button.dataset.act === 'approve-steps' ? button.dataset.ids.split(',').filter(Boolean) : [button.dataset.id];
       if (ids.length > 1 && !confirmTwice(button, `Click again to approve all ${ids.length}`)) return;
       return busy(button, async () => {
-        if (ids.length === 1) await send({ action: 'complete', id: ids[0], result: 'Approved' });
+        // No result: the card keeps the agent's own, and an owner note is never mistaken for the answer.
+        if (ids.length === 1) await send({ action: 'complete', id: ids[0] });
         else {
-          const r = await send({ action: 'bulk', ids, status: 'done', result: 'Approved' });
+          const r = await send({ action: 'bulk', ids, status: 'done', result: '' });
           const failed = (r?.results || []).filter(x => !x.ok);
           if (failed.length) throw Error(`${failed.length} of ${ids.length} could not be approved. Open them to check.`);
         }

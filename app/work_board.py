@@ -716,7 +716,9 @@ def _mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[s
                     _run(binary, "kanban", "assign", task_id, target_assignee or "none", board=board_slug)
                 if target_status:
                     if target_status == "done":
-                        _run(binary, "kanban", "complete", task_id, "--result", str(data.get("result") or "Completed in bulk"), board=board_slug)
+                        # Without a note of the owner's, the card keeps its agent's result.
+                        note = str(data.get("result") or "").strip()
+                        _run(binary, "kanban", "complete", task_id, *(["--result", note] if note else []), board=board_slug)
                     elif target_status == "blocked":
                         _run(binary, "kanban", "block", task_id, str(data.get("reason") or "Blocked in bulk"), board=board_slug)
                     elif target_status in ("todo", "ready", "triage"):

@@ -116,6 +116,28 @@ def activity(board: str, root_id: str, now: Optional[float] = None) -> dict[str,
     return build(root, steps, events, comments, links, now=now)
 
 
+APPROVAL_NOTES = ("approved", "marked done", "completed in bulk", "review approved without")
+
+
+def _approval_note(text: str) -> bool:
+    """A completion note the owner's approval leaves ("Approved"), not an answer an agent wrote."""
+    return text.strip().rstrip(".").lower().startswith(APPROVAL_NOTES)
+
+
+def _synthesis(comments, root_id, author) -> str:
+    """The summary agent's latest "[swarm:synthesis]" note on the root, made readable when it is JSON."""
+    for c in reversed(sorted(comments or [], key=lambda c: (c.get("created_at") or 0, c.get("id") or 0))):
+        body = str(c.get("body") or "").strip()
+        if c.get("task_id") != root_id or c.get("author") != author or not body.startswith("[swarm:synthesis]"):
+            continue
+        body = body[len("[swarm:synthesis]"):].strip()
+        try:
+            return json.dumps(json.loads(body), indent=2, ensure_ascii=False)
+        except ValueError:
+            return body
+    return ""
+
+
 def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
     """The ordered story. Split from activity() so it can be tested without a database."""
     now = time.time() if now is None else now
@@ -259,16 +281,19 @@ def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
     done = sum(1 for s in steps if s.get("status") == "done")
     active = [s for s in steps if s.get("status") != "archived"]
 
-    # The mission's answer: the summary card's stored result, or else what it handed on. Atlas usually puts
-    # its answer in the hand-off and leaves the result empty, which left the sheet's Final answer box blank.
+    # The mission's answer, best first: the synthesis the summary agent posts on the shared board, then the card's
+    # stored result, then what it handed on for review. A result that is only the owner's approval note
+    # ("Approved") is skipped: approving used to overwrite the result, and that note showed as the answer.
     final = None
     for s in reversed([s for s in steps if s["role"] == "summary" and s.get("status") in ("review", "done")]):
-        text = str(s.get("result") or "").strip()
+        text = _synthesis(comments, root.get("id"), s.get("assignee"))
+        if not text:
+            result = str(s.get("result") or "").strip()
+            text = result if result and not _approval_note(result) else ""
         if not text:
             for e in reversed(per_task.get(s["id"], [])):
                 note = str(e["data"].get("summary") or "").strip()
-                if e["kind"] in ("review_requested", "completed") and note and \
-                        not note.lower().startswith("review approved without"):
+                if e["kind"] == "review_requested" and note:
                     text = note
                     break
         if text:

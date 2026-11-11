@@ -84,6 +84,18 @@ class MissionActivityTests(unittest.TestCase):
         self.assertEqual(sent[-1], ("you", ["watch"], "Sent back for changes: Use a wildcard."))
         self.assertFalse(any(e["kind"] == "answer" and e.get("state") == "you" for e in out))
 
+    def test_final_answer_is_the_synthesis_not_your_approval_note(self):
+        steps = [step("t_a", "relay", "done"),
+                 step("t_s", "default", "done", role="summary", title="Synthesize swarm outputs")]
+        steps[1]["result"] = "Approved"  # the owner's approval overwrote the card's result
+        events = [ev("t_s", "created", 100), ev("t_s", "review_requested", 150, summary="Posted the synthesis."),
+                  ev("t_s", "completed", 160, summary="Approved")]
+        comments = [{"task_id": "t_root", "author": "default", "created_at": 149, "body": '[swarm:synthesis] {"fix_first": "DM-VULN-2026-001"}'}]
+        final = mission_activity.build(ROOT, steps, events, comments, [], now=200)["mission"]["final"]
+        self.assertIn('"fix_first": "DM-VULN-2026-001"', final["text"])
+        # Without a synthesis note, the hand-off summary; never the approval note.
+        self.assertEqual(mission_activity.build(ROOT, steps, events, [], [], now=200)["mission"]["final"]["text"], "Posted the synthesis.")
+
     def test_your_notes_on_the_board_read_as_yours(self):
         comments = [{"task_id": "t_root", "author": "owner", "created_at": 120, "body": "Use last week only."},
                     {"task_id": "t_root", "author": "relay", "created_at": 130, "body": "Found 2."},
