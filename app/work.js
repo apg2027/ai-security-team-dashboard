@@ -49,12 +49,11 @@
   let crewSeen = '';
   const noPortrait = new Set();   // agents with no picture, so a missing one is only requested once
   const portrait = p => window.__CUSTOM_PORTRAITS__?.[p] || `/avatar-${p}-sm.webp`;
+  /* Agents are square monograms on the board, the same as everywhere else in the app; the
+     portraits stay on each agent's profile. `alt` becomes a tooltip where the name is not shown. */
   function avatar(p, imgClass = 'wk-avatar', alt = '') {
     const ring = `style="--agent:${esc(AGENTS[p]?.color || FORMER_COLOR)}"`;
-    if (!noPortrait.has(p) || window.__CUSTOM_PORTRAITS__?.[p]) {
-      return `<img${imgClass ? ` class="${imgClass}"` : ''} src="${esc(portrait(p))}" alt="${esc(alt)}"${alt ? ` title="${esc(alt)}"` : ''} ${ring} loading="lazy" data-agent-avatar="${esc(p)}">`;
-    }
-    return `<span class="wk-avatar" ${ring} aria-hidden="true">${esc(initialsOf(p))}</span>`;
+    return `<span class="wk-avatar wk-mono" ${ring}${alt ? ` title="${esc(alt)}"` : ' aria-hidden="true"'}>${esc(initialsOf(p))}</span>`;
   }
   function initialsOf(p) {
     return AGENTS[p]?.initials || String(AGENTS[p]?.name || p || '?').slice(0, 2).toUpperCase();
@@ -168,7 +167,7 @@
   function agentBadge(p, size = 'sm') {
     const a = AGENTS[p];
     if (!a) return `<span class="wk-agent wk-agent-${size} is-none"><span class="wk-avatar" aria-hidden="true">?</span><span>Unassigned</span></span>`;
-    return `<span class="wk-agent wk-agent-${size}" style="--agent:${a.color}">${avatar(p)}<span>${esc(a.name)}</span></span>`;
+    return `<span class="wk-agent wk-agent-${size}" style="--agent:${a.color}" title="${esc(a.name)}">${avatar(p)}<span>${esc(a.name)}</span></span>`;
   }
   function say(text, tone = '') {
     if (!message) return;
@@ -274,7 +273,7 @@
     const stamp = Math.max(...m.steps.map(s => { const t = tasks.find(x => x.id === s.id) || {}; return t.completed_at || t.started_at || t.created_at || 0; }));
     const lead = AGENTS[leads[0]]?.color || 'var(--hud-amber)';
     return `<button type="button" class="wk-card wk-mission" data-mission-id="${esc(m.id)}" style="--agent:${lead}">
-      <span class="wk-card-top"><span class="wk-kind">◆ Mission</span><span class="wk-status" data-status="${chip}">${label}</span><span class="wk-time">${esc(ago(stamp))}</span></span>
+      <span class="wk-card-top"><span class="wk-kind">Multi-agent</span><span class="wk-status" data-status="${chip}">${label}</span><span class="wk-time">${esc(ago(stamp))}</span></span>
       <strong class="wk-card-title">${esc(goalLine(m))}</strong>
       ${waiting ? (() => {
         // Several steps can wait on you at once; naming only the first hid the rest inside the mission.
@@ -293,30 +292,64 @@
     </button>`;
   }
 
+  /* The reference people use for a card: an incident, vulnerability or change ID in its title
+     (INC-2026-094, MOCK-VULN-2026-0074, DET-1044). Internal ids like t_d8797356 are not shown. */
+  const REF = /\b(?:[A-Z][A-Z0-9]{1,9}-)+\d{2,6}(?:-\d{2,6})?\b/;
+  function refOf(t) {
+    // Title only: a description often mentions other tickets, which would mislabel the card.
+    const m = String(t.title || '').match(REF);
+    return m ? m[0] : '';
+  }
+  /* Priority as a glyph: one to three bars, or a red square for urgent. The label stays in the tooltip. */
+  function priorityGlyph(p) {
+    const label = PRIORITY_LABEL[p] || (p >= 3 ? 'Urgent' : 'Priority ' + p);
+    if (p >= 3) return `<span class="wk-prio is-urgent" title="Priority: ${esc(label)} (P${p})" aria-label="Priority: ${esc(label)}">!</span>`;
+    const level = p >= 2 ? 3 : p >= 1 ? 2 : 1;
+    return `<span class="wk-prio" data-level="${level}" title="Priority: ${esc(label)}" aria-label="Priority: ${esc(label)}"><i></i><i></i><i></i></span>`;
+  }
+  /* One line that says why a card is stuck, or nothing. It replaces the old preview text. */
+  function whyLine(t, note) {
+    if (t.status === 'review') return `<span class="wk-why is-review"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Waiting on your review</span></span>`;
+    if (t.status === 'blocked') {
+      const head = noteHead(t, notesBy.get(t.id) || t.latest_by, false);
+      const text = String(note || 'Open the card to see what is needed.').replace(/\s+/g, ' ').slice(0, 160);
+      return `<span class="wk-why is-blocked" title="${esc(text)}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg><span><b>${esc(head)}:</b> ${esc(text)}</span></span>`;
+    }
+    const parents = Array.isArray(t.parents) ? t.parents : [];
+    if (t.status === 'todo' && parents.length) {
+      const first = tasks.find(x => x.id === parents[0]);
+      const name = first ? (refOf(first) || first.title || first.id) : parents.length + ' tasks';
+      return `<span class="wk-why is-waiting"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg><span>Waits on ${esc(name)}${parents.length > 1 ? ` +${parents.length - 1}` : ''}</span></span>`;
+    }
+    return '';
+  }
+
   function card(t) {
     // Blocked and in-review cards are waiting on the owner; fetchNotes() loads their latest agent note.
     const needsYou = t.status === 'blocked' || t.status === 'review';
     const note = needsYou ? (notes.get(t.id) || t.latest_summary || '') : '';
-    const blurb = note || t.body || t.result || '';
     const stamp = t.completed_at || t.started_at || t.created_at;
     const isSelected = selected.has(t.id);
     const p = Number(t.priority || 0);
     const parentsCount = Array.isArray(t.parents) ? t.parents.length : (t.link_counts?.parents || 0);
 
-    return `<div class="wk-card" draggable="true" data-task-id="${esc(t.id)}" data-status="${esc(t.status)}" style="--agent:${AGENTS[t.assignee]?.color || 'var(--hud-dim)'}">
+    /* Anatomy: reference and age, title, why it is stuck, then priority, tags and owner.
+       The column already says the status, so the card does not repeat it. */
+    const ref = refOf(t);
+    return `<div class="wk-card${isSelected ? ' is-selected' : ''}" draggable="true" data-task-id="${esc(t.id)}" data-status="${esc(t.status)}" style="--agent:${AGENTS[t.assignee]?.color || 'var(--hud-dim)'}">
       <span class="wk-card-top">
-        <label class="wk-card-check" onclick="event.stopPropagation()"><input type="checkbox" data-select-id="${esc(t.id)}" ${isSelected ? 'checked' : ''} aria-label="Select task"><span class="wk-id">${esc(t.id)}</span></label>
-        <span class="wk-status" data-status="${esc(t.status)}">${esc(STATUS_LABEL[t.status] || t.status)}</span>
-        <span class="wk-time">${esc(ago(stamp))}</span>
+        <label class="wk-card-check" onclick="event.stopPropagation()"><input type="checkbox" data-select-id="${esc(t.id)}" ${isSelected ? 'checked' : ''} aria-label="Select ${esc(t.title || t.id)}"></label>
+        ${ref ? `<span class="wk-ref">${esc(ref)}</span>` : ''}
+        <span class="wk-time" title="${esc(when(stamp))}">${esc(String(ago(stamp)).replace(/ ago$/, ''))}</span>
       </span>
       <strong class="wk-card-title">${esc(t.title || t.id)}</strong>
-      ${blurb ? `<span class="wk-card-blurb${note ? ' is-note' : ''}">${note ? `<b>${esc(noteHead(t, notesBy.get(t.id) || t.latest_by, t.status === 'review'))}</b>` : ''}<span>${esc(String(blurb).slice(0, 220))}</span></span>` : ''}
-      <div class="wk-card-tags">
-        ${p > 0 ? `<span class="wk-tag" title="Priority: ${PRIORITY_LABEL[p] || p}">P${p} · ${PRIORITY_LABEL[p] || 'Priority'}</span>` : ''}
-        ${parentsCount > 0 ? `<span class="wk-tag" title="Dependencies">↳ ${parentsCount} dep</span>` : ''}
-        ${t.workspace_kind ? `<span class="wk-tag">${esc(t.workspace_kind)}</span>` : ''}
-      </div>
-      <span class="wk-card-foot">${agentBadge(t.assignee)}${needsYou ? `<span class="wk-cta">${t.status === 'review' ? 'Review →' : 'Reply →'}</span>` : ''}</span>
+      ${whyLine(t, note)}
+      <span class="wk-card-foot">
+        ${priorityGlyph(p)}
+        ${parentsCount > 0 && t.status !== 'todo' ? `<span class="wk-tag" title="Dependencies">${parentsCount} dep</span>` : ''}
+        ${t.workspace_kind && t.workspace_kind !== 'scratch' ? `<span class="wk-tag">${esc(t.workspace_kind)}</span>` : ''}
+        ${agentBadge(t.assignee)}
+      </span>
     </div>`;
   }
 
@@ -325,7 +358,8 @@
     return `<div class="wk-table-wrap"><table class="wk-table">
       <thead><tr>
         <th style="width:36px"><span class="sr-only">Select</span></th>
-        <th>Task / Mission</th>
+        <th>ID</th>
+        <th>Task</th>
         <th>Status</th>
         <th>Priority</th>
         <th>Agent</th>
@@ -336,7 +370,8 @@
           const m = u.m, state = stateOf(m.steps), leads = missionAgents(m);
           return `<tr>
             <td></td>
-            <td><button type="button" class="wk-table-title" data-mission-id="${esc(m.id)}">◆ <strong>${esc(goalLine(m))}</strong></button></td>
+            <td><span class="wk-ref">Multi-agent</span></td>
+            <td><button type="button" class="wk-table-title" data-mission-id="${esc(m.id)}"><strong>${esc(goalLine(m))}</strong></button></td>
             <td><span class="wk-status" data-status="${state}">${esc(MISSION_STATE[state][1])}</span></td>
             <td>—</td>
             <td>${leads.map(p => esc(AGENTS[p]?.name || p)).join(', ') || 'Unassigned'}</td>
@@ -345,12 +380,13 @@
         }
         const t = u.t, isSelected = selected.has(t.id), p = Number(t.priority || 0);
         return `<tr>
-          <td><input type="checkbox" data-select-id="${esc(t.id)}" ${isSelected ? 'checked' : ''} aria-label="Select task"></td>
+          <td><input type="checkbox" data-select-id="${esc(t.id)}" ${isSelected ? 'checked' : ''} aria-label="Select ${esc(t.title || t.id)}"></td>
+          <td><span class="wk-ref">${esc(refOf(t) || '—')}</span></td>
           <td><button type="button" class="wk-table-title" data-task-id="${esc(t.id)}">${esc(t.title || t.id)}</button></td>
           <td><span class="wk-status" data-status="${esc(t.status)}">${esc(STATUS_LABEL[t.status] || t.status)}</span></td>
-          <td>${p > 0 ? `<span class="wk-tag">P${p} · ${PRIORITY_LABEL[p]}</span>` : 'Normal'}</td>
+          <td><span class="wk-prio-cell">${priorityGlyph(p)}${esc(PRIORITY_LABEL[p] || (p >= 3 ? 'Urgent' : 'Low'))}</span></td>
           <td>${agentBadge(t.assignee)}</td>
-          <td><span class="wk-time">${esc(ago(t.created_at))}</span></td>
+          <td><span class="wk-time" title="${esc(when(t.created_at))}">${esc(ago(t.created_at))}</span></td>
         </tr>`;
       }).join('')}</tbody></table></div>`;
   }
@@ -458,7 +494,7 @@
     } else {
       board.innerHTML = LANES.map(lane => {
         const items = shown.filter(u => unitLane(u) === lane.key);
-        return `<section class="wk-lane" data-lane="${lane.key}" aria-label="${lane.title}">
+        return `<section class="wk-lane${loaded && !items.length ? ' is-empty' : ''}" data-lane="${lane.key}" aria-label="${lane.title}, ${items.length}">
           <header class="wk-lane-head"><h2>${lane.title}</h2><span class="wk-count">${items.length}</span>${lane.canCreate ? `<button type="button" class="wk-lane-add" data-create-in="${lane.key}" aria-label="Add task to ${lane.title}">＋</button>` : ''}</header>
           <div class="wk-lane-body">${items.map(u => u.kind === 'task' ? card(u.t) : missionCard(u.m)).join('') || `<p class="wk-empty">${!loaded ? 'Loading…' : (query || filter !== 'all') ? 'No matching cards.' : lane.empty}</p>`}</div>
         </section>`;

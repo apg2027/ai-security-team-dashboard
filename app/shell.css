@@ -10,13 +10,15 @@
 :root { --sidebar-w: 232px; }
 
 /* Shell-only controls are hidden outside the sidebar layout. */
-.nav-search, .nav-approvals, .nav-section-label { display: none; }
+.nav-search, .nav-approvals { display: none; }
 
+/* Spatial mode is full screen and its hand tracking assumes the page starts at the left edge,
+   so while it is open the old top bar is used instead of the sidebar. */
 @media (min-width: 1100px) {
   /* setFrameVars() measures the header; in sidebar mode there is no header band. */
-  :root { --header-h: 0px; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) { --header-h: 0px; }
 
-  .topbar {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar {
     position: fixed; inset: 0 auto 0 0; width: var(--sidebar-w); height: 100vh;
     display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 10px;
     padding: 12px 10px 76px;               /* bottom room for the assistant dock */
@@ -25,101 +27,110 @@
     overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
     z-index: 60;
   }
-  .topbar::before, .topbar::after { content: none !important; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar::before,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar::after { content: none !important; }
 
   /* Everything that scrolled under the old top bar now sits to the right of the sidebar. */
-  .stage { margin-left: var(--sidebar-w); margin-top: 0; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .stage { margin-left: var(--sidebar-w); margin-top: 0; }
 
   /* Brand */
-  .topbar .brand { gap: 10px; padding: 4px 6px 6px; min-width: 0; }
-  .topbar .brand-icon { width: 28px; height: 28px; box-shadow: none; flex: none; }
-  .topbar .brand-icon img { width: 28px; height: 28px; }
-  .topbar .brand-name { display: flex; flex-direction: column; gap: 2px; }
-  .topbar .brand-wordmark { font-size: 15px; }
-  .topbar .brand-descriptor { font-size: 12px; font-weight: 500; color: var(--fg-3); }
-  .topbar .brand-sub { display: none; }   /* host name: in Settings > Workspace, not the chrome */
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand { gap: 10px; padding: 4px 6px 6px; min-width: 0; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand-icon { width: 28px; height: 28px; box-shadow: none; flex: none; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand-icon img { width: 28px; height: 28px; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand-name { display: flex; flex-direction: column; gap: 2px; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand-wordmark { font-size: 15px; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand-descriptor { font-size: 12px; font-weight: 500; color: var(--fg-3); }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand-sub { display: none; }   /* host name: in Settings > Workspace, not the chrome */
 
   /* Search */
-  .nav-search {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-search {
     display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px;
     border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg);
     color: var(--fg-3); font: 400 13px var(--font-ui); text-align: left; cursor: pointer;
   }
-  .nav-search:hover { border-color: var(--line-strong); color: var(--fg-2); }
-  .nav-search svg { flex: none; }
-  .nav-search kbd {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-search:hover { border-color: var(--line-strong); color: var(--fg-2); }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-search svg { flex: none; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-search kbd {
     margin-left: auto; font: 500 11px var(--font-code); color: var(--fg-3);
     border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 5px; background: var(--surface);
   }
 
   /* Navigation list */
-  .topbar .nav-tabs {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tabs {
     position: static; display: flex; flex-direction: column; align-items: stretch; gap: 1px;
     width: 100%; padding: 0; margin: 0; background: none; border: 0; box-shadow: none;
     backdrop-filter: none; -webkit-backdrop-filter: none; flex: 1 0 auto; transform: none;
   }
-  .topbar button.nav-tab,
-  .topbar .nav-tools-item {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar button.nav-tab,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-item {
     display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding: 6px 10px;
     justify-content: flex-start; text-align: left;
     border: 0; border-radius: var(--r-md); background: transparent; box-shadow: none;
     color: var(--fg-2); font: 500 13.5px/1.2 var(--font-ui); letter-spacing: 0; text-transform: none;
   }
-  .topbar button.nav-tab svg { width: 16px; height: 16px; flex: none; display: block; stroke-width: 1.8; opacity: .85; }
-  .topbar button.nav-tab:hover,
-  .topbar .nav-tools-item:hover { background: var(--line); color: var(--fg); }
-  .topbar button.nav-tab.active,
-  .topbar .nav-tools-item.active { background: var(--accent-weak); color: var(--fg); }
-  .topbar button.nav-tab.active svg { color: var(--accent); opacity: 1; }
-  .topbar .nav-tab.active::after, .topbar .nav-tab::before { display: none !important; }
-  .topbar button.nav-tab.active { box-shadow: none; border: 0; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar button.nav-tab svg { width: 16px; height: 16px; flex: none; display: block; stroke-width: 1.8; opacity: .85; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar button.nav-tab:hover,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-item:hover { background: var(--line); color: var(--fg); }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar button.nav-tab.active,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-item.active { background: var(--accent-weak); color: var(--fg); }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar button.nav-tab.active svg { color: var(--accent); opacity: 1; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tab.active::after,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tab::before { display: none !important; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar button.nav-tab.active { box-shadow: none; border: 0; }
 
-  .nav-approvals { display: flex; }
-  .nav-count {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-approvals { display: flex; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-count {
     margin-left: auto; min-width: 20px; height: 18px; padding: 0 6px; border-radius: 999px;
     display: inline-grid; place-items: center; font: 600 11px/1 var(--font-ui);
     background: var(--accent); color: var(--background); font-variant-numeric: tabular-nums;
   }
-  .nav-count[hidden] { display: none; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-count[hidden] { display: none; }
 
   /* Tools and Settings menus are always open in the sidebar: no dropdowns to hunt through. */
-  .nav-section-label {
-    display: block; padding: 14px 10px 4px; font: 600 12px var(--font-ui); color: var(--fg-3); text-align: left; align-self: stretch;
+  /* The Tools toggle stays as the section heading: the menu below it is always open here. */
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar #nav-tools-toggle {
+    display: block; width: 100%; min-height: 0; padding: 14px 10px 4px; text-align: left; cursor: default;
+    background: none; border: 0; border-radius: 0; box-shadow: none;
+    font: 600 12px var(--font-ui); color: var(--fg-3); letter-spacing: 0;
   }
-  .topbar .nav-tools-group { position: static; display: flex; flex-direction: column; gap: 1px; width: 100%; }
-  .topbar #nav-tools-toggle,
-  .topbar .nav-settings-toggle { display: none; }
-  .topbar .nav-tools-menu,
-  .topbar .nav-tools-menu[hidden] {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar #nav-tools-toggle:hover { background: none; color: var(--fg-3); }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar #nav-tools-toggle svg,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar #nav-tools-toggle span { display: none; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-group { position: static; display: flex; flex-direction: column; gap: 1px; width: 100%; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-settings-toggle { display: none; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-menu,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-menu[hidden] {
     position: static; display: flex; flex-direction: column; gap: 1px; min-width: 0; width: 100%;
     padding: 0; margin: 0; border: 0; background: none; box-shadow: none; transform: none; opacity: 1;
     backdrop-filter: none; -webkit-backdrop-filter: none; visibility: visible;
   }
-  .topbar .nav-tools-item { padding-left: 36px; font-weight: 400; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-item { padding-left: 36px; font-weight: 400; }
   /* Settings, Admin and Help sit at the foot of the list. */
-  .topbar .nav-settings-group { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
-  .topbar .nav-settings-menu .nav-tools-item { padding-left: 36px; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-settings-group { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-settings-menu .nav-tools-item { padding-left: 36px; }
 
   /* Gateway status: one quiet line under the list. */
-  .topbar .topbar-status { display: flex; justify-content: flex-start; gap: 8px; padding: 2px 10px; }
-  .topbar .status-block { flex-direction: row; align-items: center; gap: 8px; }
-  .topbar .status-label { font-size: 12px; color: var(--fg-3); letter-spacing: 0; }
-  .topbar .uplink { gap: 8px; }
-  .topbar .uplink-text { display: inline; font: 400 12px var(--font-ui); color: var(--fg-3); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .topbar-status { display: flex; justify-content: flex-start; gap: 8px; padding: 2px 10px; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .status-block { flex-direction: row; align-items: center; gap: 8px; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .status-label { font-size: 12px; color: var(--fg-3); letter-spacing: 0; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .uplink { gap: 8px; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .uplink-text { display: inline; font: 400 12px var(--font-ui); color: var(--fg-3); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Assistant dock: docked in the sidebar foot instead of floating over content. */
-  #conversation-shell { left: 10px; right: auto; bottom: 12px; width: calc(var(--sidebar-w) - 20px); }
-  #conversation-shell .conversation-bar {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) #conversation-shell { left: 10px; right: auto; bottom: 12px; width: calc(var(--sidebar-w) - 20px); }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) #conversation-shell .conversation-bar {
     padding: 0; border: 0; background: transparent; box-shadow: none; gap: 6px;
   }
-  #conversation-shell .conversation-bar > button { flex: 1; min-height: 34px; border-radius: var(--r-md); }
-  #conversation-shell [data-conversation-toggle] { order: -1; background: var(--accent); border-color: var(--accent); color: var(--background); font-weight: 600; }
-  #conversation-shell .conversation-status { position: absolute; bottom: calc(100% + 6px); left: 0; max-width: 100%; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) #conversation-shell .conversation-bar > button { flex: 1; min-height: 34px; border-radius: var(--r-md); }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) #conversation-shell [data-conversation-toggle] { order: -1; background: var(--accent); border-color: var(--accent); color: var(--background); font-weight: 600; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) #conversation-shell .conversation-status { position: absolute; bottom: calc(100% + 6px); left: 0; max-width: 100%; }
   /* The chat panel opens beside the sidebar, at the bottom of the screen. */
-  #conversation-shell .conversation-popup { left: calc(100% + 18px); right: auto; bottom: 0; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) #conversation-shell .conversation-popup { left: calc(100% + 18px); right: auto; bottom: 0; }
 
   /* Fixed things that were placed under the old top bar. */
-  .phone-nav, .nav-burger, .nav-scrim { display: none !important; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .phone-nav,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-burger,
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .nav-scrim { display: none !important; }
 }
 
 /* ---------- Command palette ---------- */
