@@ -505,9 +505,18 @@
     completed: 'Completed', assigned: 'Assigned', reassigned: 'Reassigned', commented: 'Note added', archived: 'Archived',
     review_requested: 'Sent for review', changes_requested: 'Changes requested', promoted: 'Moved to ready', reclaimed: 'Released', failed: 'Failed' };
 
+  // Notes carry the board's author: an agent's profile key ("default" is Atlas), or "owner" for what you did here.
+  const OWNER_AUTHORS = new Set(['owner', 'user', 'operator']);
+  function authorName(key) {
+    if (!key) return '';
+    if (OWNER_AUTHORS.has(key)) return 'You';
+    if (key === 'auto-decomposer') return 'Hermes (split the card)';
+    return AGENTS[key]?.name || key;
+  }
+
   function timeline(d) {
     const items = [
-      ...(d.comments || []).map(c => ({ at: c.created_at, kind: 'comment', who: c.author || c.created_by || '', text: c.body || '' })),
+      ...(d.comments || []).map(c => ({ at: c.created_at, kind: 'comment', who: authorName(c.author || c.created_by || ''), text: c.body || '' })),
       ...(d.events || []).filter(e => !['heartbeat', 'tip_scratch_workspace', 'commented'].includes(e.kind))
         .map(e => ({ at: e.created_at, kind: e.kind, text: e.payload?.reason || e.payload?.summary || e.payload?.result || '' })),
     ].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 40);

@@ -60,6 +60,24 @@ class BoardFolderTests(unittest.TestCase):
         self.assertEqual(work_board._board_db_path("legacy"), folder / "kanban.db")
         self.assertIsNotNone(work_board._db_signature("legacy"))
 
+class OwnerAuthorTest(unittest.TestCase):
+    """Board actions taken from the app are recorded as the owner's, not as Atlas ("default")."""
+    def env_for(self, *args):
+        import subprocess
+        from unittest.mock import patch
+        seen = {}
+        def fake(cmd, **kw):
+            seen.update(kw["env"]); return subprocess.CompletedProcess(cmd, 0, "ok", "")
+        with patch("work_board.subprocess.run", side_effect=fake):
+            work_board._run("hermes", *args)
+        return seen.get("HERMES_PROFILE_NAME")
+
+    def test_owner_actions_are_labelled_and_agent_starting_ones_are_not(self):
+        for args in (("kanban", "comment", "t_1", "hi"), ("kanban", "block", "t_1", "why"), ("kanban", "reopen-review", "t_1")):
+            self.assertEqual(self.env_for(*args), "owner")
+        for args in (("kanban", "dispatch"), ("kanban", "specify", "t_1")):
+            self.assertNotEqual(self.env_for(*args), "owner")
+
 
 if __name__ == "__main__":
     unittest.main()

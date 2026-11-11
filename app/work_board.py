@@ -123,10 +123,19 @@ def _priority(value: Any) -> int:
     return number
 
 
+# Who the board records for the owner's own actions from this app. Without it Hermes names the process's profile,
+# which for the app is Atlas ("default"), so a note you wrote read as if Atlas had. Commands that start agents are
+# left alone: Hermes also reads this name to pick a profile's secrets, and the dispatcher pins its own on workers.
+OWNER_AUTHOR = "owner"
+_AGENT_STARTING = {"dispatch", "daemon", "specify", "decompose"}
+
+
 def _run(binary: str, *args: str, board: str = "default", env: Optional[dict] = None) -> str:
     merged_env = os.environ.copy()
     if board and board != "default":
         merged_env["HERMES_KANBAN_BOARD"] = board
+    if args[:1] == ("kanban",) and (len(args) < 2 or args[1] not in _AGENT_STARTING):
+        merged_env["HERMES_PROFILE_NAME"] = OWNER_AUTHOR
     if env:
         merged_env.update(env)
     try:

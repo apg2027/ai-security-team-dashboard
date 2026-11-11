@@ -84,6 +84,13 @@ class MissionActivityTests(unittest.TestCase):
         self.assertEqual(sent[-1], ("you", ["watch"], "Sent back for changes: Use a wildcard."))
         self.assertFalse(any(e["kind"] == "answer" and e.get("state") == "you" for e in out))
 
+    def test_your_notes_on_the_board_read_as_yours(self):
+        comments = [{"task_id": "t_root", "author": "owner", "created_at": 120, "body": "Use last week only."},
+                    {"task_id": "t_root", "author": "relay", "created_at": 130, "body": "Found 2."}]
+        out = mission_activity.build(ROOT, [step("t_a", "relay", "running")], [ev("t_a", "created", 100)], comments, [], now=200)["entries"]
+        notes = [(e["from"], e["text"]) for e in out if e["kind"] == "note"]
+        self.assertEqual(notes, [("you", "Added a note to the shared board."), ("relay", "Posted findings to the shared board.")])
+
     def test_the_summary_hand_off_is_the_missions_answer(self):
         steps = [step("t_a", "relay", "done"),
                  step("t_s", "default", "done", role="summary", title="Synthesize swarm outputs")]

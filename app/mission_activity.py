@@ -238,8 +238,11 @@ def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
         if c["task_id"] != root.get("id") or c.get("created_at") == root.get("created_at"):
             continue  # the planner's opening topology note says nothing a person needs
         body = str(c.get("body") or "").strip()
-        add(c["created_at"], 15, "note", from_=c.get("author") or "an agent", to=["board"],
-            text="Posted findings to the shared board.", detail=_clip(body, DETAIL_LIMIT))
+        author = c.get("author") or "an agent"
+        mine = author in ("owner", "user", "operator")
+        add(c["created_at"], 15, "note", from_="you" if mine else author, to=["board"],
+            text="Added a note to the shared board." if mine else "Posted findings to the shared board.",
+            detail=_clip(body, DETAIL_LIMIT))
 
     out.sort(key=lambda r: (int(r["at"]), r["rank"], r["at"]))
     # What is happening now: an agent at work, or a hand-off waiting on you. With neither, the cards sitting on
