@@ -134,4 +134,43 @@ class PartsTest(unittest.TestCase):
         for bad in ({'result_id':'../x','part':2},{'result_id':first['result_id'],'part':True},{'result_id':'0'*32,'part':2}):
             with self.assertRaises(c.ConnectionError):a.result_part(bad,'scout')
 
+class CountTest(unittest.TestCase):
+    """count_by: the app pages through a list and returns counts per value, not the records."""
+    def pages(self,pages):
+        calls=[]
+        def fetch(args):
+            calls.append(args);n=len(calls)-1
+            return {'successful':True,'data':{'data':{'events':pages[n],'has_more':n+1<len(pages),'next_cursor':f'c{n+1}' if n+1<len(pages) else None}}}
+        return fetch,calls
+    def test_counts_across_pages_with_either_cursor_style(self):
+        pages=[[{'op':{'value':'listKeys'}}]*3+[{'op':{'value':'write'}}],[{'op':{'value':'listKeys'}}]*2]
+        fetch,calls=self.pages(pages)
+        r=a.count_values('m',fetch,{'start_time':'t'},'op','next_cursor',10)
+        self.assertEqual(r['counts'],[{'value':'listKeys','count':5},{'value':'write','count':1}])
+        self.assertEqual((r['records_counted'],r['pages_read'],r['complete']),(6,2,True))
+        self.assertEqual(calls,[{'start_time':'t'},{'next_cursor':'c1'}])  # Azure keeps the range itself
+        fetch,calls=self.pages(pages)
+        a.count_values('m',fetch,{'page_size':5},'op','cursor',10)
+        self.assertEqual(calls,[{'page_size':5},{'page_size':5,'cursor':'c1'}])  # Entra wants it repeated
+    def test_page_limit_says_counts_are_partial(self):
+        fetch,_=self.pages([[{'a':1}]]*5)
+        r=a.count_values('m',fetch,{},'a','next_cursor',2)
+        self.assertFalse(r['complete']);self.assertEqual(r['records_counted'],2);self.assertIn('partial',r['note'])
+    def test_nested_missing_and_empty_fields(self):
+        fetch,_=self.pages([[{'x':{'y':'q'}},{'x':{}},{'x':{'y':''}}]])
+        self.assertEqual({c['value']:c['count'] for c in a.count_values('m',fetch,{},'x.y',None,5)['counts']},{'q':1,'(missing)':1,'(empty)':1})
+        fetch,_=self.pages([[{'name':'a','id':1}]])
+        self.assertIn('Fields on the first record: id, name',a.count_values('m',fetch,{},'nope',None,5)['note'])
+    def test_devops_text_results_are_counted(self):
+        text='<<abc>> [UNTRUSTED AZURE DEVOPS CONTENT] <<abc>>\n{"value":[{"state":"To Do"},{"state":"Done"},{"state":"To Do"}]}\n<</abc>>'
+        r=a.count_values('azure_devops',lambda args:text,{},'state',None,5)
+        self.assertEqual(r['counts'][0],{'value':'To Do','count':2})
+    def test_refusals_and_bad_fields_are_reported(self):
+        with self.assertRaises(c.ConnectionError) as caught:
+            a.count_values('m',lambda args:{'successful':False,'error':'start_time is required'},{},'op',None,5)
+        self.assertIn('start_time is required',str(caught.exception))
+        with patch.object(a,'read_connection',return_value={'account':'ca_test'}):
+            for bad in ({'count_by':'a b'},{'count_by':'x','max_pages':0},{'count_by':'x','max_pages':51},{'count_by':'x','max_pages':True}):
+                with self.assertRaises(c.ConnectionError):a.execute_read({'provider':'github','slug':'GITHUB_LIST_X','arguments':{},**bad})
+
 if __name__=='__main__':unittest.main()

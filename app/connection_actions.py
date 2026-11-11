@@ -102,13 +102,22 @@ def schema(body,profile=None):
     return {'slug':slug,'inputSchema':result['inputSchema']}
 
 def execute_read(body,profile=None):
-    """Use Alfred's read-action allowlist, with this connection's exact account."""
+    """Use Alfred's read-action allowlist, with this connection's exact account.
+
+    With count_by, the result is not the records but how many have each value of that field, across every page
+    (up to max_pages): agents in Kanban runs cannot run code, so they cannot reliably tally hundreds of records."""
     provider=body.get('provider');row=read_connection(provider,profile,body.get('account'))
     slug=slug_for(provider,body.get('slug'))
     action=slug[len(provider)+1:]
     payload=body.get('arguments',{})
     if not isinstance(payload,dict) or len(json.dumps(payload).encode())>100000:
         raise c.ConnectionError('Read arguments must be an object under 100 KB.')
+    count_by=body.get('count_by')
+    if count_by is not None and (not isinstance(count_by,str) or not __import__('re').fullmatch(r'[A-Za-z0-9_@$-]+(?:\.[A-Za-z0-9_@$-]+){0,4}',count_by)):
+        raise c.ConnectionError('count_by is a field name; use dots for a nested field, for example operation_name or category.value.')
+    max_pages=body.get('max_pages',COUNT_PAGES)
+    if isinstance(max_pages,bool) or not isinstance(max_pages,int) or not 1<=max_pages<=COUNT_PAGES_MAX:
+        raise c.ConnectionError(f'max_pages is a number from 1 to {COUNT_PAGES_MAX}.')
     if provider=='azure_devops':
         # DevOps tool names do not say GET or LIST, so the read list in azure_devops.py decides.
         import azure_devops
@@ -116,14 +125,83 @@ def execute_read(body,profile=None):
             raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
         definition=azure_devops.schema(row,slug)['inputSchema']
         if any(key not in payload for key in definition.get('required',[])):raise c.ConnectionError('Fill in the required read fields.')
+        if count_by:return count_values(provider,lambda args:azure_devops.call(row,slug,args),payload,count_by,None,max_pages)
         return in_parts({'provider':provider,'data':azure_devops.call(row,slug,payload)},profile)
     if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
         raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
     definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
     if any(key not in payload for key in definition.get('required',[])):
         raise c.ConnectionError('Fill in the required read fields.')
-    result=c.run(['execute',slug,'--account',row['account'],'-d',json.dumps(payload)],timeout=60)
-    return in_parts({'provider':provider,'data':inline_result(result)},profile)
+    fetch=lambda args:inline_result(c.run(['execute',slug,'--account',row['account'],'-d',json.dumps(args)],timeout=60))
+    if count_by:
+        properties=definition.get('properties') or {}
+        cursor='next_cursor' if 'next_cursor' in properties else 'cursor' if 'cursor' in properties else None
+        return count_values(provider,fetch,payload,count_by,cursor,max_pages)
+    return in_parts({'provider':provider,'data':fetch(payload)},profile)
+
+COUNT_PAGES=20  # about 3 seconds a page; Hermes gives a tool call 300 seconds
+COUNT_PAGES_MAX=50
+COUNT_TOP=50
+
+def _records(value):
+    """The biggest list of records in a result, and the object holding it (where a next_cursor sits)."""
+    if isinstance(value,str):
+        value=_json_inside(value)
+    best=([],None);queue=[value]
+    while queue:
+        node=queue.pop(0)
+        if isinstance(node,dict):
+            for item in node.values():
+                if isinstance(item,list) and item and all(isinstance(x,dict) for x in item) and len(item)>len(best[0]):best=(item,node)
+                if isinstance(item,(dict,list)):queue.append(item)
+                elif isinstance(item,str) and item.lstrip()[:2] in ('<<','{"','[{'):queue.append(_json_inside(item))  # DevOps text results
+        elif isinstance(node,list):
+            if node and all(isinstance(x,dict) for x in node) and len(node)>len(best[0]):best=(node,None)
+            queue.extend(x for x in node if isinstance(x,(dict,list)))
+    return best
+
+def _json_inside(text):
+    """JSON from a text result, including Azure DevOps' "untrusted content" envelope around it."""
+    if not isinstance(text,str) or len(text)>5000000:return None
+    for start in (i for i,ch in enumerate(text) if ch in '[{'):
+        try:return json.JSONDecoder().raw_decode(text[start:])[0]
+        except ValueError:continue
+    return None
+
+def _value(record,field):
+    node=record
+    for part in field.split('.'):
+        if not isinstance(node,dict) or part not in node:return '(missing)'
+        node=node[part]
+    if isinstance(node,dict):
+        for key in ('value','displayName','name','id'):
+            if isinstance(node.get(key),(str,int,float)):return str(node[key])
+        return json.dumps(node,sort_keys=True)[:200]
+    if node is None or node=='':return '(empty)'
+    return str(node)[:200] if not isinstance(node,list) else json.dumps(node)[:200]
+
+def count_values(provider,fetch,payload,field,cursor_field,max_pages):
+    counts={};records=0;pages=0;complete=True;sample=None;args=payload
+    while True:
+        result=fetch(args);pages+=1
+        if isinstance(result,dict) and result.get('successful') is False:
+            raise c.ConnectionError('The service refused the request: '+str(result.get('error') or 'no reason given')[:400])
+        rows,holder=_records(result)
+        for record in rows:
+            key=_value(record,field);counts[key]=counts.get(key,0)+1
+        records+=len(rows);sample=sample or (sorted(rows[0])[:30] if rows else None)
+        token=holder.get('next_cursor') if isinstance(holder,dict) else None
+        if not token or (isinstance(holder,dict) and holder.get('has_more') is False):break
+        if not cursor_field or pages>=max_pages:complete=False;break
+        args={'next_cursor':token} if cursor_field=='next_cursor' else {**payload,'cursor':token}
+    ranked=sorted(counts.items(),key=lambda kv:(-kv[1],kv[0]))
+    out={'provider':provider,'count_by':field,'records_counted':records,'pages_read':pages,'complete':complete,
+         'distinct_values':len(ranked),'counts':[{'value':k,'count':n} for k,n in ranked[:COUNT_TOP]]}
+    if len(ranked)>COUNT_TOP:out['note']=f'Showing the top {COUNT_TOP} of {len(ranked)} values.'
+    if not complete:out['note']=(out.get('note','')+f' Stopped after {pages} pages with more to read: these counts are partial. Narrow the request or raise max_pages (up to {COUNT_PAGES_MAX}).').strip()
+    if not records:out['note']='No list of records was found in the result. Run the read without count_by to see its shape.'
+    elif counts.get('(missing)')==records:out['note']=f'No record has the field {field}. Fields on the first record: '+', '.join(sample or [])
+    return out
 
 INLINE_LIMIT=2000000  # characters read back from a saved result; past this it is cut, with a note
 
