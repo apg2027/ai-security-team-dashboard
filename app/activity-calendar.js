@@ -20,7 +20,9 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* the choice just is not remembered */ } },
   };
 
-  let view = ["year", "month", "week", "hours"].includes(store.get(KEY_VIEW)) ? store.get(KEY_VIEW) : "year";
+  // Opens on By hour (11 Nov 2026); a view remembered before that change is dropped once.
+  if (store.get(KEY_VIEW + "-v") !== "2") { store.set(KEY_VIEW, "hours"); store.set(KEY_VIEW + "-v", "2"); }
+  let view = ["year", "month", "week", "hours"].includes(store.get(KEY_VIEW)) ? store.get(KEY_VIEW) : "hours";
   let agent = store.get(KEY_AGENT) || "";
   let data = null, loading = null, loadedAt = 0, failed = "";
 
