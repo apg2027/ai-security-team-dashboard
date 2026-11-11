@@ -935,3 +935,15 @@ html[data-resolved-mode="light"]:not(.immersive) [data-view="home"] .globe-wrap 
           mask-image: linear-gradient(to bottom, rgb(0 0 0 / .55) 0%, #000 22%, #000 78%, rgb(0 0 0 / .5) 100%);
 }
 .convo-panel > .vstage .vstage-inner::after { content: none; }
+
+/* The talk bar sits directly under the team heading, so it is on screen without scrolling
+   (below the faces it fell under the fold on a 900px-tall window). The section's children
+   join the column's own order: heading, talk bar, faces, card. */
+html:not(.immersive) [data-view="home"] .home-agents { display: contents; }
+html:not(.immersive) [data-view="home"] .home-agents-head { order: 1; }
+html:not(.immersive) [data-view="home"] .globe-wrap { order: 2; padding: 12px 14px 4px; }
+html:not(.immersive) [data-view="home"] .crew-slot { order: 3; }
+html:not(.immersive) [data-view="home"] .voice-slot { order: 4; }
+html:not(.immersive) [data-view="home"] .home-agents-list { order: 5; }
+html:not(.immersive) [data-view="home"] .home-agent-hero { order: 6; }
+html:not(.immersive) [data-view="home"] .home-confetti { top: 60px; }
