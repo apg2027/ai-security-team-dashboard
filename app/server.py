@@ -5557,9 +5557,32 @@ def log_brief(member):
     )
 
 
+def board_brief(member):
+    """How to post figures on a mission's shared board so a reviewer can trust them.
+
+    In the end-to-end test Scout retried a count four times, each attempt left its totals on the board, and Atlas's
+    check rightly failed on the conflicting figures. A corrected result now says it replaces the earlier ones, and
+    the checker reads each agent's latest final note as its answer."""
+    lines = [
+        "Shared board (missions): when you post figures on a mission's shared board and later correct them, post one "
+        "note that starts \"FINAL - replaces my earlier figures\" with the complete corrected result, so your earlier "
+        "notes read as history, not as conflicting answers.",
+        "Counts and totals from a connection: use scylax_connection_execute_read with count_by rather than tallying "
+        "records yourself. For a time range it counts a day at a time and returns each window's start, end, records "
+        "and complete flag; put that table and counted_at in your handoff as the evidence for your totals.",
+    ]
+    if member.get("key") == "default":
+        lines.append(
+            "When you check a mission's work, take each agent's latest note marked FINAL (or else its latest note) as "
+            "its answer; earlier notes it replaced are history. Ask for a recount only when that answer itself lacks "
+            "evidence or is inconsistent.")
+    return "\n".join(lines)
+
+
 def managed_prompt(member):
-    """The fixed Library, knowledge-base and activity-log text kept in the agent's config.yaml (agent_configs)."""
-    return "\n\n".join(text for text in (library_brief(member, index=False), vault_brief(member), log_brief(member)) if text)
+    """The fixed Library, knowledge-base, activity-log and shared-board text kept in the agent's config.yaml (agent_configs)."""
+    return "\n\n".join(text for text in (library_brief(member, index=False), vault_brief(member), log_brief(member),
+                                         board_brief(member)) if text)
 
 
 def _owner_system_prompt(member):

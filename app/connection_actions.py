@@ -125,7 +125,7 @@ def execute_read(body,profile=None):
             raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
         definition=azure_devops.schema(row,slug)['inputSchema']
         if any(key not in payload for key in definition.get('required',[])):raise c.ConnectionError('Fill in the required read fields.')
-        if count_by:return count_values(provider,lambda args:azure_devops.call(row,slug,args),payload,count_by,None,max_pages)
+        if count_by:return count_values(provider,lambda args:azure_devops.call(row,slug,args),payload,count_by,None,max_pages,None,slug)
         return in_parts({'provider':provider,'data':azure_devops.call(row,slug,payload)},profile)
     if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
         raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
@@ -136,10 +136,11 @@ def execute_read(body,profile=None):
     if count_by:
         properties=definition.get('properties') or {}
         cursor='next_cursor' if 'next_cursor' in properties else 'cursor' if 'cursor' in properties else None
-        return count_values(provider,fetch,payload,count_by,cursor,max_pages)
+        times=('start_time','end_time') if {'start_time','end_time'}<=set(properties) else None
+        return count_values(provider,fetch,payload,count_by,cursor,max_pages,times,slug)
     return in_parts({'provider':provider,'data':fetch(payload)},profile)
 
-COUNT_PAGES=20  # about 3 seconds a page; Hermes gives a tool call 300 seconds
+COUNT_PAGES=30  # per window; a busy day is about 20 pages, and a window that needs more is halved
 COUNT_PAGES_MAX=50
 COUNT_TOP=50
 
@@ -180,8 +181,23 @@ def _value(record,field):
     if node is None or node=='':return '(empty)'
     return str(node)[:200] if not isinstance(node,list) else json.dumps(node)[:200]
 
-def count_values(provider,fetch,payload,field,cursor_field,max_pages):
-    counts={};records=0;pages=0;complete=True;sample=None;args=payload
+COUNT_BUDGET=90      # pages in one count, across all its windows: about 3 seconds a page, inside Hermes's 300
+COUNT_WINDOW=86400   # a range longer than a day is counted a day at a time
+COUNT_SPLITS=4       # a day still too big is halved, at most this many times
+COUNT_EVIDENCE=60    # windows listed in the result
+
+def _when(text):
+    import datetime as dt
+    if not isinstance(text,str):return None
+    try:return dt.datetime.fromisoformat(text.strip().replace('Z','+00:00')).astimezone(dt.timezone.utc)
+    except ValueError:return None
+
+def _stamp(moment):
+    return moment.strftime('%Y-%m-%dT%H:%M:%SZ')
+
+def _count_pass(fetch,payload,field,cursor_field,page_cap,counts):
+    """One window: follow next_cursor up to page_cap pages, adding to counts. Returns records, pages, complete, sample."""
+    records=0;pages=0;sample=None;args=payload
     while True:
         result=fetch(args);pages+=1
         if isinstance(result,dict) and result.get('successful') is False:
@@ -191,14 +207,62 @@ def count_values(provider,fetch,payload,field,cursor_field,max_pages):
             key=_value(record,field);counts[key]=counts.get(key,0)+1
         records+=len(rows);sample=sample or (sorted(rows[0])[:30] if rows else None)
         token=holder.get('next_cursor') if isinstance(holder,dict) else None
-        if not token or (isinstance(holder,dict) and holder.get('has_more') is False):break
-        if not cursor_field or pages>=max_pages:complete=False;break
+        if not token or (isinstance(holder,dict) and holder.get('has_more') is False):return records,pages,True,sample
+        if not cursor_field or pages>=page_cap:return records,pages,False,sample
         args={'next_cursor':token} if cursor_field=='next_cursor' else {**payload,'cursor':token}
+
+def count_values(provider,fetch,payload,field,cursor_field,max_pages,time_fields=None,slug=None):
+    """Counts per value of field across every record, with the evidence a reviewer needs to trust them.
+
+    When the read takes a time range (time_fields names its start and end), a range longer than a day is counted a
+    day at a time, and a window that still does not finish within max_pages is halved and counted again, so the
+    totals come out complete without the agent splitting anything. Each window's start, end, records and pages
+    are returned, with when the count was taken."""
+    import datetime as dt
+    windows=[None]
+    start_key,end_key=time_fields or (None,None)
+    first,last=(_when(payload.get(start_key)),_when(payload.get(end_key))) if start_key else (None,None)
+    if first and last and last>first:
+        windows=[];cursor=first
+        while cursor<last:
+            nxt=min(cursor+dt.timedelta(seconds=COUNT_WINDOW),last);windows.append((cursor,nxt,0));cursor=nxt
+    counts={};records=0;pages=0;sample=None;evidence=[];partial=[]
+    queue=list(windows)
+    while queue:
+        window=queue.pop(0)
+        budget=COUNT_BUDGET-pages
+        if budget<=0:
+            partial.append(window);continue
+        args=payload if window is None else {**payload,start_key:_stamp(window[0]),end_key:_stamp(window[1])}
+        trial={}
+        got,used,done,first_sample=_count_pass(fetch,args,field,cursor_field,min(max_pages,budget),trial)
+        pages+=used;sample=sample or first_sample
+        if not done and window is not None and window[2]<COUNT_SPLITS and pages<COUNT_BUDGET:
+            middle=window[0]+(window[1]-window[0])/2
+            queue[0:0]=[(window[0],middle,window[2]+1),(middle,window[1],window[2]+1)]  # count the halves next, in order
+            continue
+        for key,n in trial.items():counts[key]=counts.get(key,0)+n
+        records+=got
+        entry={'records':got,'pages':used,'complete':done}
+        if window is not None:entry={'start':_stamp(window[0]),'end':_stamp(window[1]),**entry}
+        evidence.append(entry)
+        if not done:partial.append(window)
+    complete=not partial
     ranked=sorted(counts.items(),key=lambda kv:(-kv[1],kv[0]))
-    out={'provider':provider,'count_by':field,'records_counted':records,'pages_read':pages,'complete':complete,
-         'distinct_values':len(ranked),'counts':[{'value':k,'count':n} for k,n in ranked[:COUNT_TOP]]}
-    if len(ranked)>COUNT_TOP:out['note']=f'Showing the top {COUNT_TOP} of {len(ranked)} values.'
-    if not complete:out['note']=(out.get('note','')+f' Stopped after {pages} pages with more to read: these counts are partial. Narrow the request or raise max_pages (up to {COUNT_PAGES_MAX}).').strip()
+    out={'provider':provider,**({'action':slug} if slug else {}),'count_by':field,
+         'counted_at':_stamp(dt.datetime.now(dt.timezone.utc)),'records_counted':records,'pages_read':pages,
+         'complete':complete,'distinct_values':len(ranked),'counts':[{'value':k,'count':n} for k,n in ranked[:COUNT_TOP]],
+         'windows':evidence[:COUNT_EVIDENCE]}
+    if first and last:out['range']={'start':_stamp(first),'end':_stamp(last)}
+    notes=[]
+    if len(ranked)>COUNT_TOP:notes.append(f'Showing the top {COUNT_TOP} of {len(ranked)} values.')
+    if len(evidence)>COUNT_EVIDENCE:notes.append(f'Listing the first {COUNT_EVIDENCE} of {len(evidence)} windows.')
+    if not complete:
+        missing=[w for w in partial if w is not None]
+        where=(' Unfinished: '+', '.join(f'{_stamp(w[0])} to {_stamp(w[1])}' for w in missing[:10])+'.') if missing else ''
+        notes.append(f'These counts are partial: {pages} pages read, the limit for one count.{where} Count the unfinished part separately with its own start_time and end_time.' if pages>=COUNT_BUDGET
+                     else f'These counts are partial: more pages remain.{where} Narrow the request or raise max_pages (up to {COUNT_PAGES_MAX}).')
+    if notes:out['note']=' '.join(notes)
     if not records:out['note']='No list of records was found in the result. Run the read without count_by to see its shape.'
     elif counts.get('(missing)')==records:out['note']=f'No record has the field {field}. Fields on the first record: '+', '.join(sample or [])
     return out

@@ -173,4 +173,52 @@ class CountTest(unittest.TestCase):
             for bad in ({'count_by':'a b'},{'count_by':'x','max_pages':0},{'count_by':'x','max_pages':51},{'count_by':'x','max_pages':True}):
                 with self.assertRaises(c.ConnectionError):a.execute_read({'provider':'github','slug':'GITHUB_LIST_X','arguments':{},**bad})
 
+class SplitCountTest(unittest.TestCase):
+    """A long time range is counted a day at a time, busy windows are halved, and the evidence comes back."""
+    def service(self,per_hour,page=10):
+        """A fake activity log: per_hour(hour) events in each hour, served page by page, oldest first."""
+        import datetime as dt
+        calls=[]
+        def at(text):return dt.datetime.fromisoformat(text.replace('Z','+00:00'))
+        def fetch(args):
+            calls.append(args)
+            if 'next_cursor' in args:start,end,offset=args['next_cursor'].split('|');start,end,offset=at(start),at(end),int(offset)
+            else:start,end,offset=at(args['start_time']),at(args['end_time']),0
+            events=[];hour=start
+            while hour<end:
+                h=int((hour-at('2026-11-04T00:00:00Z')).total_seconds()//3600)
+                events+=[{'operation_name':{'value':'listKeys' if i%3 else 'write'}} for i in range(per_hour(h))]
+                hour+=dt.timedelta(hours=1)
+            chunk=events[offset:offset+page];more=offset+page<len(events)
+            token=f"{start.isoformat()}|{end.isoformat()}|{offset+page}".replace('+00:00','Z') if more else None
+            return {'successful':True,'data':{'data':{'events':chunk,'has_more':more,'next_cursor':token}}}
+        return fetch,calls
+    def count(self,fetch,max_pages=30,start='2026-11-04T00:00:00Z',end='2026-11-11T00:00:00Z'):
+        return a.count_values('azure_monitor_activity_log',fetch,{'start_time':start,'end_time':end,'fields':['operation_name']},
+                              'operation_name','next_cursor',max_pages,('start_time','end_time'),'AZURE_MONITOR_ACTIVITY_LOG_LIST_EVENTS')
+    def test_a_week_is_counted_day_by_day_with_evidence(self):
+        fetch,_=self.service(lambda h:6,page=20)  # 144 events a day, 8 pages
+        r=self.count(fetch)
+        self.assertTrue(r['complete']);self.assertEqual(r['records_counted'],7*144)
+        self.assertEqual(r['counts'][0],{'value':'listKeys','count':7*96})
+        self.assertEqual([w['start'][:10] for w in r['windows']],['2026-11-0%d'%d for d in range(4,10)]+['2026-11-10'])
+        self.assertTrue(all(w['complete'] for w in r['windows']))
+        self.assertEqual(r['range'],{'start':'2026-11-04T00:00:00Z','end':'2026-11-11T00:00:00Z'})
+        self.assertIn('counted_at',r);self.assertEqual(r['action'],'AZURE_MONITOR_ACTIVITY_LOG_LIST_EVENTS')
+    def test_a_busy_day_is_halved_until_complete(self):
+        fetch,_=self.service(lambda h:40 if 24<=h<48 else 1,page=20)  # day 2: 960 events, 48 pages
+        r=self.count(fetch,max_pages=30)
+        self.assertTrue(r['complete']);self.assertEqual(r['records_counted'],960+6*24)
+        busy=[w for w in r['windows'] if w['start'].startswith('2026-11-05')]
+        self.assertGreater(len(busy),1);self.assertTrue(all(w['complete'] for w in busy))
+    def test_page_budget_gives_partial_counts_that_say_what_is_missing(self):
+        fetch,_=self.service(lambda h:100)  # far more than one count can read
+        r=self.count(fetch,max_pages=50)
+        self.assertFalse(r['complete']);self.assertLessEqual(r['pages_read'],a.COUNT_BUDGET)
+        self.assertIn('partial',r['note']);self.assertIn('Unfinished:',r['note'])
+    def test_reads_without_a_time_range_are_counted_as_before(self):
+        fetch,calls=self.service(lambda h:6)
+        r=a.count_values('m',fetch,{'start_time':'2026-11-04T00:00:00Z','end_time':'2026-11-04T05:00:00Z'},'operation_name','next_cursor',30)
+        self.assertTrue(r['complete']);self.assertEqual(r['records_counted'],30);self.assertEqual(r['windows'],[{'records':30,'pages':3,'complete':True}])
+
 if __name__=='__main__':unittest.main()

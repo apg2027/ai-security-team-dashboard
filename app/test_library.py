@@ -61,6 +61,17 @@ class LibraryTests(unittest.TestCase):
             self.assertIn(rule, server.managed_prompt(relay))
             self.assertIn(rule, server._with_library(relay))
 
+    def test_every_agent_gets_the_shared_board_rules_and_atlas_the_checker_rule(self):
+        scout = {"key": "scout", "name": "Scout", "home": self.root / "scout"}
+        atlas = {"key": "default", "name": "Atlas", "home": self.root / "default"}
+        with mock.patch.object(server, "vault_brief", return_value=""):
+            for member in (scout, atlas):
+                prompt = server.managed_prompt(member)
+                self.assertIn("FINAL - replaces my earlier figures", prompt)
+                self.assertIn("count_by", prompt)
+            self.assertIn("latest note marked FINAL", server.managed_prompt(atlas))
+            self.assertNotIn("latest note marked FINAL", server.managed_prompt(scout))
+
     def test_only_agents_assigned_to_the_vault_are_told_about_it(self):
         atlas, other = server.CREW[0], {"key": "elsewhere", "name": "Other"}
         row = {"obsidian": {"agents": [atlas["key"]], "access": "approval", "vault": str(self.root / "Knowledge")}}
