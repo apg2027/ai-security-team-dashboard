@@ -79,7 +79,7 @@
     const keys = pendingKeys();
     count.hidden = !keys.length;
     count.textContent = String(keys.length);
-    launcher.setAttribute('aria-label', keys.length ? `${keys.length} action review${keys.length === 1 ? '' : 's'} waiting` : 'Open action reviews');
+    launcher.setAttribute('aria-label', keys.length ? `${keys.length} approval${keys.length === 1 ? '' : 's'} waiting` : 'Open approvals');
     const workRows = [...work].flatMap(([board, rows]) => rows.filter(row => row.status === 'review').map(row => [board, row]));
     const pendingActions = actions.filter(row => row.status === 'pending');
     const recent = actions.filter(row => row.status !== 'pending').slice(0, 5);

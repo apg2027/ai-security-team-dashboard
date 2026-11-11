@@ -216,7 +216,7 @@
     groups.push(group('Needs your review', (gh.reviews || []).map(p => ghRow({
       key: ghPrKey(p), title: p.title, href: p.url, agent: p.agent,
       meta: [`${short(p.repo)} #${p.number}`, p.author && `@${p.author}`, ago(p.created_at)].filter(Boolean).join(' · ')}))));
-    // 2. Your PRs and the crew's, blocked ones first.
+    // 2. Your PRs and the team's, blocked ones first.
     groups.push(group('Pull requests', (gh.prs || []).map(p => ghRow({
       key: ghPrKey(p), state: p.conflicts ? 'failing' : p.checks, title: p.title, href: p.url, agent: p.agent,
       tag: p.draft ? 'Draft' : '',
@@ -256,7 +256,7 @@
     const reviews = tasks.filter(t => ['review','blocked'].includes(t.status));
     const active = tasks.filter(t => !['done','cancelled','canceled','archived'].includes(t.status));
     const summary = [];
-    if (loaded && !workError) summary.push(active.length ? `${active.length} open task${active.length === 1 ? '' : 's'} across your crew` : 'Your crew’s task board is clear');
+    if (loaded && !workError) summary.push(active.length ? `${active.length} open task${active.length === 1 ? '' : 's'} across your team` : 'Your team’s task board is clear');
     const perAccount = cap => (cap.accounts || []).length > 1 ? cap.accounts.map(a => `${a.count}${a.partial ? '+' : ''} ${a.label}`).join(', ') : '';
     if (perAccount(calendar)) summary.push(`Meetings in the next 7 days: ${perAccount(calendar)}`);
     else if (calendar.connected && typeof calendar.count === 'number') summary.push(`${calendar.count}${calendar.partial ? '+' : ''} upcoming meeting${calendar.count === 1 ? '' : 's'} in the next 7 days${calendar.stale ? ' (last calendar reading)' : ''}`);
@@ -264,7 +264,7 @@
     else if (mail.connected && typeof mail.count === 'number') summary.push(`${mail.count}${mail.partial ? '+' : ''} unread email${mail.count === 1 ? '' : 's'}${mail.stale ? ' (last inbox reading)' : ''}`);
     const gh = snapshot?.github || {};
     if (gh.connected && gh.failures) summary.push(`${gh.failures} failing build${gh.failures === 1 ? '' : 's'} on GitHub`);
-    $('home-brief').textContent = summary.length ? summary.join(' · ') + '.' : 'Your day and your crew, together in one place.';
+    $('home-brief').textContent = summary.length ? summary.join(' · ') + '.' : 'Your day and your team, together in one place.';
     const badge = (id, value, label) => {
       const el = $(id); if (!el) return;
       el.hidden = !(typeof value === 'number' && value > 0);
@@ -321,7 +321,7 @@
       visibleNotes.length ? visibleNotes.map(n => {
         const row = `<button type="button" class="home-item" data-home-note="${escape(n.path)}"><span class="home-item-main"><span class="home-item-title">${escape(n.title || n.path)}</span><span class="home-item-meta">${escape(folderName(n.folder))} · ${escape(ago(new Date(n.mtime * 1000).toISOString()))}</span></span><span class="home-item-arrow" aria-hidden="true">↗</span></button>`;
         return homeDismissRow(row, noteDismissKey(n), n.title || n.path);
-      }).join('') : empty(notes.length ? 'Knowledge rows are dismissed locally from this view.' : 'Notes your crew writes to the vault will show up here.'));
+      }).join('') : empty(notes.length ? 'Knowledge rows are dismissed locally from this view.' : 'Notes your team writes to the vault will show up here.'));
     updateStatus();
   }
 

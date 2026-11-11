@@ -214,7 +214,7 @@ def run():
             return {clientWidth: b.clientWidth, scrollWidth: b.scrollWidth};
         }""")
         assert back_metrics["clientWidth"] > 90 and back_metrics["scrollWidth"] <= back_metrics["clientWidth"] + 1, f"Back button clipped: {back_metrics}"
-        assert [t.strip() for t in page.locator(".olv-panel-tab").all_inner_texts()] == ["Home", "Agents", "Comms", "Work", "Automations", "Library", "Knowledge", "Settings"]
+        assert [t.strip() for t in page.locator(".olv-panel-tab").all_inner_texts()] == ["Home", "Agents", "Chat", "Work", "Automations", "Library", "Knowledge", "Settings"]
         page.locator('.olv-panel-tab[data-tab="work"]').click()
         frame.wait_for_function("!document.querySelector('[data-view=work]').hidden")
         frame.wait_for_function("!!window.NXHands", timeout=15000)      # the parent hands its finger to the frame

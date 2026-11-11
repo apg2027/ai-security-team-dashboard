@@ -411,7 +411,7 @@
     const i = S.selected;
     if (i < 0) {
       const hubs = S.nodes.filter(n => !n.ghost).sort((a, b) => b.deg - a.deg).slice(0, 8);
-      side.innerHTML = `<div class="kn-side-title">Brightest stars</div><p class="kn-note">The most linked notes. Select a star, or a note on the left, to see its connections.</p>${hubs.map(n => noteButton(n, `<small>${n.deg} links</small>`)).join('')}`
+      side.innerHTML = `<div class="kn-side-title">Most linked</div><p class="kn-note">Select a note here or on the left to see its connections.</p>${hubs.map(n => noteButton(n, `<small>${n.deg} links</small>`)).join('')}`
         + (S.data.missing.length ? `<div class="kn-side-title">Most wanted</div><p class="kn-note">Linked but not written yet.</p><ul class="kn-missing">${S.data.missing.slice(0, 8).map(m => `<li>${E(m.name)}<b>${m.sources.length}</b></li>`).join('')}</ul>` : '');
     } else {
       const n = S.nodes[i];
@@ -510,7 +510,7 @@
       const crumbs = note.path.split('/').slice(0, -1).map(E).join(' / ') || 'Vault root';
       const relList = (title, paths) => paths.length ? `<div class="kn-rel"><div class="kn-side-title">${title} · ${paths.length}</div>${paths.map(p => `<a href="#knowledge" class="kn-wl" data-kn-open="${E(p)}">${E(p.split('/').pop().replace(/\.md$/i, ''))}</a>`).join('')}</div>` : '';
       reader.innerHTML = `<header class="kn-reader-head"><span class="lib-badge">${crumbs}</span><span class="lib-badge-date">Updated ${E(when(note.mtime))} · ${E(size(note.size))}</span>
-          <button type="button" class="kn-btn" data-kn-obsidian>Open in Obsidian</button><button type="button" class="kn-btn" data-kn-galaxy>Show in galaxy</button></header>
+          <button type="button" class="kn-btn" data-kn-obsidian>Open in Obsidian</button><button type="button" class="kn-btn" data-kn-galaxy>Show in graph</button></header>
         ${note.truncated ? '<p class="kn-note">Only the first 1 MB of this note is shown.</p>' : ''}
         <div class="kn-prose">${renderMarkdown(note)}</div>
         <footer class="kn-reader-foot">${relList('Linked from', note.backlinks)}${relList('Links to', note.outgoing)}${note.missing.length ? `<div class="kn-rel"><div class="kn-side-title">Unwritten · ${note.missing.length}</div>${note.missing.map(m => `<span class="kn-wl kn-unwritten">${E(m)}</span>`).join('')}</div>` : ''}</footer>`;

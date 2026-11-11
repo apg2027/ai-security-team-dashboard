@@ -51,7 +51,7 @@
     const messages = CHAT_LOG[selected] || [];
     const html = messages.slice(-70).map(message =>
       `<div class="conversation-message ${message.role === 'user' ? 'is-user' : 'is-agent'}${message.live || message.pending ? ' is-pending' : ''}"><span>${message.role === 'user' ? 'You' : esc(name(selected))}</span><div>${esc(message.text || '')}</div></div>`
-    ).join('') || '<p class="conversation-empty">Start a conversation with your crew.</p>';
+    ).join('') || '<p class="conversation-empty">Start a conversation with your team.</p>';
     if (log.dataset.content !== html) {
       const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
       log.innerHTML = html;

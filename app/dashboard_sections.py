@@ -11,7 +11,7 @@ from pathlib import Path
 
 SECTIONS = (
     {"id": "agents", "label": "Agents", "group": "Main menu"},
-    {"id": "chat", "label": "Comms", "group": "Main menu"},
+    {"id": "chat", "label": "Chat", "group": "Main menu"},
     {"id": "work", "label": "Work", "group": "Main menu"},
     {"id": "schedule", "label": "Automations", "group": "Main menu"},
     {"id": "library", "label": "Library", "group": "Main menu"},
