@@ -144,3 +144,16 @@ html:not(.immersive) :is(.hud-panel, .cr-panel, .orbit-dossier)::after { content
 .wk-lane-body, #work-columns > .wk-lane > .wk-lane-body { padding-right: 8px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .wk-lede b.is-need { color: var(--high); }
 html:not(.immersive) :is(#roster-dossier, .as-bench, .ops-head) { background: var(--surface) !important; background-image: none !important; box-shadow: none !important; border-color: var(--line) !important; }
+
+/* ---- Calm panels: no HUD corner brackets, even rows, neutral figures ---- */
+html:not(.immersive) .tick { display: none !important; }
+html:not(.immersive) .agent-overview-grid { align-items: stretch; gap: 16px; }
+html:not(.immersive) .agent-overview-grid > .panel { padding: 18px 20px; display: flex; flex-direction: column; }
+html:not(.immersive) .panel-head { margin-bottom: 14px; }
+html:not(.immersive) .panel-head :is(h2, h3, .panel-title) { font: 600 14px/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--fg); }
+html:not(.immersive) .panel-head :is(.panel-sub, small, p) { font: 400 12px/1.4 var(--font-ui); letter-spacing: 0; color: var(--fg-3); }
+/* Big numbers are neutral; blue is for things you can act on. */
+html:not(.immersive) :is(.figure-value, .figure-num, .stat-value, .hbar-value, .ring-value, .tok-total, .big-num) { color: var(--fg); font-variant-numeric: tabular-nums; }
+html:not(.immersive) .figure, html:not(.immersive) .figure.amber, html:not(.immersive) .figure.white { color: var(--fg); font-family: var(--font-ui); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+html:not(.immersive) .figure-label { font: 400 12px/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--fg-3); }
+html:not(.immersive) .panel-icon { color: var(--fg-3); }
