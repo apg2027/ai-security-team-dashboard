@@ -505,15 +505,22 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
       <div class="page-shell cr-page">
         <!-- Top-right shortcut to the same Create a specialist dialog as the panel's card. -->
         <button type="button" class="cr-top-create" id="cr-create-top"><span aria-hidden="true">+</span> New agent</button>
-        <div class="page-kicker"><span>Autonomous Node Registry</span></div>
-        <h1 class="page-title roster-title">Agent Roster</h1>
+        <h1 class="page-title roster-title">Agents</h1>
         <div class="roster-summary" id="roster-summary"></div>
+        <!-- Sub-pages (shell.js): one group of sections at a time, so the page is not one long scroll. -->
+        <nav class="subnav" data-subnav="agents" role="tablist" aria-label="Agents sections">
+          <button type="button" role="tab" data-sub="team" aria-selected="true">Team</button>
+          <button type="button" role="tab" data-sub="profiles" aria-selected="false">Profiles</button>
+          <button type="button" role="tab" data-sub="overview" aria-selected="false">Overview</button>
+          <button type="button" role="tab" data-sub="activity" aria-selected="false">Activity</button>
+          <button type="button" role="tab" data-sub="office" aria-selected="false">Office</button>
+        </nav>
 
         <!-- "Meet your AI security team": a one-minute video in which the ten security specialists
              (S-01 to S-10 in the roster) introduce themselves. It sits above the office as an
              orientation, apart from their live status. team-intro.js fills the agent chips, opens
              the player dialog and shrinks this to one line once it has been watched or hidden. -->
-        <section class="ti-banner" id="ti-banner" aria-labelledby="ti-banner-title">
+        <section class="ti-banner" id="ti-banner" data-sub-panel="office"  aria-labelledby="ti-banner-title">
           <button type="button" class="ti-thumb" data-team-intro aria-label="Play the introduction video, 1 minute 6 seconds">
             <img src="/team-intro-poster.jpg" alt="" width="1280" height="720" loading="lazy" decoding="async">
             <span class="ti-play" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>
@@ -531,7 +538,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           </div>
         </section>
 
-        <section class="agent-city" aria-labelledby="agent-office-title">
+        <section class="agent-city" data-sub-panel="office" aria-labelledby="agent-office-title">
           <header class="agent-office-head">
             <div>
               <span class="agent-office-kicker">LIVE CREW FLOOR</span>
@@ -561,7 +568,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           </div>
         </section>
 
-        <section class="agent-overview" aria-labelledby="agent-overview-title">
+        <section class="agent-overview" data-sub-panel="overview" aria-labelledby="agent-overview-title">
           <h2 id="agent-overview-title">Crew overview</h2>
           <div class="agent-overview-grid">
             <section class="hud-panel panel">
@@ -743,7 +750,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         <!-- The crew as an orbital system, with a dossier for whoever is selected. This
              replaced a four-card grid: same real data, but it is ours rather than the
              layout every agent dashboard ships. -->
-        <div class="orbit-wrap">
+        <div class="orbit-wrap" data-sub-panel="profiles">
           <div class="orbit-stage" id="roster-orbit"></div>
           <aside class="orbit-dossier hud-panel" id="roster-dossier"></aside>
           <!-- Quick switcher. The orbit arcs are the pretty way to change agent and a fiddly
@@ -755,7 +762,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
 
         <!-- Specialists: every Hermes profile beyond the core four, plus Create a specialist.
              crew.js fills the list from /api/state and posts new ones to /api/crew/create. -->
-        <section class="hud-panel cr-panel" id="cr-panel">
+        <section class="hud-panel cr-panel" id="cr-panel" data-sub-panel="team" >
           <span class="tick tl"></span><span class="tick tr"></span><span class="tick bl"></span><span class="tick br"></span>
           <div class="cr-head">
             <div><span class="cr-eyebrow">Crew</span><h2 class="cr-title">Specialist agents</h2></div>
@@ -794,7 +801,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         </dialog>
 
         <!-- One heatmap for the whole crew: hour of day across, an agent per row. -->
-        <section class="hud-panel crew-pulse crew-pulse-below">
+        <section class="hud-panel crew-pulse crew-pulse-below" data-sub-panel="activity" >
           <span class="tick tl"></span><span class="tick tr"></span><span class="tick bl"></span><span class="tick br"></span>
           <div class="panel-head">
             <span class="panel-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg></span>
@@ -810,7 +817,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         <!-- LIVE MACHINE FEED. Moved here when the Operations tab was folded away: what the
              crew is doing right now belongs on the page about the crew. .ops-feed carries the
              layout the old page had, minus its full-height trick - see styles.css. -->
-        <div class="ops-feed">
+        <div class="ops-feed" data-sub-panel="activity">
           <div class="meter-label ops-feed-h">Live machine feed</div>
           <div class="ops-grid">
             <div class="ops-table hud-panel">

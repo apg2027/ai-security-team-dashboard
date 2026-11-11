@@ -629,3 +629,11 @@ html[data-resolved-mode="light"] .wk-form-msg { color: #B42318; }
 .wk-table .wk-status, .wk-table .wk-time, .wk-table .wk-ref { white-space: nowrap; }
 .wk-prio-cell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--fg-2); }
 .wk-table-title { font: 500 13.5px/1.4 var(--font-ui); color: var(--fg); }
+
+/* Portraits on the board: small rounded squares, like the team panel on Home. */
+img.wk-avatar { width: 24px; height: 24px; border-radius: 7px; object-fit: cover; box-shadow: none; background: color-mix(in srgb, var(--agent-tint) 16%, transparent); transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.wk-card:hover img.wk-avatar { transform: scale(1.15) rotate(-3deg); }
+.wk-chip img.wk-avatar { width: 20px; height: 20px; border-radius: 6px; }
+.wk-agent-md img.wk-avatar { width: 30px; height: 30px; border-radius: 9px; }
+.wk-mission .wk-avatars img.wk-avatar + img.wk-avatar { margin-left: -8px; box-shadow: 0 0 0 2px var(--surface); }
+@media (prefers-reduced-motion: reduce) { img.wk-avatar { transition: none; } }

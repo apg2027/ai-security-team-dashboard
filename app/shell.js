@@ -26,6 +26,41 @@
   }
   if (nav && homeButton) nav.addEventListener("click", function () { homeButton.click(); });
 
+  /* ---------- Sub-pages ----------
+     A long page is split into groups of sections. <nav data-subnav="page"> holds the tabs and
+     every [data-sub-panel] in the same view belongs to one of them. The choice is remembered. */
+  function pickSub(navEl, name, focus) {
+    var view = navEl.closest(".view") || document, found = false;
+    navEl.querySelectorAll("[data-sub]").forEach(function (b) { if (b.getAttribute("data-sub") === name) found = true; });
+    if (!found) name = navEl.querySelector("[data-sub]").getAttribute("data-sub");
+    navEl.querySelectorAll("[data-sub]").forEach(function (b) {
+      var on = b.getAttribute("data-sub") === name;
+      b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    view.querySelectorAll("[data-sub-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-sub-panel") !== name; });
+    try { localStorage.setItem("scylax-sub-" + navEl.getAttribute("data-subnav"), name); } catch (e) {}
+    // Canvases and charts in a panel that was hidden need to measure themselves again.
+    requestAnimationFrame(function () { window.dispatchEvent(new Event("resize")); });
+  }
+  document.querySelectorAll("[data-subnav]").forEach(function (navEl) {
+    var saved = null;
+    try { saved = localStorage.getItem("scylax-sub-" + navEl.getAttribute("data-subnav")); } catch (e) {}
+    pickSub(navEl, saved || "");
+    navEl.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-sub]");
+      if (b) pickSub(navEl, b.getAttribute("data-sub"));
+    });
+    navEl.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      var tabs = Array.prototype.slice.call(navEl.querySelectorAll("[data-sub]"));
+      var i = tabs.findIndex(function (b) { return b.getAttribute("aria-selected") === "true"; });
+      var next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      e.preventDefault(); pickSub(navEl, next.getAttribute("data-sub"), true);
+    });
+  });
+  window.ScylaxSubnav = { pick: function (page, name) { var n = document.querySelector('[data-subnav="' + page + '"]'); if (n) pickSub(n, name); } };
+
   /* ---------- Command palette ---------- */
   var dlg = $("cmdk"), input = $("cmdk-input"), list = $("cmdk-list");
   if (!dlg || !input || !list) return;
@@ -42,6 +77,12 @@
       items.push({ name: name, hint: "Go to", run: function () { el.click(); } });
     });
     items.push({ name: "Approvals", hint: "Open", run: function () { if (homeButton) homeButton.click(); } });
+    document.querySelectorAll("[data-subnav]").forEach(function (navEl) {
+      var page = navEl.getAttribute("data-subnav"), tab = document.querySelector('.topbar [data-nav="' + page + '"]');
+      navEl.querySelectorAll("[data-sub]").forEach(function (b) {
+        items.push({ name: (tab ? label(tab) : page) + " · " + label(b), hint: "Go to", run: function () { if (tab) tab.click(); pickSub(navEl, b.getAttribute("data-sub")); } });
+      });
+    });
     var chat = document.querySelector("[data-conversation-toggle], #conversation-shell [data-conversation-open]");
     if (chat) items.push({ name: "Ask assistant", hint: "Open", run: function () { chat.click(); } });
     var talk = document.querySelector("[data-conversation-voice]");
