@@ -79,6 +79,7 @@
     const workRows = [...work].flatMap(([board, rows]) => rows.filter(row => row.status === 'review').map(row => [board, row]));
     const pendingActions = actions.filter(row => row.status === 'pending');
     const recent = actions.filter(row => row.status !== 'pending').slice(0, 5);
+    const clearable = recent.filter(row => CLEARABLE.has(row.status));
     const scroll = items.scrollTop;
     const expanded = new Set([...items.querySelectorAll('details[open]')].map(node => node.closest('[data-approval-card]')?.dataset.approvalCard).filter(Boolean));
     const drafts = new Map([...items.querySelectorAll('[data-work-card]')].map(card => [card.dataset.workCard, card.querySelector('textarea')?.value || '']));
@@ -87,13 +88,26 @@
       pendingActions.length ? `<section class="approval-center-group"><h3>Connected services</h3>${pendingActions.map(actionCard).join('')}</section>` : '',
       workRows.length ? `<section class="approval-center-group"><h3>Work ready for review</h3>${workRows.map(([board, row]) => workCard(board, row)).join('')}</section>` : '',
       !keys.length ? '<p class="approval-empty">No approvals waiting.</p>' : '',
-      recent.length ? `<section class="approval-center-group"><h3>Recently handled actions</h3>${recent.map(row => `<article class="approval-card"><h4>${E(row.summary)}</h4><small class="approval-card-meta">${E(row.provider)} · ${E(row.status)}</small>${row.result ? `<details><summary>Result</summary><pre>${E(row.result)}</pre></details>` : ''}</article>`).join('')}</section>` : '',
+      recent.length ? `<section class="approval-center-group"><h3 class="approval-center-heading">Recently handled actions${clearable.length ? `<button type="button" class="approval-clear" data-action-clear-all>Clear all</button>` : ''}</h3>${recent.map(row => `<article class="approval-card"><h4>${E(row.summary)}</h4><small class="approval-card-meta">${E(row.provider)} · ${E(row.status)}</small>${row.result ? `<details><summary>Result</summary><pre>${E(row.result)}</pre></details>` : ''}${CLEARABLE.has(row.status) ? `<div class="approval-card-actions"><button type="button" class="approval-clear" data-action-clear="${E(row.id)}" aria-label="Clear ${E(row.summary)} from this list">Clear</button></div>` : ''}</article>`).join('')}</section>` : '',
     ].join('');
     items.querySelectorAll('[data-approval-card]').forEach(card => {
       if (expanded.has(card.dataset.approvalCard)) card.querySelector('details').open = true;
     });
     items.querySelectorAll('[data-work-card]').forEach(card => { card.querySelector('textarea').value = drafts.get(card.dataset.workCard) || ''; });
     items.scrollTop = scroll;
+  }
+  // Handled requests can be cleared from this list; one still running cannot (connection_actions.dismiss).
+  const CLEARABLE = new Set(['succeeded', 'failed', 'rejected', 'expired', 'uncertain']);
+  async function clear(button) {
+    const body = button.dataset.actionClearAll !== undefined ? {all:true} : {ids:[button.dataset.actionClear]};
+    button.disabled = true;
+    try {
+      const result = await json('/api/connections/actions/dismiss', body);
+      const gone = body.all ? null : new Set(body.ids);
+      actions = actions.filter(row => row.status === 'pending' || !CLEARABLE.has(row.status) || (gone && !gone.has(row.id)));
+      render();
+      setStatus(result.cleared === 1 ? 'Cleared from the list.' : `Cleared ${result.cleared} from the list.`);
+    } catch (error) { button.disabled = false; setStatus(error.message, true); }
   }
   async function json(url, body) {
     const response = await fetch(url, body === undefined ? {cache:'no-store'} : {
@@ -214,7 +228,8 @@
     if (button.dataset.voiceOnce || button.dataset.voiceDeny) {
       const id = button.dataset.voiceOnce || button.dataset.voiceDeny;
       voice.find(row => row.id === id)?.finish(button.dataset.voiceOnce ? 'once' : 'deny');
-    } else if (button.matches('[data-action-approve],[data-action-reject],[data-work-approve],[data-work-changes]')) decide(button);
+    } else if (button.matches('[data-action-clear],[data-action-clear-all]')) clear(button);
+    else if (button.matches('[data-action-approve],[data-action-reject],[data-work-approve],[data-work-changes]')) decide(button);
   });
   document.addEventListener('scylax:home-work', event => setWork(event.detail));
   document.addEventListener('scylax:view', event => {

@@ -41,6 +41,17 @@ def providers():
     import connection_catalogue
     return {**connection_catalogue.additions(), **PROVIDERS}
 
+def tool_refusal(stdout):
+    """The tool's own error from a failed `composio execute`, or '' when the output is not one."""
+    try:
+        start=(stdout or '').index('{')
+        result=json.JSONDecoder().raw_decode(stdout[start:])[0]
+    except ValueError:return ''
+    if not isinstance(result,dict) or result.get('successful') is not False:return ''
+    error=result.get('error')
+    if not isinstance(error,str) or not error.strip():return ''
+    return re.sub(r'\s+',' ',error).strip()[:500]
+
 def run(args,timeout=45,allow_link=False,structured=True):
     try:
         r=subprocess.run([cli(),*args],stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=timeout)
@@ -50,6 +61,10 @@ def run(args,timeout=45,allow_link=False,structured=True):
         out = ((r.stdout or '') + ' ' + (r.stderr or '')).lower()
         if 'not logged in' in out:
             raise ConnectionError('Sign in to Composio to manage accounts.')
+        # A tool that ran and said why it refused (a missing field, a bad value) is not an account problem:
+        # pass its own message on, so an agent fixes its arguments instead of asking for a reconnect.
+        refusal=tool_refusal(r.stdout)
+        if refusal:raise ConnectionError('The service refused the request: '+refusal)
         raise ConnectionError('Composio could not complete the request. Check the selected account or reconnect it.')
     if not structured:return {'completed':True}
     # Notices may precede the structured result; do not return credentials or raw CLI logs.
@@ -712,6 +727,7 @@ def handle(req,method,path):
             verb=path.rsplit('/',1)[-1]
             if verb=='stage':result=connection_actions.stage(body)
             elif verb in ('approve','reject'):result=connection_actions.decide(body,verb)
+            elif verb=='dismiss':result=connection_actions.dismiss(body)
             else:raise ConnectionError('Unknown action route.')
         elif path=='/api/connections/search':
             import connection_actions

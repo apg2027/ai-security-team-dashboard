@@ -20,8 +20,11 @@ def db():
     conn=sqlite3.connect(DATABASE,timeout=15,factory=ClosingConnection)
     conn.row_factory=sqlite3.Row
     conn.execute('CREATE TABLE IF NOT EXISTS actions (id TEXT PRIMARY KEY, created REAL, expires REAL, status TEXT, provider TEXT, profile TEXT, slug TEXT, payload TEXT, fingerprint TEXT, summary TEXT, result TEXT, account_label TEXT)')
-    if 'account_label' not in [column[1] for column in conn.execute('PRAGMA table_info(actions)')]:
+    columns=[column[1] for column in conn.execute('PRAGMA table_info(actions)')]
+    if 'account_label' not in columns:
         conn.execute('ALTER TABLE actions ADD COLUMN account_label TEXT')
+    if 'dismissed' not in columns:  # when the owner cleared a handled request from the review list
+        conn.execute('ALTER TABLE actions ADD COLUMN dismissed REAL')
     conn.execute("UPDATE actions SET status='expired' WHERE status='pending' AND expires<?",(time.time(),));conn.commit()
     DATABASE.chmod(0o600)
     return conn
@@ -159,9 +162,24 @@ def stage(body,profile=None):
 def list_actions():
     with db() as conn:
         pending=conn.execute("SELECT * FROM actions WHERE status='pending' ORDER BY created DESC").fetchall()
-        recent=conn.execute("SELECT * FROM actions WHERE status!='pending' ORDER BY created DESC LIMIT 20").fetchall()
+        recent=conn.execute("SELECT * FROM actions WHERE status!='pending' AND dismissed IS NULL ORDER BY created DESC LIMIT 20").fetchall()
         rows=[*pending,*recent]
     return [{'id':r['id'],'provider':r['provider'],'account':r['account_label'],'profile':r['profile'],'slug':r['slug'],'summary':r['summary'],'status':r['status'],'created':r['created'],'arguments':json.loads(r['payload']),'result':r['result']} for r in rows]
+
+CLEARABLE=('succeeded','failed','rejected','expired','uncertain')
+
+def dismiss(body):
+    """Clear handled requests from the review list. The rows stay, so status checks and the audit trail still work.
+
+    A request still waiting or running cannot be cleared: it has to be decided, or finish, first."""
+    ids=body.get('ids')
+    if body.get('all') is True:ids=None
+    elif not isinstance(ids,list) or not 1<=len(ids)<=100 or not all(isinstance(i,str) for i in ids):raise c.ConnectionError('Choose the requests to clear.')
+    marks=','.join('?'*len(CLEARABLE))
+    with db() as conn:
+        if ids is None:cleared=conn.execute(f'UPDATE actions SET dismissed=? WHERE dismissed IS NULL AND status IN ({marks})',(time.time(),*CLEARABLE)).rowcount
+        else:cleared=conn.execute(f"UPDATE actions SET dismissed=? WHERE dismissed IS NULL AND status IN ({marks}) AND id IN ({','.join('?'*len(ids))})",(time.time(),*CLEARABLE,*ids)).rowcount
+    return {'cleared':cleared}
 
 def decide(body,decision,profile=None):
     if decision not in ('approve','reject'):raise c.ConnectionError('Choose approve or reject.')

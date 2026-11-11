@@ -83,4 +83,17 @@ class ActionTest(unittest.TestCase):
             a.write_note(row,'OBSIDIAN_DELETE_NOTE',{'path':'test.md','version':version})
         self.assertFalse(note.exists());self.assertEqual(next((self.root/'data/archived-notes').rglob('test.md')).read_text(),'original')
 
+    def test_handled_requests_can_be_cleared_but_waiting_ones_cannot(self):
+        done=a.stage(self.body(),'default');a.decide({'id':done['id']},'approve')
+        body=self.body();body['arguments']={'title':'Other'};waiting=a.stage(body,'default')
+        ids=lambda:{row['id'] for row in a.list_actions()}
+        self.assertEqual(a.dismiss({'ids':[done['id'],waiting['id']]}),{'cleared':1})
+        self.assertEqual(ids(),{waiting['id']})  # a request still waiting for the owner stays visible
+        # The row is only hidden: its status is still there for the agent that asked.
+        with a.db() as conn:self.assertEqual(conn.execute('SELECT status FROM actions WHERE id=?',(done['id'],)).fetchone()[0],'succeeded')
+        a.decide({'id':waiting['id']},'reject')
+        self.assertEqual(a.dismiss({'all':True}),{'cleared':1});self.assertEqual(ids(),set())
+        for bad in ({},{'ids':[]},{'ids':'x'},{'all':'yes'}):
+            with self.assertRaises(c.ConnectionError):a.dismiss(bad)
+
 if __name__=='__main__':unittest.main()
