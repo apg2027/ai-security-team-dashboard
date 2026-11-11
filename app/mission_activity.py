@@ -186,6 +186,13 @@ def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
             elif kind == "blocked" and d.get("reason") != "initial_status":
                 add(e["created_at"], 20 + number[sid], "trouble", from_=who, to=["you"], card=sid,
                     step=number[sid], role=s["role"], text=_clip(d.get("reason") or "Stopped and needs your input.", TEXT_LIMIT))
+            elif kind == "review_reopened":
+                # The owner sent it back. The reason is the "CHANGES REQUESTED: ..." comment written with it.
+                note = next((str(c.get("body") or "").split(":", 1)[-1].strip() for c in reversed(comments)
+                             if c["task_id"] == sid and abs((c.get("created_at") or 0) - e["created_at"]) <= 5
+                             and str(c.get("body") or "").startswith("CHANGES REQUESTED")), "")
+                add(e["created_at"], 20 + number[sid], "answer", from_="you", to=[who], card=sid, step=number[sid],
+                    role=s["role"], text="Sent back for changes" + (": " + _clip(note, TEXT_LIMIT) if note else "."))
             elif kind in ("changes_requested", "request_changes"):
                 add(e["created_at"], 20 + number[sid], "answer", from_="you", to=[who], card=sid,
                     step=number[sid], role=s["role"], text=_clip(d.get("reason") or d.get("summary") or "Changes requested.", TEXT_LIMIT))

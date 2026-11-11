@@ -72,7 +72,9 @@
           }
         };
       }),
-      fleet: { links: [], handoffs_recent: [] }
+      // The links are worked out from the board by the missions poll below, not sent with the crew state:
+      // keep them, or every state update would clear the couriers a second after they set off.
+      fleet: (S.agents && S.agents.fleet) || { links: [], handoffs_recent: [] }
     };
     window.NX.applyAll();
     if (rebuildScene && window.__cityUnbind && window.__cityBind) {
@@ -3212,15 +3214,49 @@
     return { missions: missions.concat(loose) };
   }
 
+  /* Every board, not only the default one: a mission on Security operations (or any other board) puts
+     its agents to work just the same, and reading only /api/work left the office dark while they did. */
+  async function everyBoard() {
+    const first = await fetchJSON('/api/work?board=default');
+    const others = (first.boards || []).filter(b => b && b.slug && b.slug !== 'default' && !b.archived).map(b => b.slug);
+    const rest = await Promise.all(others.map(slug => fetchJSON('/api/work?board=' + encodeURIComponent(slug))));
+    return [first, ...rest].reduce((all, d) => ({ missions: all.missions.concat(d.missions || []),
+                                                   tasks: all.tasks.concat(d.tasks || []) }), { missions: [], tasks: [] });
+  }
+
+  /* The couriers. A mission is led by the agent who checks it (Atlas): work goes out from the lead to each
+     agent working on a step, and comes back to the lead from each agent who has finished, until the check
+     is done. These are the fleet links the office already draws as routes with a courier on each. */
+  function handoffs(board) {
+    const links = [];
+    (board.missions || []).forEach(m => {
+      const steps = m.steps || [];
+      const check = steps.find(s => s.role === 'check');
+      if (!check || ['done', 'archived'].includes(check.status)) return;
+      const lead = check.assignee || 'default';
+      const title = String(m.goal || '').split('\n')[0] || 'Mission';
+      steps.filter(s => s.role === 'work' && s.assignee && s.assignee !== lead).forEach(s => {
+        if (s.status === 'running') links.push({ from: lead, to: s.assignee, title, status: 'running', mission: m.id });
+        else if (['review', 'done'].includes(s.status)) links.push({ from: s.assignee, to: lead, title, status: 'queued', mission: m.id });
+      });
+    });
+    return links;
+  }
+
   async function pollMissions() {
     if (pretending) return;
     if (S.offline) { missionCrews = []; return; }
-    let data;
-    try { data = fromWorkBoard(await fetchJSON('/api/work')); } catch (err) { return; }   // keep the last good answer
+    let board;
+    try { board = await everyBoard(); } catch (err) { return; }   // keep the last good answer
     /* Checked again on the way out: a request that was already in the air when the page changed
        its mind would otherwise land afterwards and overwrite the newer answer with the older one. */
     if (pretending) return;
-    missionCrews = liveCrews(data && data.missions);
+    missionCrews = liveCrews(fromWorkBoard(board).missions);
+    if (S.agents) {
+      const fleet = S.agents.fleet || (S.agents.fleet = { links: [], handoffs_recent: [] });
+      const links = handoffs(board);
+      if (JSON.stringify(links) !== JSON.stringify(fleet.links || [])) { fleet.links = links; window.NX.applyAll(); }
+    }
   }
 
   /* ------------------------------------------------------------------ the seam */

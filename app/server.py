@@ -5484,6 +5484,12 @@ def library_brief(member, index=True):
         "not run inline scripts (python3 -c, bash -c, node -e): a run without the owner present, such as a Kanban "
         "card or a scheduled job, refuses them and your task stops. To add a line to a log file, use write_file or "
         "patch, or printf '<line>\\n' >> \"<path>\".",
+        # A name search matches whole file names as a glob: Watch searched its shelf for "DET-" and for a
+        # regex, found nothing, and reported three detections missing that were all there.
+        "File names are long (for example 'DET-1029 Repeated MFA prompts denied then approved.md'), and a search "
+        "by file name matches the whole name as a glob, so give it a wildcard: DET-1029* or *ransomware*, not "
+        "DET- or a regular expression. Use a content search to find text inside files. If a name search returns "
+        "nothing, try a wildcard, a content search or ls before you report a file as missing.",
     ]
     if files:
         lines.append(f"Newest {min(len(files), LIBRARY_BRIEF_TITLES)} on your shelf:")
@@ -5529,9 +5535,23 @@ def vault_brief(member):
     )
 
 
+ACTIVITY_LOG = DATA_DIR / "activity.log"
+
+
+def log_brief(member):
+    """The owner's activity-log rule, for every agent. It used to live only in Atlas's SOUL.md, so the
+    specialists never logged and Atlas's check failed a mission for the missing lines."""
+    return (
+        f"Activity log: after finishing any piece of real work, append one line to {ACTIVITY_LOG} in the format "
+        f"TIMESTAMP | {member['name']} | what was done | how long it took, with an ISO-8601 timestamp that has an "
+        f"offset (for example 2026-11-11T01:35:47+00:00). One plain line, no essays. Append it with "
+        f"printf '<line>\\n' >> \"{ACTIVITY_LOG}\" or your file tools, and never rewrite or trim the file."
+    )
+
+
 def managed_prompt(member):
-    """The fixed Library and knowledge-base text kept in the agent's config.yaml (agent_configs)."""
-    return "\n\n".join(text for text in (library_brief(member, index=False), vault_brief(member)) if text)
+    """The fixed Library, knowledge-base and activity-log text kept in the agent's config.yaml (agent_configs)."""
+    return "\n\n".join(text for text in (library_brief(member, index=False), vault_brief(member), log_brief(member)) if text)
 
 
 def _owner_system_prompt(member):
@@ -5566,7 +5586,7 @@ def sync_agent_configs():
 def _with_library(member, instruction=None):
     """`instruction` followed by the agent's Library and knowledge-base notes; the notes alone without one."""
     parts = [text for text in (_owner_system_prompt(member), instruction) if text]
-    for brief in (library_brief, vault_brief):
+    for brief in (library_brief, vault_brief, log_brief):
         try:
             text = brief(member)
         except Exception:

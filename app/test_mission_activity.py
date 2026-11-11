@@ -74,6 +74,16 @@ class MissionActivityTests(unittest.TestCase):
         self.assertEqual(approval, [("relay", ["you"], "Found 9."), ("you", ["relay"], "Approved.")])
         self.assertEqual(out[-1]["text"], "Step 1 finished and approved by you.")
 
+    def test_a_card_sent_back_reads_as_your_change_request(self):
+        steps = [step("t_a", "watch", "ready")]
+        events = [ev("t_a", "created", 100), ev("t_a", "review_requested", 110, summary="None found."),
+                  ev("t_a", "review_reopened", 130)]
+        comments = [{"task_id": "t_a", "author": "operator", "created_at": 130, "body": "CHANGES REQUESTED: Use a wildcard."}]
+        out = mission_activity.build(ROOT, steps, events, comments, [], now=200)["entries"]
+        sent = [(e["from"], e["to"], e["text"]) for e in out if e["kind"] == "answer"]
+        self.assertEqual(sent[-1], ("you", ["watch"], "Sent back for changes: Use a wildcard."))
+        self.assertFalse(any(e["kind"] == "answer" and e.get("state") == "you" for e in out))
+
     def test_finished_steps_and_progress(self):
         steps = [step("t_a", "relay", "done")]
         events = [ev("t_a", "created", 100), ev("t_a", "completed", 120, summary="Done it.", result_len=0)]

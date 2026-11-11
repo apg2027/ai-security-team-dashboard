@@ -520,7 +520,15 @@ def _mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[s
         args = ["kanban", "block", "--kind", "needs_input", _ident(data.get("id")), _text(data.get("reason"), "reason", 4000)]
 
     elif action == "changes":
-        args = ["kanban", "request-changes", _ident(data.get("id")), _text(data.get("reason"), "changes", 4000)]
+        # The owner sending a card in review back is `reopen-review` (review -> ready, the reason kept as a
+        # "CHANGES REQUESTED" comment for the agent). `request-changes` is only the verdict of a reviewer
+        # agent mid-run, and for the owner Hermes refused it: "task is not in an active review run".
+        ident, reason = _ident(data.get("id")), _text(data.get("reason"), "changes", 4000)
+        try:
+            output = _run(binary, "kanban", "reopen-review", ident, "--reason", reason, board=board_slug)
+            return {"ok": True, "result": output.strip()[:1000]}
+        except WorkError:
+            args = ["kanban", "request-changes", ident, reason]
 
     elif action == "archive":
         ids = data.get("ids")

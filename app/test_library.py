@@ -52,6 +52,15 @@ class LibraryTests(unittest.TestCase):
         self.assertTrue(combined.startswith("Speak briefly.\n\n"))
         self.assertIn("Weekly brief", combined)
 
+    def test_every_agent_is_given_the_activity_log_rule(self):
+        relay = {"key": "relay", "name": "Relay", "home": self.root / "relay"}
+        rule = server.log_brief(relay)
+        self.assertIn(str(server.ACTIVITY_LOG), rule)
+        self.assertIn("TIMESTAMP | Relay | what was done | how long it took", rule)
+        with mock.patch.object(server, "vault_brief", return_value=""):
+            self.assertIn(rule, server.managed_prompt(relay))
+            self.assertIn(rule, server._with_library(relay))
+
     def test_only_agents_assigned_to_the_vault_are_told_about_it(self):
         atlas, other = server.CREW[0], {"key": "elsewhere", "name": "Other"}
         row = {"obsidian": {"agents": [atlas["key"]], "access": "approval", "vault": str(self.root / "Knowledge")}}
