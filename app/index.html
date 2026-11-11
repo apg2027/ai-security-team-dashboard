@@ -41,6 +41,7 @@
   <link rel="stylesheet" href="team-intro.css">
   <!-- Loaded last on purpose: the design tokens and the calm (non-immersive) defaults win over view styles. -->
   <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="shell.css">
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/controls/OrbitControls.js":"/vendor/OrbitControls.js"}}</script>
 <script>/* Appearance is per device: apply it before first paint. settings.js owns the rest. */
 try{var _a=JSON.parse(localStorage.getItem("scylax-appearance")||"{}"),_r=document.documentElement.style,_themes={"scylax-enterprise":["#5C9DFF","#8DB8FF","#5C9DFF","#0B0D12","#E8EBF1","#A7B0BF"],"scylax-enterprise-light":["#1E5FD0","#3B78E0","#1E5FD0","#F6F7F9","#101828","#475467"],"scylax-midnight":["#72D7FF","#A6ECFF","#D5B37B","#090C14","#FFFFFF","#9EB4C9"],"tokyo-night-moon":["#82AAFF","#C099FF","#FFC777","#222436","#C8D3F5","#A9B8E8"],"catppuccin-mocha":["#89DCEB","#CBA6F7","#F9E2AF","#1E1E2E","#CDD6F4","#A6ADC8"],"scylax-porcelain":["#386B91","#5A83A4","#A66B35","#EEF3F7","#203247","#52677D"],"ember":["#FF4A0B","#FF7540","#C8864A","#F1EDE4","#171512","#625B52"],"ember-dark":["#FF4A0B","#FF7540","#E0A06D","#100F0D","#F1EDE4","#B7AEA2"]};if(_a.v!==2&&(!_a.theme||_a.theme==="scylax-midnight"))_a.theme="scylax-enterprise";var _t=_themes[_a.theme]||_themes["scylax-enterprise"];if(_a.immersive===true)document.documentElement.classList.add("immersive");
@@ -109,7 +110,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
             <span class="brand-wordmark" role="img" aria-label="Scylax">Scyl<svg class="brand-glyph-a" viewBox="0 0 149 154" aria-hidden="true" focusable="false">
               <path d="M0 154 64 0h21l64 154h-20L75 17l-33 81 28 11-34 9-16 36Z" vector-effect="non-scaling-stroke"/>
             </svg>x</span>
-            <span class="brand-descriptor">Central Command</span>
+            <span class="brand-descriptor">Security operations</span>
           </div>
           <div class="hud-mono brand-sub" data-live="brand-sub">Mission Control</div>
         </div>
@@ -122,10 +123,17 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               aria-label="Open navigation" aria-expanded="false" aria-controls="nav-tabs">
         <span></span><span></span><span></span>
       </button>
+      <!-- Sidebar only (shell.css): search opens the ⌘K palette (shell.js). -->
+      <button type="button" class="nav-search" id="nav-search" aria-haspopup="dialog" aria-controls="cmdk"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search or jump to…</span><kbd>⌘K</kbd></button>
       <nav class="nav-tabs" id="nav-tabs" aria-label="Main navigation">
         <button type="button" class="nav-tab active" data-nav="home">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
           Home
+        </button>
+        <!-- Sidebar only: opens the same review dialog as Home's Reviews button, from any page. -->
+        <button type="button" class="nav-tab nav-approvals" id="nav-approvals" aria-haspopup="dialog" aria-controls="approval-center">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11 3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+          Approvals <span class="nav-count" id="nav-approvals-count" hidden></span>
         </button>
         <button type="button" class="nav-tab" data-nav="agents">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -156,6 +164,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
             Tools <span aria-hidden="true">⌄</span>
           </button>
+          <span class="nav-section-label" aria-hidden="true">Tools</span>
           <div class="nav-tools-menu" id="nav-tools-menu" hidden>
             <button type="button" class="nav-tools-item" data-nav="agent-setup">Agent setup</button>
             <button type="button" class="nav-tools-item" data-nav="jobsmgr">Jobs Manager</button>
@@ -1806,6 +1815,11 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
       <button type="button" data-conversation-toggle aria-controls="conversation-popup" aria-expanded="false">Chat</button>
     </div>
   </aside>
+  <dialog id="cmdk" class="cmdk" aria-label="Search and jump">
+    <div class="cmdk-field"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cmdk-input" type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" placeholder="Search pages and actions" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
+    <ul class="cmdk-list" id="cmdk-list" role="listbox" aria-label="Results"></ul>
+  </dialog>
+  <script src="shell.js" defer></script>
   <dialog id="approval-center" aria-labelledby="approval-center-title">
     <header class="approval-center-head"><div><p class="home-eyebrow">DECISIONS WAITING ON YOU</p><h2 id="approval-center-title">Action reviews</h2><p>Review the exact request before it runs.</p></div><button type="button" data-approval-close aria-label="Close action reviews">Close ×</button></header>
     <div class="approval-center-status" data-approval-status role="status" aria-live="polite"></div>
