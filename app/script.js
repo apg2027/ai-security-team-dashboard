@@ -1500,7 +1500,7 @@ function renderAgentDots() {
               style="color:${accent}" data-pick="${esc(c.key)}"
               title="${esc(c.name)}" aria-label="${esc(c.name)}"
               aria-current="${c.key === PICK ? "true" : "false"}">
-              <i></i><span>${esc(c.name)}</span>
+              <i></i><img class="agent-dot-face" src="${AV(c.key)}" alt="" loading="lazy"><span>${esc(c.name)}</span><small class="agent-dot-role">${esc(c.role || "")}</small>
             </button>`;
   }).join("");
 }
@@ -1897,7 +1897,7 @@ function renderRosterDossier() {
             typeof exact === "number" ? ` title="${num(exact)}"` : ""}>${v}</div><div class="dos-k">${k}</div></div>`).join("")}
         </div>
         ${rows.map(([k, v]) => `<div class="dos-row"><span class="meter-label">${k}</span><span>${v}</span></div>`).join("")}
-        <button class="btn-dispatch dos-btn" data-flip="comms" data-flip-agent="${esc(a.key)}"${DOS_FLIPPED ? " disabled" : ""}>Open comms with ${esc(a.name)}</button>
+        <button class="btn-dispatch dos-btn" data-flip="comms" data-flip-agent="${esc(a.key)}"${DOS_FLIPPED ? " disabled" : ""}>Chat with ${esc(a.name)}</button>
       </div>
 
       <div class="dos-col dos-flip" data-flipped="false">
