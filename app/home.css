@@ -695,3 +695,243 @@ body.convo-open .home-more { display: none; }
      but leaves ~25px wide - a sliver. Square it up. */
   [data-view="home"] .chip-detail [data-chip-close] { min-width: 44px; min-height: 44px; font-size:20px; border-radius: 10px; }
 }
+
+/* ============================================================
+   OVERVIEW (redesign phase 5): the calm layout of Home
+   ------------------------------------------------------------
+   Without the Immersive backdrop, Home reads as an overview: a KPI strip, then what needs
+   your decision on the left and the agents' status on the right, then today's priorities
+   and calendar. The globe stays in the DOM as a compact Talk bar (it is the push-to-talk
+   button), and the crew ring gives way to the Agents list. Immersive keeps the old Home.
+   ============================================================ */
+.home-agents { display: none; }
+html:not(.immersive) [data-view="home"] {
+  --ov-card: var(--surface); --ov-line: var(--line);
+}
+html:not(.immersive) [data-view="home"] .home-zone { display: none; }
+
+/* KPI strip */
+html:not(.immersive) [data-view="home"] .home-page > .chips.home-kpis {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin: 0 0 var(--home-gap);
+  padding: 0; max-width: none; width: 100%; animation: none;
+  border: 1px solid var(--ov-line); border-radius: var(--r-lg); background: var(--ov-card);
+}
+html:not(.immersive) [data-view="home"] .home-kpis .chip {
+  min-height: 0; padding: 14px 16px; border: 0; border-left: 1px solid var(--ov-line); border-radius: 0;
+  background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transform: none;
+  grid-template-columns: auto minmax(0, 1fr); row-gap: 6px;
+}
+html:not(.immersive) [data-view="home"] .home-kpis .chip:first-of-type { border-left: 0; border-radius: var(--r-lg) 0 0 var(--r-lg); }
+html:not(.immersive) [data-view="home"] .home-kpis .chip:last-of-type { border-radius: 0 var(--r-lg) var(--r-lg) 0; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip::after { content: none; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip:hover { background: var(--sunken); transform: none; box-shadow: none; border-color: var(--ov-line); }
+html:not(.immersive) [data-view="home"] .home-kpis .chip.open { background: var(--accent-weak); }
+html:not(.immersive) [data-view="home"] .home-kpis .chip svg { color: var(--fg-3); width: 14px; height: 14px; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip .chip-label { font: 500 13px/1.2 var(--font-ui); color: var(--fg-3); }
+html:not(.immersive) [data-view="home"] .home-kpis .chip .chip-value { font: 600 28px/1.1 var(--font-ui); letter-spacing: -.02em; color: var(--fg); }
+html:not(.immersive) [data-view="home"] .home-kpis .chip .chip-dot { display: none; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip.builds.failing .chip-value { color: var(--crit); }
+/* The detail opens downward from the strip, over the panels it summarises. */
+html:not(.immersive) [data-view="home"] .home-kpis .chip-detail {
+  top: calc(100% + 8px); bottom: auto; margin: 0; z-index: 30;
+  background: var(--ov-card); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-overlay);
+}
+
+/* Grid: decisions top left, agents on the right, today underneath */
+html:not(.immersive) [data-view="home"] .home-grid {
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  grid-template-areas: "attn agents" "day agents";
+  align-items: start;
+}
+html:not(.immersive) [data-view="home"] .col-right { grid-area: attn; }
+html:not(.immersive) [data-view="home"] .col-mid { grid-area: agents; }
+html:not(.immersive) [data-view="home"] .home-day {
+  grid-area: day; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--home-gap); align-items: start;
+}
+@media (max-width: 900px) {
+  html:not(.immersive) [data-view="home"] .home-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "attn" "agents" "day"; }
+}
+@media (max-width: 680px) {
+  html:not(.immersive) [data-view="home"] .home-day { grid-template-columns: minmax(0, 1fr); }
+  html:not(.immersive) [data-view="home"] .home-page > .chips.home-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not(.immersive) [data-view="home"] .home-kpis .chip:nth-of-type(3) { border-left: 0; }
+  html:not(.immersive) [data-view="home"] .home-kpis .chip:nth-of-type(n+3) { border-top: 1px solid var(--ov-line); }
+  html:not(.immersive) [data-view="home"] .home-kpis .chip { border-radius: 0 !important; }
+}
+
+/* Cards: one finish for every Home panel */
+html:not(.immersive) [data-view="home"] .home-section,
+html:not(.immersive) [data-view="home"] .col-mid {
+  background: var(--ov-card); border: 1px solid var(--ov-line); border-radius: var(--r-lg); box-shadow: none;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+html:not(.immersive) [data-view="home"] .home-section::before,
+html:not(.immersive) [data-view="home"] .home-section::after { content: none; }
+
+/* The centre column becomes the Agents panel */
+html:not(.immersive) [data-view="home"] .col-mid {
+  padding: 0; align-items: stretch; justify-content: flex-start; isolation: auto; overflow: hidden; min-height: 0;
+}
+html:not(.immersive) [data-view="home"] .col-mid::before,
+html:not(.immersive) [data-view="home"] .home-circuit,
+html:not(.immersive) [data-view="home"] .col-mid .kicker,
+html:not(.immersive) [data-view="home"] .home-crew,
+html:not(.immersive) [data-view="home"] .globe-greet,
+html:not(.immersive) [data-view="home"] .globe-wrap::before,
+html:not(.immersive) [data-view="home"] .globe-wrap::after,
+html:not(.immersive) [data-view="home"] .globe-halo,
+html:not(.immersive) [data-view="home"] .globe > svg { display: none; }
+html:not(.immersive) [data-view="home"] .home-agents { display: flex; flex-direction: column; order: 1; min-width: 0; }
+html:not(.immersive) [data-view="home"] .globe-wrap { order: 2; width: auto; margin: 0; padding: 10px 14px 14px; animation: none; }
+html:not(.immersive) [data-view="home"] .crew-slot { order: 3; margin: 0; }
+html:not(.immersive) [data-view="home"] .voice-slot { order: 4; min-height: 0; padding: 0 14px; }
+html:not(.immersive) [data-view="home"] .voice-slot:has(.ptt-state:empty) { display: none; }
+
+.home-agents-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.home-agents-head h2 { margin: 0; font: 600 15px/1.3 var(--font-ui); color: var(--fg); }
+.home-agents-count { font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.home-agents-head .home-text-button { margin-left: auto; }
+/* Faces, Slack style: rounded-square portraits with a presence dot. They pop in once, lean in on
+   hover, and the card underneath says what that agent is up to. */
+.home-agents-list { list-style: none; margin: 0; padding: 12px 10px 8px; display: grid; grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); gap: 4px 2px; }
+.home-agents-list > li { animation: home-agent-pop .45s cubic-bezier(.34, 1.56, .64, 1) both; animation-delay: calc(var(--i) * 35ms); }
+.home-agents-list.arrived > li { animation: none; }
+@keyframes home-agent-pop { from { opacity: 0; transform: scale(.6) translateY(8px); } }
+.home-agent-tile {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; padding: 8px 2px 6px;
+  border: 0; border-radius: var(--r-lg); background: transparent; color: var(--fg-2); font: inherit; cursor: pointer;
+}
+.home-agent-tile:hover, .home-agent-tile:focus-visible { background: var(--sunken); color: var(--fg); }
+.home-agent-pic { position: relative; width: 46px; height: 46px; transition: transform .28s cubic-bezier(.34, 1.56, .64, 1); }
+.home-agent-pic img { width: 100%; height: 100%; display: block; object-fit: cover; border-radius: 13px; background: color-mix(in srgb, var(--agent-tint) 16%, transparent); }
+.home-agent-tile:hover .home-agent-pic, .home-agent-tile:focus-visible .home-agent-pic { transform: translateY(-3px) scale(1.1) rotate(-3deg); }
+.home-agent-tile:active .home-agent-pic { transform: scale(.94); }
+.home-agent-tile.is-voice .home-agent-pic img { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.home-agent-dot { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; box-sizing: border-box; border: 2.5px solid var(--surface); background: var(--fg-3); }
+.home-agent-dot[data-state="run"] { background: var(--ok); }
+.home-agent-dot[data-state="wait"] { background: var(--med); }
+.home-agent-dot[data-state="blk"] { background: var(--crit); }
+.home-agent-dot[data-state="idle"] { background: var(--surface); box-shadow: inset 0 0 0 2px var(--fg-3); }
+.home-agent-dot[data-state="wait"], .home-agent-dot[data-state="blk"] { animation: home-agent-nudge 2.4s ease-in-out 3; }
+@keyframes home-agent-nudge { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }
+.home-agent-name { font: 500 12px/1.2 var(--font-ui); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-agent-tile.is-voice .home-agent-name { color: var(--fg); font-weight: 600; }
+
+.home-agent-hero { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--line); min-height: 82px; }
+.home-agent-hero-pic { width: 56px; height: 56px; border-radius: 15px; object-fit: cover; flex: none; background: color-mix(in srgb, var(--agent-tint) 16%, transparent); }
+.home-agent-hero-text { min-width: 0; display: grid; gap: 2px; }
+.home-agent-hero-name { font: 600 15px/1.3 var(--font-ui); color: var(--fg); display: flex; align-items: center; gap: 8px; }
+.home-agent-hero-tag { font: 500 12px/1 var(--font-ui); color: var(--accent); background: var(--accent-weak); padding: 3px 6px; border-radius: var(--r-sm); }
+.home-agent-hero-role { font-size: 12px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-agent-hero-status { font-size: 13px; line-height: 1.4; color: var(--fg-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.home-agent-hero-status[data-state="blk"] { color: var(--crit); }
+@media (prefers-reduced-motion: reduce) {
+  .home-agents-list > li, .home-agent-dot { animation: none !important; }
+  .home-agent-pic { transition: none; }
+}
+
+/* The globe as a Talk bar: same element, same handlers, a quiet shape */
+html:not(.immersive) [data-view="home"] .globe {
+  width: 100% !important; height: 40px !important; aspect-ratio: auto; transform: none !important; filter: none !important;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bg); color: var(--fg-2);
+  font: 500 13px var(--font-ui); animation: none;
+}
+html:not(.immersive) [data-view="home"] .globe::before { content: "🎙  Hold to talk · Space"; }
+html:not(.immersive) [data-view="home"] .globe:hover { border-color: var(--accent); color: var(--fg); }
+html:not(.immersive) [data-view="home"] .globe.live { border-color: var(--accent); background: var(--accent-weak); color: var(--accent); }
+html:not(.immersive) [data-view="home"] .globe.live::before { content: "Listening… click to send"; }
+html:not(.immersive) [data-view="home"] .globe::after { border-radius: inherit; inset: -1px; }
+/* While a voice turn runs, its panel sits under the bar instead of over a globe. */
+html:not(.immersive) [data-view="home"] .globe-wrap .vstage { position: static; margin-top: 8px; pointer-events: auto; }
+html:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner { width: 100%; height: auto; border-radius: var(--r-md); }
+/* Mail carries two figures: business large, personal as a note under it. */
+html:not(.immersive) [data-view="home"] .home-kpis .chip-value[data-cap="mail"] { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip-value[data-cap="mail"] span + span { font: 400 13px/1.2 var(--font-ui); letter-spacing: 0; color: var(--fg-3); }
+/* The floating "more below" hint overlapped the Agents panel; the Builds tile already shows failures. */
+html:not(.immersive) [data-view="home"] .home-more { display: none !important; }
+@media (max-width: 680px) {
+  html:not(.immersive) [data-view="home"] .home-kpis .chip .chip-value { font-size: 22px; white-space: normal; overflow: visible; text-overflow: clip; }
+  html:not(.immersive) [data-view="home"] .home-kpis .chip-value[data-cap="mail"] span:first-child { white-space: nowrap; }
+}
+
+/* ---- More playful: emoji presence, a wave back, a time-of-day greeting, confetti on all clear ---- */
+#home-greeting[data-emoji]::after { content: " " attr(data-emoji); display: inline-block; margin-left: .25em; transform-origin: 70% 80%; animation: home-hello 1.6s ease-in-out .6s 1 both; }
+@keyframes home-hello { 0%, 100% { transform: rotate(0); } 15% { transform: rotate(16deg); } 30% { transform: rotate(-10deg); } 45% { transform: rotate(14deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(8deg); } }
+.home-agent-dot, .home-agent-dot[data-state] {
+  right: -6px; bottom: -6px; width: 20px; height: 20px; display: grid; place-items: center; font-style: normal; font-size: 11px; line-height: 1;
+  background: var(--surface); border: 1px solid var(--line-strong); box-shadow: none;
+}
+.home-agent-dot[data-state="blk"] { border-color: var(--crit); }
+.home-agent-dot[data-state="wait"] { border-color: var(--med); }
+.home-agent-dot[data-state="run"] { border-color: var(--ok); }
+.home-agent-dot[data-state="idle"] { opacity: .75; }
+.home-agent-tile:hover .home-agent-dot { animation: home-agent-bounce .5s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes home-agent-bounce { 40% { transform: translateY(-5px) scale(1.25) rotate(12deg); } }
+.home-agent-wave { position: fixed; z-index: 2000; font-size: 22px; pointer-events: none; transform: translate(-50%, -50%); animation: home-agent-wave 0.9s ease-out forwards; }
+@keyframes home-agent-wave { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.4) rotate(-20deg); } 25% { opacity: 1; transform: translate(-50%, -90%) scale(1.2) rotate(18deg); } 50% { transform: translate(-50%, -110%) scale(1.1) rotate(-14deg); } 75% { opacity: 1; transform: translate(-50%, -130%) scale(1.1) rotate(14deg); } 100% { opacity: 0; transform: translate(-50%, -170%) scale(.9); } }
+.home-agents { position: relative; }
+.home-confetti { position: absolute; top: 36px; font-size: 18px; pointer-events: none; z-index: 5; animation: home-confetti 1.5s cubic-bezier(.2, .7, .3, 1) forwards; }
+@keyframes home-confetti { 0% { opacity: 0; transform: translate(0, 0) scale(.4) rotate(0); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx, 0), 190px) scale(1.1) rotate(240deg); } }
+html:not(.immersive) [data-view="home"] .globe:hover::before { animation: home-mic .5s ease-in-out; }
+@keyframes home-mic { 30% { transform: translateY(-2px) rotate(-2deg); } 60% { transform: translateY(1px) rotate(2deg); } }
+@media (prefers-reduced-motion: reduce) { #home-greeting[data-emoji]::after, .home-agent-tile:hover .home-agent-dot { animation: none; } }
+
+/* The conversation panel shows who you are talking to: their portrait, large and faint, behind the log. */
+.convo-panel { overflow: hidden; background-color: var(--surface); }
+.convo-bg {
+  position: absolute; z-index: 0; left: 50%; bottom: 0; transform: translateX(-50%);
+  height: min(82%, 640px); max-width: 90%; object-fit: contain; object-position: center bottom;
+  opacity: .15; pointer-events: none; user-select: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+  transition: opacity .4s ease;
+}
+.convo-bg:not([src]), .convo-bg[src=""] { display: none; }
+.convo-panel > :not(.convo-bg) { position: relative; z-index: 1; }
+/* Once the talk fills the panel the portrait steps back so the text stays readable. */
+.convo-panel:has(.convo-log > :nth-child(4)) .convo-bg { opacity: .08; }
+html[data-resolved-mode="light"] .convo-bg { opacity: .12; }
+
+/* The voice circle keeps the agent present: their portrait sits faint behind the waveform. */
+html:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner { overflow: hidden; isolation: isolate; }
+html:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background-image: var(--voice-avatar); background-size: cover; background-position: center 20%; background-repeat: no-repeat;
+  opacity: .18;
+}
+html[data-resolved-mode="light"]:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner::before { opacity: .14; }
+
+/* Voice superimposed on the chat: inside the conversation panel the voice stage fills the panel
+   behind the messages. The waveform runs across the portrait; the chat scrolls over both. */
+.convo-panel > .vstage {
+  position: absolute; inset: 62px 0 0 0; z-index: 0; margin: 0; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.convo-panel > .vstage[hidden] { display: none; }
+.convo-panel > .vstage .vstage-inner {
+  width: 100%; height: 100%; max-width: none; aspect-ratio: auto; border-radius: 0; padding: 0 8%;
+  background: none; border: 0; box-shadow: none; overflow: visible;
+}
+.convo-panel > .vstage .vstage-inner::before { content: none; }
+.convo-panel > .vstage .vwave { opacity: .9; }
+/* The chat already shows what was said; the stage keeps the waveform, the state and cancel. */
+.convo-panel > .vstage .vstage-said, .convo-panel > .vstage .vstage-reply { display: none; }
+.convo-panel > .vstage .vstage-cancel { pointer-events: auto; }
+/* Clicks pass through the empty parts of the log to cancel; messages still take them and scroll. */
+.convo-panel:has(> .vstage:not([hidden])) .convo-log { pointer-events: none; }
+.convo-panel:has(> .vstage:not([hidden])) .convo-log > * { pointer-events: auto; }
+.convo-panel:has(> .vstage:not([hidden])) .convo-empty { visibility: hidden; }
+/* Bubbles stay readable over the portrait and the waveform. */
+.convo-panel .cbub { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.convo-panel .cbub.agent { background: color-mix(in srgb, var(--surface) 78%, transparent); }
+.convo-panel .cbub.user { background: color-mix(in srgb, var(--hud) 20%, color-mix(in srgb, var(--surface) 70%, transparent)); }
+
+/* The portrait is the whole backdrop of the conversation: edge to edge, no frame, no ring. */
+.convo-bg {
+  left: 0; top: 0; bottom: auto; transform: none; width: 100%; height: 100%; max-width: none;
+  object-fit: cover; object-position: center 22%;
+  -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / .55) 0%, #000 22%, #000 78%, rgb(0 0 0 / .5) 100%);
+          mask-image: linear-gradient(to bottom, rgb(0 0 0 / .55) 0%, #000 22%, #000 78%, rgb(0 0 0 / .5) 100%);
+}
+.convo-panel > .vstage .vstage-inner::after { content: none; }

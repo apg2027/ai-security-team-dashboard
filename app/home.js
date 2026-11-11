@@ -250,6 +250,8 @@
     const now = new Date();
     $('home-date').textContent = now.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'}).toUpperCase();
     $('home-greeting').textContent = `Good ${now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'}, Mubarak.`;
+    // A small wave by time of day; drawn by CSS so the heading text itself stays plain.
+    $('home-greeting').dataset.emoji = now.getHours() < 12 ? '☀️' : now.getHours() < 18 ? '👋' : '🌙';
     const caps = snapshot?.capabilities || {}, calendar = caps.calendar || {}, mail = caps.mail || {};
     const reviews = tasks.filter(t => ['review','blocked'].includes(t.status));
     const active = tasks.filter(t => !['done','cancelled','canceled','archived'].includes(t.status));
@@ -554,4 +556,18 @@
       card.style.setProperty('--my', `${event.clientY - box.top}px`);
     });
   }, {passive: true});
+
+  /* The four stat tiles are the KPI strip at the top of the calm layout, and stay under the
+     assistant with the Immersive backdrop on. One element moves, so its handlers come along. */
+  function placeTiles() {
+    const tiles = root.querySelector('.chips'), page = root.querySelector('.home-page');
+    const mid = root.querySelector('.col-mid'), anchor = root.querySelector('.home-launch');
+    if (!tiles || !page || !mid || !anchor) return;
+    const calm = !document.documentElement.classList.contains('immersive');
+    if (calm && tiles.parentElement !== page) page.insertBefore(tiles, anchor);
+    else if (!calm && tiles.parentElement !== mid) mid.insertBefore(tiles, root.querySelector('.home-agents'));
+    tiles.classList.toggle('home-kpis', calm);
+  }
+  placeTiles();
+  document.addEventListener('scylax:theme', placeTiles);
 })();

@@ -1639,8 +1639,112 @@ function greetAsAgent(key, alwaysGreet = false) {
 
 let HOME_CREW_SIG = "";
 
+/* Agents on Home as a status list: who is working, who waits on you, who is blocked, and what
+   on. Status comes from the Work board (home.js publishes it), falling back to the crew state. */
+const AGENT_STATE = {
+  blocked: [0, "Blocked", "blk"], review: [1, "Waiting on you", "wait"],
+  running: [2, "Working", "run"], idle: [3, "Idle", "idle"],
+};
+const AGENT_EMOJI = { blk: "🚧", wait: "👀", run: "⚡", idle: "💤" };
+let HOME_AGENT_ROWS = [], HOME_AGENTS_SIG = "", HOME_NEED_YOU = -1;
+/* What each agent would say about their own status, Slack-status style. */
+const AGENT_LINE = {
+  blk: (t) => `Stuck on ${t}. Could use a hand`,
+  wait: (t) => `Finished ${t}. Waiting for your thumbs up`,
+  run: (t) => `Heads down on ${t}`,
+  idle: () => "Free right now. Got something for me?",
+};
+function homeConfetti() {
+  const host = document.querySelector(".home-agents");
+  if (!host || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const bits = ["🎉", "✨", "🙌", "🎊", "⭐"];
+  for (let i = 0; i < 14; i++) {
+    const b = document.createElement("span");
+    b.className = "home-confetti"; b.textContent = bits[i % bits.length]; b.setAttribute("aria-hidden", "true");
+    b.style.left = (8 + Math.random() * 84) + "%"; b.style.animationDelay = (Math.random() * 0.35) + "s";
+    b.style.setProperty("--dx", (Math.random() * 60 - 30) + "px");
+    host.appendChild(b);
+    b.addEventListener("animationend", () => b.remove());
+  }
+}
+function renderHomeAgents() {
+  const list = document.getElementById("home-agents");
+  if (!list || !CREW.length) return;
+  const tasks = (window.__jarvisHomeWorkSnapshot && window.__jarvisHomeWorkSnapshot.tasks) || [];
+  const rows = CREW.map((c) => {
+    const mine = tasks.filter((t) => t.assignee === c.key);
+    const pick = (s) => mine.find((t) => t.status === s);
+    const task = pick("running") || pick("review") || pick("blocked");
+    const key = task ? task.status : "idle";
+    const [rank, label, cls] = AGENT_STATE[key] || AGENT_STATE.idle;
+    return { c, task, rank, label, cls };
+  }).sort((a, b) => a.rank - b.rank || CREW.indexOf(a.c) - CREW.indexOf(b.c));
+  // The state snapshot lands every few seconds; only redraw when something actually changed,
+  // so the faces do not blink and a hover is not interrupted.
+  const sig = rows.map((r) => r.c.key + ":" + r.cls + ":" + (r.task ? r.task.id : "")).join("|") + "::" + HOME_AGENT;
+  if (sig === HOME_AGENTS_SIG) return;
+  HOME_AGENTS_SIG = sig;
+  HOME_AGENT_ROWS = rows;
+  const needYou = rows.filter((r) => r.rank < 2).length;
+  const count = document.getElementById("home-agents-count");
+  if (count) count.textContent = needYou ? `${needYou} need you` : "🎉 all clear";
+  // The moment the last one stops needing you is worth a small celebration.
+  if (HOME_NEED_YOU > 0 && needYou === 0) homeConfetti();
+  HOME_NEED_YOU = needYou;
+  if (list.children.length) list.classList.add("arrived");   // the pop-in plays once
+  list.innerHTML = rows.map(({ c, label, cls }, i) => `
+    <li style="--i:${i}"><button type="button" class="home-agent-tile${c.key === HOME_AGENT ? " is-voice" : ""}" data-homeagent="${esc(c.key)}"
+        aria-label="${esc(c.name)}, ${esc(label)}. Talk to ${esc(c.name)}">
+      <span class="home-agent-pic"><img src="${AV(c.key)}" alt="" loading="lazy"><i class="home-agent-dot" data-state="${cls}" aria-hidden="true">${AGENT_EMOJI[cls] || ""}</i></span>
+      <span class="home-agent-name">${esc(c.name)}</span>
+    </button></li>`).join("");
+  showAgentHero(HOME_AGENT);
+  // The voice circle shows whoever voice is pointed at (home.css draws it behind the waveform).
+  const wrap = document.getElementById("globe-wrap");
+  if (wrap) {
+    const small = AV(HOME_AGENT), big = /-sm\.(webp|png|jpe?g)/.test(small) ? small.replace("-sm.", ".") : small;
+    wrap.style.setProperty("--voice-avatar", `url("${big}"), url("${small}")`);
+  }
+}
+/* The card under the faces: whoever you are hovering, otherwise whoever voice is pointed at. */
+function showAgentHero(key) {
+  const hero = document.getElementById("home-agent-hero");
+  const row = HOME_AGENT_ROWS.find((r) => r.c.key === key) || HOME_AGENT_ROWS.find((r) => r.c.key === HOME_AGENT) || HOME_AGENT_ROWS[0];
+  if (!hero || !row) return;
+  const { c, task, label, cls } = row;
+  hero.innerHTML = `<img class="home-agent-hero-pic" src="${AV(c.key)}" alt="">
+    <div class="home-agent-hero-text">
+      <div class="home-agent-hero-name">${esc(c.name)}${c.key === HOME_AGENT ? '<span class="home-agent-hero-tag">on voice</span>' : ""}</div>
+      <div class="home-agent-hero-role">${esc(c.role || "")}</div>
+      <div class="home-agent-hero-status" data-state="${cls}"><span aria-hidden="true">${AGENT_EMOJI[cls] || ""}</span> ${esc((AGENT_LINE[cls] || AGENT_LINE.idle)(task ? "“" + (task.title || task.id) + "”" : ""))}</div>
+    </div>`;
+}
+(function () {
+  const list = document.getElementById("home-agents");
+  if (!list) return;
+  const key = (e) => e.target.closest && e.target.closest("[data-homeagent]")?.getAttribute("data-homeagent");
+  list.addEventListener("mouseover", (e) => { const k = key(e); if (k) showAgentHero(k); });
+  list.addEventListener("focusin", (e) => { const k = key(e); if (k) showAgentHero(k); });
+  list.addEventListener("mouseleave", () => showAgentHero(HOME_AGENT));
+  // Picking someone for voice gets a wave back.
+  list.addEventListener("click", (e) => {
+    const tile = e.target.closest && e.target.closest(".home-agent-tile");
+    const pic = tile && tile.querySelector(".home-agent-pic");
+    if (!pic || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const wave = document.createElement("span");
+    wave.className = "home-agent-wave"; wave.textContent = "👋"; wave.setAttribute("aria-hidden", "true");
+    const box = pic.getBoundingClientRect();
+    wave.style.left = (box.left + box.width / 2) + "px"; wave.style.top = box.top + "px";
+    document.body.appendChild(wave);
+    wave.addEventListener("animationend", () => wave.remove());
+  });
+  list.addEventListener("focusout", () => showAgentHero(HOME_AGENT));
+})();
+document.addEventListener("scylax:home-work", renderHomeAgents);
+
 function renderHomeCrew() {
   const host = document.getElementById("home-crew");
+  renderHomeAgents();
   if (!host || !CREW.length) return;
   // The state snapshot lands every 3 seconds and calls this each time. Rebuilding identical
   // markup on that cadence is wasted work, and once these faces animate in it would restart
@@ -2009,6 +2113,14 @@ function renderConvoPanel() {
 
   document.body.classList.toggle("convo-open", on);
   panel.hidden = !on;
+  // Calm layout: while a conversation runs, the voice stage (waveform, state, cancel) lies over
+  // the chat, with the agent's portrait behind both. It goes back under the talk bar afterwards.
+  const stage = document.getElementById("vstage"), wrap = document.getElementById("globe-wrap");
+  if (stage && wrap) {
+    const merged = on && !document.documentElement.classList.contains("immersive");
+    if (merged && stage.parentElement !== panel) panel.insertBefore(stage, log);
+    else if (!merged && stage.parentElement !== wrap) wrap.appendChild(stage);
+  }
   if (!on) return;
 
   const key   = convoAgentKey();
@@ -2024,6 +2136,14 @@ function renderConvoPanel() {
   if (avEl) {
     const want = AV(key);
     if (avEl.getAttribute("src") !== want) { avEl.src = want; avEl.style.display = ""; }
+  }
+  // The same agent as the backdrop: the full-size portrait where there is one, else the small one.
+  const bgEl = document.getElementById("convo-bg");
+  if (bgEl && bgEl.dataset.agent !== key) {
+    const small = AV(key), big = /-sm\.(webp|png|jpe?g)/.test(small) ? small.replace("-sm.", ".") : small;
+    bgEl.dataset.agent = key;
+    bgEl.onerror = () => { bgEl.onerror = null; bgEl.src = small; };
+    bgEl.src = big;
   }
 
   // Everything said in THIS conversation, plus whatever is being said right now. The turns
