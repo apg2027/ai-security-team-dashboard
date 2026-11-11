@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="/spatial/spatial.css" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-  <meta name="theme-color" content="#090C14" />
+  <meta name="theme-color" content="#0B0D12" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="SCYLAX" />
@@ -25,7 +25,7 @@
   <!-- Fonts load from Google when online; the page falls back to system fonts offline -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600&family=Inter:wght@200;300;400;500;600&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
 
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="home.css">
@@ -39,10 +39,12 @@
   <link rel="stylesheet" href="work.css">
   <link rel="stylesheet" href="mission-activity.css">
   <link rel="stylesheet" href="team-intro.css">
+  <!-- Loaded last on purpose: the design tokens and the calm (non-immersive) defaults win over view styles. -->
+  <link rel="stylesheet" href="tokens.css">
   <script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/controls/OrbitControls.js":"/vendor/OrbitControls.js"}}</script>
 <script>/* Appearance is per device: apply it before first paint. settings.js owns the rest. */
-try{var _a=JSON.parse(localStorage.getItem("scylax-appearance")||"{}"),_r=document.documentElement.style,_themes={"scylax-midnight":["#72D7FF","#A6ECFF","#D5B37B","#090C14","#FFFFFF","#9EB4C9"],"tokyo-night-moon":["#82AAFF","#C099FF","#FFC777","#222436","#C8D3F5","#A9B8E8"],"catppuccin-mocha":["#89DCEB","#CBA6F7","#F9E2AF","#1E1E2E","#CDD6F4","#A6ADC8"],"scylax-porcelain":["#386B91","#5A83A4","#A66B35","#EEF3F7","#203247","#52677D"],"ember":["#FF4A0B","#FF7540","#C8864A","#F1EDE4","#171512","#625B52"],"ember-dark":["#FF4A0B","#FF7540","#E0A06D","#100F0D","#F1EDE4","#B7AEA2"]},_t=_themes[_a.theme]||_themes["scylax-midnight"];
-["--hud","--hud-glow","--hud-amber","--background","--foreground","--hud-dim"].forEach(function(k,i){_r.setProperty(k,_t[i]);});document.documentElement.dataset.themePreset=_a.theme||"scylax-midnight";
+try{var _a=JSON.parse(localStorage.getItem("scylax-appearance")||"{}"),_r=document.documentElement.style,_themes={"scylax-enterprise":["#5C9DFF","#8DB8FF","#5C9DFF","#0B0D12","#E8EBF1","#A7B0BF"],"scylax-enterprise-light":["#1E5FD0","#3B78E0","#1E5FD0","#F6F7F9","#101828","#475467"],"scylax-midnight":["#72D7FF","#A6ECFF","#D5B37B","#090C14","#FFFFFF","#9EB4C9"],"tokyo-night-moon":["#82AAFF","#C099FF","#FFC777","#222436","#C8D3F5","#A9B8E8"],"catppuccin-mocha":["#89DCEB","#CBA6F7","#F9E2AF","#1E1E2E","#CDD6F4","#A6ADC8"],"scylax-porcelain":["#386B91","#5A83A4","#A66B35","#EEF3F7","#203247","#52677D"],"ember":["#FF4A0B","#FF7540","#C8864A","#F1EDE4","#171512","#625B52"],"ember-dark":["#FF4A0B","#FF7540","#E0A06D","#100F0D","#F1EDE4","#B7AEA2"]};if(_a.v!==2&&(!_a.theme||_a.theme==="scylax-midnight"))_a.theme="scylax-enterprise";var _t=_themes[_a.theme]||_themes["scylax-enterprise"];if(_a.immersive===true)document.documentElement.classList.add("immersive");
+["--hud","--hud-glow","--hud-amber","--background","--foreground","--hud-dim"].forEach(function(k,i){_r.setProperty(k,_t[i]);});document.documentElement.dataset.themePreset=_themes[_a.theme]?_a.theme:"scylax-enterprise";
 if(_a.size){_r.setProperty("--text-zoom",String(_a.size/100));}
 document.documentElement.dataset.mode=["dark","light","system"].includes(_a.mode)?_a.mode:"dark";
 document.documentElement.dataset.resolvedMode=document.documentElement.dataset.mode==="light"||(document.documentElement.dataset.mode==="system"&&matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";
@@ -67,7 +69,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
   (function () {
     var boot = document.getElementById("boot"), video = boot && boot.querySelector("video");
     var cls = document.documentElement.classList;
-    if (!video || cls.contains("m-no-boot") || cls.contains("m-off") || cls.contains("no-motion")) return;   // script.js takes it out
+    if (!video || !cls.contains("immersive") || cls.contains("m-no-boot") || cls.contains("m-off") || cls.contains("no-motion")) return;   // script.js takes it out
     var left = false, started = false;
     function leave() { if (!left) { left = true; boot.classList.add("bt-leave"); } }
     boot.addEventListener("animationend", function (e) { if (e.target === boot && left) boot.remove(); });
@@ -1301,6 +1303,15 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <div class="set-field">
                 <div class="meter-label">Theme</div>
                 <div class="set-themes" id="set-themes" role="radiogroup" aria-label="Colour theme"></div>
+              </div>
+              <div class="set-field">
+                <div class="meter-label">Immersive backdrop</div>
+                <button type="button" class="set-switch" id="set-immersive" role="switch" aria-checked="false">
+                  <span class="set-switch-track" aria-hidden="true"><i></i></span>
+                  <span class="set-switch-copy"><span class="set-switch-name">Animated city, starfield and intro video</span>
+                  <span class="set-switch-note">Off keeps the working views plain. Motion settings still apply when it is on.</span></span>
+                  <span class="set-switch-state">Off</span>
+                </button>
               </div>
               <div class="set-field">
                 <div class="meter-label">Text size</div>

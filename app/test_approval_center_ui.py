@@ -86,8 +86,11 @@ def run():
 
             page.route("**/api/work*", work_request)
             page.goto(base, wait_until="domcontentloaded")
-            page.wait_for_function("window.JarvisApprovalCenter && document.querySelector('#approval-center').open")
-            page.wait_for_function("document.querySelector('#home-review-count').textContent === '4'")
+            page.wait_for_function("window.JarvisApprovalCenter && document.querySelector('#home-review-count').textContent === '4'")
+            # Reviews no longer open by themselves; the count on the Reviews button is the prompt.
+            assert not page.locator("#approval-center").evaluate("element => element.open")
+            page.locator("#home-review-button").click()
+            page.wait_for_function("document.querySelector('#approval-center').open")
             assert page.locator("#home-review-count").inner_text() == "4"
             assert page.get_by_text("Create a fixture calendar event").is_visible()
             assert page.get_by_text("Fixture event", exact=True).is_visible()

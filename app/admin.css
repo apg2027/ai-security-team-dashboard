@@ -6,7 +6,7 @@
 .admin-rows { display: grid; margin-top: 0.75rem; }
 .admin-row {
   position: relative; display: flex; align-items: center; gap: 1rem; min-height: 48px;
-  border-top: 1px solid rgba(255,255,255,0.06); cursor: pointer;
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 6%, transparent); cursor: pointer;
 }
 .admin-row-name { flex: 1; color: var(--foreground); }
 .admin-row-state { font-size: 0.78rem; color: var(--hud-dim); }
