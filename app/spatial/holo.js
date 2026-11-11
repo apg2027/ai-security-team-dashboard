@@ -267,7 +267,7 @@
   /* ---- the dashboard itself, on glass over the video ------------------------------------------
      index.html?holo=1 in an iframe: the same pages, dark palette, no sidebar or topbar. The pills
      along the top switch tabs; the finger is handed into the frame by the Hands layer. */
-  var TABS = [['home', 'Home'], ['agents', 'Agents'], ['chat', 'Comms'], ['work', 'Work'], ['schedule', 'Automations'], ['library', 'Library'], ['knowledge', 'Knowledge'], ['settings', 'Settings']];
+  var TABS = [['home', 'Home'], ['agents', 'Agents'], ['chat', 'Chat'], ['work', 'Work'], ['schedule', 'Automations'], ['library', 'Library'], ['knowledge', 'Knowledge'], ['settings', 'Settings']];
   function openPanel() {
     if (S.panel) return;
     var panel = el('div', 'olv-panel');

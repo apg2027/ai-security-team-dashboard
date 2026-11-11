@@ -133,7 +133,7 @@ def run():
             assert tiles.count() == 6
             assert [tiles.nth(i).get_attribute("data-launch") for i in range(6)] == ["gmail", "kanban", "tools", "azuresecurity", "comms", "github"]
             assert [tiles.nth(i).locator(".home-launch-name").text_content() for i in range(6)] == [
-                "Security Team Inbox", "Kanban Board", "Security Tools", "Azure Security Monitoring", "Comms Channels", "GitHub"]
+                "Security Team Inbox", "Kanban Board", "Security Tools", "Azure Security Monitoring", "Channels", "GitHub"]
             assert tiles.nth(5).get_attribute("href") == "https://github.com/" and page.evaluate("ScylaxLinks.classify('https://github.com/')") is None
             page.wait_for_function("document.getElementById('home-launch-mail').textContent === '7'")
             assert page.locator('[data-launch="gmail"]').get_attribute("aria-label") == "Security Team Inbox, 7 unread"

@@ -153,14 +153,14 @@
     if (!keepError) archiveState.error = "";
     renderCrewArchive();
     fetch("/api/crew/archive", { cache: "no-store" }).then(function (response) {
-      return response.json().then(function (data) { if (!response.ok) throw new Error(data.error || "Crew archive could not be loaded"); return data; });
+      return response.json().then(function (data) { if (!response.ok) throw new Error(data.error || "Agent archive could not be loaded"); return data; });
     }).then(function (data) {
       archiveState.agents = Array.isArray(data.agents) ? data.agents : [];
       archiveState.archived = Array.isArray(data.archived) ? data.archived : [];
       archiveState.selected = {};
       archiveState.loaded = true;
     }).catch(function (error) {
-      archiveState.error = error.message || "Crew archive could not be loaded";
+      archiveState.error = error.message || "Agent archive could not be loaded";
     }).finally(function () {
       archiveState.loading = false;
       renderCrewArchive();

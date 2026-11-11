@@ -1,6 +1,6 @@
 /* Specialist agents panel on the Agents page, and the Create a specialist dialog.
 
-   The list is every crew member after the core four, straight from /api/state (script.js calls
+   The list is every agent after the core four, straight from /api/state (script.js calls
    window.onCrewState after each update). Creating posts to /api/crew/create, which runs Hermes'
    own create_profile; the new agent then arrives in the next state update like any other. */
 (function () {
@@ -42,7 +42,7 @@
     });
     $("cr-total").textContent = spec.length + (spec.length === 1 ? " specialist" : " specialists");
     if (!spec.length) {
-      list.innerHTML = '<li class="cr-empty">No specialists yet. Create one to give the crew a new skill.</li>';
+      list.innerHTML = '<li class="cr-empty">No specialists yet. Create one to give the team a new skill.</li>';
       return;
     }
     if (!shown.length) {

@@ -112,7 +112,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
             </svg>x</span>
             <span class="brand-descriptor">Security operations</span>
           </div>
-          <div class="hud-mono brand-sub" data-live="brand-sub">Mission Control</div>
+          <div class="hud-mono brand-sub" data-live="brand-sub">Security operations</div>
         </div>
       </div>
 
@@ -141,7 +141,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         </button>
         <button type="button" class="nav-tab" data-nav="chat">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
-          Comms
+          Chat
         </button>
         <button type="button" class="nav-tab" data-nav="work">
           <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M8 7v9M12 7v5M16 7v7"/></svg>
@@ -201,7 +201,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         </div>
         <div class="status-divider"></div>
         <div class="status-block">
-          <span class="hud-mono status-label">Uplink</span>
+          <span class="hud-mono status-label">Gateway</span>
           <span class="uplink" role="status" aria-live="polite" aria-atomic="true" aria-label="Checking gateway status">
             <span class="uplink-dot" aria-hidden="true"><span class="ping"></span><span class="core"></span></span>
             <span class="hud-mono uplink-text" data-live="uplink">connecting</span>
@@ -215,8 +215,8 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
       <section class="view" data-view="home">
       <div class="page home-page">
         <header class="home-heading">
-          <div><p class="home-eyebrow" id="home-date">YOUR DAY, IN FOCUS</p><h1 id="home-greeting">Your day, in focus.</h1><p id="home-brief">Connecting your day and your crew.</p></div>
-          <div class="home-heading-actions"><button type="button" class="home-review-button" id="home-review-button" aria-haspopup="dialog" aria-controls="approval-center">Reviews <span id="home-review-count" hidden></span></button><span id="home-updated" role="status">Loading your overview…</span><button type="button" class="home-icon-button" id="home-refresh" aria-label="Refresh Home overview">↻</button><button type="button" class="home-primary" data-home-action="capture">＋ Capture a task</button></div>
+          <div><p class="home-eyebrow" id="home-date">YOUR DAY, IN FOCUS</p><h1 id="home-greeting">Your day, in focus.</h1><p id="home-brief">Connecting your day and your team.</p></div>
+          <div class="home-heading-actions"><button type="button" class="home-review-button" id="home-review-button" aria-haspopup="dialog" aria-controls="approval-center">Approvals <span id="home-review-count" hidden></span></button><span id="home-updated" role="status">Loading your overview…</span><button type="button" class="home-icon-button" id="home-refresh" aria-label="Refresh Home overview">↻</button><button type="button" class="home-primary" data-home-action="capture">＋ Capture a task</button></div>
         </header>
         <!-- Sub-pages (shell.js). Calm layout only: the immersive Home keeps everything on one page. -->
         <nav class="subnav" data-subnav="home" data-subnav-calm role="tablist" aria-label="Home sections">
@@ -224,7 +224,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <button type="button" role="tab" data-sub="today" aria-selected="false">Today</button>
           <button type="button" role="tab" data-sub="workstreams" aria-selected="false">Workstreams</button>
         </nav>
-        <nav class="home-launch" data-sub-panel="overview" aria-label="Open your apps"><a class="home-launch-item" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="gmail"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7.5 8.5 6 8.5-6"/></svg></span><span class="home-launch-name">Security Team Inbox</span><span class="home-launch-count" id="home-launch-mail" hidden></span></a><button type="button" class="home-launch-item" data-home-view="work" data-launch="kanban"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M8 7v9M12 7v5M16 7v7"/></svg></span><span class="home-launch-name">Kanban Board</span><span class="home-launch-count" id="home-launch-kanban" hidden></span></button><div class="home-launch-group" data-launch-group="tools"><button type="button" class="home-launch-item home-launch-trigger" data-launch="tools" aria-haspopup="menu" aria-expanded="false" aria-controls="home-menu-tools"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><span class="home-launch-name">Security Tools</span><svg class="home-launch-caret" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="home-launch-menu" id="home-menu-tools" role="menu" aria-label="DevSecOps Tools" hidden><p class="home-launch-menu-title">DevSecOps Tools</p><a role="menuitem" class="home-launch-menu-item" href="https://app.wiz.io/" target="_blank" rel="noopener noreferrer" data-launch="wiz"><span>Wiz</span><span aria-hidden="true">↗</span></a><a role="menuitem" class="home-launch-menu-item" href="https://web.analysiscenter.veracode.com/" target="_blank" rel="noopener noreferrer" data-launch="veracode"><span>Veracode</span><span aria-hidden="true">↗</span></a></div></div><a class="home-launch-item" href="https://portal.azure.com/#view/Microsoft_Azure_Security/SecurityMenuBlade/~/0" target="_blank" rel="noopener noreferrer" data-launch="azuresecurity"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.6 2.9 8.1 7 10 4.1-1.9 7-5.4 7-10V6z"/><path d="M8.5 12h2l1.3-2.6 1.8 5.2 1.2-2.6h1.2"/></svg></span><span class="home-launch-name">Azure Security Monitoring</span></a><div class="home-launch-group" data-launch-group="comms"><button type="button" class="home-launch-item home-launch-trigger" data-launch="comms" aria-haspopup="menu" aria-expanded="false" aria-controls="home-menu-comms"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></span><span class="home-launch-name">Comms Channels</span><svg class="home-launch-caret" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="home-launch-menu" id="home-menu-comms" role="menu" aria-label="Open a channel" hidden><p class="home-launch-menu-title">Open a channel</p><a role="menuitem" class="home-launch-menu-item" href="https://web.telegram.org/a/" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="telegram"><span>Telegram</span><span aria-hidden="true">↗</span></a><a role="menuitem" class="home-launch-menu-item" href="https://discord.com/app" target="_blank" rel="noopener noreferrer" data-launch="discord"><span>Discord</span><span aria-hidden="true">↗</span></a><a role="menuitem" class="home-launch-menu-item" href="https://teams.microsoft.com/" target="_blank" rel="noopener noreferrer" data-launch="teams"><span>Teams</span><span aria-hidden="true">↗</span></a><a role="menuitem" class="home-launch-menu-item" href="https://app.slack.com/" target="_blank" rel="noopener noreferrer" data-launch="slack"><span>Slack</span><span aria-hidden="true">↗</span></a></div></div><a class="home-launch-item" href="https://github.com/" target="_blank" rel="noopener noreferrer" data-launch="github"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 3.5-11 7.8"/></svg></span><span class="home-launch-name">GitHub</span></a></nav>
+        <nav class="home-launch" data-sub-panel="overview" aria-label="Open your apps"><a class="home-launch-item" href="https://mail.google.com/mail/u/0/#inbox" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="gmail"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7.5 8.5 6 8.5-6"/></svg></span><span class="home-launch-name">Security Team Inbox</span><span class="home-launch-count" id="home-launch-mail" hidden></span></a><button type="button" class="home-launch-item" data-home-view="work" data-launch="kanban"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M8 7v9M12 7v5M16 7v7"/></svg></span><span class="home-launch-name">Kanban Board</span><span class="home-launch-count" id="home-launch-kanban" hidden></span></button><div class="home-launch-group" data-launch-group="tools"><button type="button" class="home-launch-item home-launch-trigger" data-launch="tools" aria-haspopup="menu" aria-expanded="false" aria-controls="home-menu-tools"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></span><span class="home-launch-name">Security Tools</span><svg class="home-launch-caret" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="home-launch-menu" id="home-menu-tools" role="menu" aria-label="DevSecOps Tools" hidden><p class="home-launch-menu-title">DevSecOps Tools</p><a role="menuitem" class="home-launch-menu-item" href="https://app.wiz.io/" target="_blank" rel="noopener noreferrer" data-launch="wiz"><span>Wiz</span><span aria-hidden="true">↗</span></a><a role="menuitem" class="home-launch-menu-item" href="https://web.analysiscenter.veracode.com/" target="_blank" rel="noopener noreferrer" data-launch="veracode"><span>Veracode</span><span aria-hidden="true">↗</span></a></div></div><a class="home-launch-item" href="https://portal.azure.com/#view/Microsoft_Azure_Security/SecurityMenuBlade/~/0" target="_blank" rel="noopener noreferrer" data-launch="azuresecurity"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.6 2.9 8.1 7 10 4.1-1.9 7-5.4 7-10V6z"/><path d="M8.5 12h2l1.3-2.6 1.8 5.2 1.2-2.6h1.2"/></svg></span><span class="home-launch-name">Azure Security Monitoring</span></a><div class="home-launch-group" data-launch-group="comms"><button type="button" class="home-launch-item home-launch-trigger" data-launch="comms" aria-haspopup="menu" aria-expanded="false" aria-controls="home-menu-comms"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg></span><span class="home-launch-name">Channels</span><svg class="home-launch-caret" aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="home-launch-menu" id="home-menu-comms" role="menu" aria-label="Open a channel" hidden><p class="home-launch-menu-title">Open a channel</p><a role="menuitem" class="home-launch-menu-item" href="https://web.telegram.org/a/" target="_blank" rel="noopener noreferrer" data-link-tile data-launch="telegram"><span>Telegram</span><span aria-hidden="true">↗</span></a><a role="menuitem" class="home-launch-menu-item" href="https://discord.com/app" target="_blank" rel="noopener noreferrer" data-launch="discord"><span>Discord</span><span aria-hidden="true">↗</span></a><a role="menuitem" class="home-launch-menu-item" href="https://teams.microsoft.com/" target="_blank" rel="noopener noreferrer" data-launch="teams"><span>Teams</span><span aria-hidden="true">↗</span></a><a role="menuitem" class="home-launch-menu-item" href="https://app.slack.com/" target="_blank" rel="noopener noreferrer" data-launch="slack"><span>Slack</span><span aria-hidden="true">↗</span></a></div></div><a class="home-launch-item" href="https://github.com/" target="_blank" rel="noopener noreferrer" data-launch="github"><span class="home-launch-glyph" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 3.5-11 7.8"/></svg></span><span class="home-launch-name">GitHub</span></a></nav>
         <div class="grid home-grid">
           <aside class="home-day" data-sub-panel="today" aria-label="Your day">
             <p class="home-zone" aria-hidden="true"><span>Today</span></p>
@@ -346,7 +346,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
 
               </div>
 
-              <!-- The rest of the crew, ringed around whoever is in the globe. -->
+              <!-- The rest of the team, ringed around whoever is in the globe. -->
               <div class="home-crew" id="home-crew"></div>
 
               <!-- The concept switch lived here until 2026-08-01. The portrait won, so the
@@ -381,7 +381,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                  to latch, tap again when you are done, or hold it walkie-talkie style. The
                  browser does the listening (SpeechRecognition) and this server does the speaking.
                  Needs a secure context: fine on an HTTPS url or localhost, NOT on plain http. -->
-            <!-- The rest of the crew. Clicking one puts that agent IN the globe and points
+            <!-- The rest of the team. Clicking one puts that agent IN the globe and points
                  the microphone at them - the home page stops being a Scylax-only line. -->
             <!-- Greeting card, centred ON the globe. Same shape as the toasts, to match
                  the toast language; placed over the portrait rather than under it so the
@@ -391,7 +391,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <span class="globe-greet-text" id="globe-greet-text"></span>
             </div>
 
-            <!-- The conversation microphone rises here, under the globe, as the crew ring drops
+            <!-- The conversation microphone rises here, under the globe, as the team ring drops
                  away. The slot keeps its height either way, so the swap costs no layout shift. -->
             <div class="crew-slot">
               <div class="convo-dock" id="convo-dock">
@@ -415,7 +415,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
             </div>
 
             <div class="voice-slot" id="voice-slot">
-              <!-- Starts EMPTY. The instruction was obvious and it crowded the crew faces
+              <!-- Starts EMPTY. The instruction was obvious and it crowded the team faces
                    (it crowded out the faces). This element still carries the live
                    states - listening, thinking, cancelled, did-not-catch-that - which are not
                    obvious and are the only feedback that a turn is actually running. -->
@@ -458,7 +458,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
             </div>
 
             <!-- Agents as a status list (the calm layout; the immersive backdrop keeps the globe
-                 and crew ring). script.js fills it from the crew and the Work board. -->
+                 and crew ring). script.js fills it from the team and the Work board. -->
             <section class="home-agents" aria-labelledby="home-agents-title">
               <header class="home-agents-head"><h2 id="home-agents-title">Your team</h2><span class="home-agents-count" id="home-agents-count"></span><button type="button" class="home-text-button" data-home-view="agents">All agents ↗</button></header>
               <ul class="home-agents-list" id="home-agents"></ul>
@@ -489,7 +489,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
             <aside class="home-attention" aria-labelledby="home-attention-title">
               <p class="home-zone" aria-hidden="true"><span>Act</span></p>
               <section class="home-section"><header class="home-section-head"><div><span class="home-eyebrow">A LITTLE INPUT, A LOT OF PROGRESS</span><h2 id="home-attention-title">Needs your attention</h2></div><span class="home-count" id="home-attention-count">—</span></header><div id="home-attention"><p class="home-empty">Checking for reviews and blockers…</p></div></section>
-              <section class="home-section home-shortcuts"><span class="home-eyebrow">A GOOD PLACE TO START</span><button type="button" data-home-action="brief"><span>Brief me on today</span><span aria-hidden="true">↗</span></button><button type="button" data-home-action="prepare"><span>Prepare my next meeting</span><span aria-hidden="true">↗</span></button><button type="button" data-home-view="agents"><span>Check in with the crew</span><span aria-hidden="true">↗</span></button><button type="button" data-team-intro><span>Meet your security team (1 min)</span><span aria-hidden="true">▶</span></button></section>
+              <section class="home-section home-shortcuts"><span class="home-eyebrow">A GOOD PLACE TO START</span><button type="button" data-home-action="brief"><span>Brief me on today</span><span aria-hidden="true">↗</span></button><button type="button" data-home-action="prepare"><span>Prepare my next meeting</span><span aria-hidden="true">↗</span></button><button type="button" data-home-view="agents"><span>Check in with the team</span><span aria-hidden="true">↗</span></button><button type="button" data-team-intro><span>Meet your security team (1 min)</span><span aria-hidden="true">▶</span></button></section>
             </aside>
           </div>
         </div>
@@ -567,7 +567,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                 <p id="city3d-transfer">Live agent presence will appear here.</p>
               </div>
               <aside id="city3d-detail" aria-live="polite">
-                <small>Select a desk</small><h3>Scylax crew</h3>
+                <small>Select a desk</small><h3>Scylax team</h3>
                 <p>Choose an agent in the office to see their current status.</p><b></b>
               </aside>
             </div>
@@ -575,7 +575,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         </section>
 
         <section class="agent-overview" data-sub-panel="overview" aria-labelledby="agent-overview-title">
-          <h2 id="agent-overview-title">Crew overview</h2>
+          <h2 id="agent-overview-title">Team overview</h2>
           <div class="agent-overview-grid">
             <section class="hud-panel panel">
               <span class="tick tl"></span><span class="tick tr"></span><span class="tick bl"></span><span class="tick br"></span>
@@ -583,7 +583,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                 <span class="panel-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg></span>
                 <div>
                   <div class="panel-title">Agent Statistics</div>
-                  <div class="panel-sub">Share of crew activity</div>
+                  <div class="panel-sub">Share of team activity</div>
                 </div>
               </div>
               <div class="figure-row">
@@ -620,7 +620,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                 <span class="panel-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
                 <div>
                   <div class="panel-title">Distribution</div>
-                  <div class="panel-sub">Work across the crew</div>
+                  <div class="panel-sub">Work across the team</div>
                 </div>
               </div>
               <div class="cells">
@@ -679,7 +679,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <div class="panel-head">
                 <span class="panel-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01M2.29 9.62a10 10 0 1 0 19.02-1.27"/><path d="M16.24 7.76a6 6 0 1 0-8.01 8.91"/><path d="M12 18h.01M17.99 11.66a6 6 0 0 1-2.22 5.01"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg></span>
                 <div>
-                  <div class="panel-title">Crew Activity</div>
+                  <div class="panel-title">Team activity</div>
                   <div class="panel-sub">Events per hour · last 13 hours</div>
                 </div>
               </div>
@@ -714,7 +714,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                 <span class="panel-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg></span>
                 <div>
                   <div class="panel-title">Token Usage</div>
-                  <div class="panel-sub">Everything the crew has consumed</div>
+                  <div class="panel-sub">Everything the team has consumed</div>
                 </div>
               </div>
               <div class="figure-row" style="margin-bottom: 10px; gap: 8px;">
@@ -740,8 +740,8 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <div class="panel-head">
                 <span class="panel-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg></span>
                 <div>
-                  <div class="panel-title">Active Missions</div>
-                  <div class="panel-sub">Live crew feed</div>
+                  <div class="panel-title">Active work</div>
+                  <div class="panel-sub">Live team feed</div>
                 </div>
               </div>
               <div class="missions-head">
@@ -753,7 +753,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           </div>
         </section>
 
-        <!-- The crew as an orbital system, with a dossier for whoever is selected. This
+        <!-- The team as an orbital system, with a dossier for whoever is selected. This
              replaced a four-card grid: same real data, but it is ours rather than the
              layout every agent dashboard ships. -->
         <div class="orbit-wrap" data-sub-panel="profiles">
@@ -771,7 +771,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         <section class="hud-panel cr-panel" id="cr-panel" data-sub-panel="team" >
           <span class="tick tl"></span><span class="tick tr"></span><span class="tick bl"></span><span class="tick br"></span>
           <div class="cr-head">
-            <div><span class="cr-eyebrow">Crew</span><h2 class="cr-title">Specialist agents</h2></div>
+            <div><span class="cr-eyebrow">Team</span><h2 class="cr-title">Specialist agents</h2></div>
             <span class="cr-total" id="cr-total"></span>
           </div>
           <div class="cr-note" id="cr-note" role="status" hidden><p id="cr-note-text"></p><button type="button" class="cr-note-x" id="cr-note-x" aria-label="Dismiss">×</button></div>
@@ -821,7 +821,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         </section>
 
         <!-- LIVE MACHINE FEED. Moved here when the Operations tab was folded away: what the
-             crew is doing right now belongs on the page about the crew. .ops-feed carries the
+             crew is doing right now belongs on the page about the team. .ops-feed carries the
              layout the old page had, minus its full-height trick - see styles.css. -->
         <div class="ops-feed" data-sub-panel="activity">
           <div class="meter-label ops-feed-h">Live machine feed</div>
@@ -841,12 +841,12 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
       <section class="view" data-view="chat" hidden>
       <div class="page-shell">
         <div class="page-kicker"><span>Direct Line · Real Agent Turns</span></div>
-        <h1 class="page-title">Comms</h1>
+        <h1 class="page-title">Chat</h1>
         <!-- Three columns, messenger-shaped: who you can talk to, the conversation, and who
              you are talking to. The middle column is the only one that scrolls. -->
         <div class="comms-shell">
 
-          <!-- ---- left rail: the crew ---- -->
+          <!-- ---- left rail: the team ---- -->
           <aside class="comms-rail">
             <div class="comms-brand">
               <span class="comms-logo">
@@ -855,8 +855,8 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                 </svg>
               </span>
               <div>
-                <div class="comms-brand-name">Comms</div>
-                <div class="comms-brand-sub">Mission Control</div>
+                <div class="comms-brand-name">Chat</div>
+                <div class="comms-brand-sub">Talk to your agents</div>
               </div>
             </div>
             <div class="comms-roster" id="chat-roster"><!-- built by script.js --></div>
@@ -870,7 +870,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               </div>
               <button type="button" class="comms-home" data-comms-home>
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
-                Mission Control
+                Home
               </button>
             </div>
           </aside>
@@ -884,7 +884,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                   <span class="comms-head-name" id="chat-who">&mdash;</span>
                   <span class="comms-pill" id="chat-state">idle</span>
                 </div>
-                <div class="comms-head-sub" id="chat-sub">select a crew member</div>
+                <div class="comms-head-sub" id="chat-sub">select an agent</div>
               </div>
               <div class="comms-head-actions">
                 <button type="button" class="comms-icon-btn" id="comms-search-btn" title="Search this conversation">
@@ -929,7 +929,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <header class="wk-head">
             <div class="wk-head-text">
               <h1 class="page-title">Work</h1>
-              <p class="wk-lede" id="work-summary">Everything your crew is doing, waiting on, or has finished.</p>
+              <p class="wk-lede" id="work-summary">Everything your team is doing, waiting on, or has finished.</p>
             </div>
             <div class="wk-head-actions">
               <button type="button" class="wk-btn wk-icon" id="work-refresh" aria-label="Refresh board" title="Refresh board">↻</button>
@@ -990,7 +990,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           </header>
           <div class="wk-tabs" role="tablist">
             <button type="button" role="tab" class="wk-tab" data-kind="task" aria-selected="true"><b>Task</b><small>One job for one agent</small></button>
-            <button type="button" role="tab" class="wk-tab" data-kind="mission" aria-selected="false"><b>Mission</b><small>One or more agents work it, Scylax checks and sums up</small></button>
+            <button type="button" role="tab" class="wk-tab" data-kind="mission" aria-selected="false"><b>Multi-agent task</b><small>One or more agents work it, Scylax checks and sums up</small></button>
           </div>
           <form id="work-task-form" class="wk-form" data-pane="task">
             <input type="hidden" name="triage" id="work-task-triage" value="">
@@ -1159,7 +1159,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
       </section>
       <section class="view" data-view="schedule" hidden>
       <div class="page-shell">
-        <div class="page-kicker"><span>Standing Orders &middot; Created by the crew</span></div>
+        <div class="page-kicker"><span>Standing Orders &middot; Created by the team</span></div>
         <h1 class="page-title">Automations</h1>
         <form id="work-automation-form" class="work-automation"><input name="name" placeholder="Automation name" required maxlength="120"><input name="schedule" placeholder="Schedule, e.g. every 2h" required maxlength="100"><input name="prompt" placeholder="What should Hermes do?" required maxlength="4000"><button>Create automation</button></form>
         <p class="work-automation-status" role="status" aria-live="polite"></p>
@@ -1168,7 +1168,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
       </div>
       </section>
 
-      <!-- LIBRARY. Every long-form document the crew has written. Agents are told in their
+      <!-- LIBRARY. Every long-form document the team has written. Agents are told in their
            MEMORY.md to save anything over ~15 lines here as formatted markdown, so research
            and reports survive instead of scrolling away in chat. -->
       <section class="view" data-view="library" hidden>
@@ -1186,7 +1186,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               </span>
               <div>
                 <div class="lib-brand-name">Library</div>
-                <div class="lib-brand-sub">Everything the crew writes</div>
+                <div class="lib-brand-sub">Everything the team writes</div>
               </div>
             </div>
 
@@ -1207,7 +1207,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
 
           <div class="lib-main">
             <header class="lib-crumbs">
-              <button type="button" class="lib-crumb-home" data-comms-home title="Mission Control">
+              <button type="button" class="lib-crumb-home" data-comms-home title="Home">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
               </button>
               <span class="lib-crumb-sep">/</span>
@@ -1235,7 +1235,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
       <!-- KNOWLEDGE. The connected Obsidian vault (Settings > Connections) as a galaxy of notes
            joined by their [[links]], with a reader. Read-only: agents change notes through the
            approval-gated Obsidian connection, never from this page. -->
-      <!-- SPATIAL MODE. Hand tracking and a 3D stage for the crew, missions and documents, ported from
+      <!-- SPATIAL MODE. Hand tracking and a 3D stage for the team, missions and documents, ported from
            Alfred. Empty until opened: /spatial/loader.js fetches the stage and mounts it here. -->
       <section class="view" data-view="spatial" hidden>
         <div class="page-shell"><div class="spx-host"></div></div>
@@ -1248,7 +1248,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <h1 class="page-title">Knowledge</h1>
           <p class="kn-stats" id="kn-stats" role="status" aria-live="polite"></p>
           <div class="kn-modes" role="tablist" aria-label="Knowledge view">
-            <button type="button" role="tab" id="kn-mode-galaxy" aria-selected="true" aria-controls="kn-galaxy" data-kn-mode="galaxy">Galaxy</button>
+            <button type="button" role="tab" id="kn-mode-galaxy" aria-selected="true" aria-controls="kn-galaxy" data-kn-mode="galaxy">Graph</button>
             <button type="button" role="tab" id="kn-mode-reader" aria-selected="false" aria-controls="kn-reader" data-kn-mode="reader">Reader</button>
           </div>
           <button type="button" class="kn-btn" id="kn-refresh" title="Read the vault again">Refresh</button>
@@ -1271,7 +1271,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                 <label class="kn-ghosts"><input type="checkbox" id="kn-ghosts"> Unwritten notes</label>
                 <button type="button" id="kn-zoom-in" aria-label="Zoom in">+</button>
                 <button type="button" id="kn-zoom-out" aria-label="Zoom out">&minus;</button>
-                <button type="button" id="kn-fit" aria-label="Fit the galaxy to the view">Fit</button>
+                <button type="button" id="kn-fit" aria-label="Fit the graph to the view">Fit</button>
               </div>
             </div>
             <article class="lib-reader kn-reader" id="kn-reader" role="tabpanel" aria-labelledby="kn-mode-reader" hidden></article>
@@ -1312,14 +1312,14 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         <div class="set-body">
           <nav class="set-rail" aria-label="Settings sections">
             <button type="button" class="set-rail-item" data-set="appearance"><span class="set-rail-top"><span class="set-rail-glyph">◐</span>Appearance</span><span class="set-rail-note">Mode, accent and text size</span></button>
-            <button type="button" class="set-rail-item" data-set="models"><span class="set-rail-top"><span class="set-rail-glyph">◈</span>Agent models</span><span class="set-rail-note">What the crew thinks with</span></button>
+            <button type="button" class="set-rail-item" data-set="models"><span class="set-rail-top"><span class="set-rail-glyph">◈</span>Agent models</span><span class="set-rail-note">What the team thinks with</span></button>
             <button type="button" class="set-rail-item" data-set="jev"><span class="set-rail-top"><span class="set-rail-glyph">⇄</span>Jev routing</span><span class="set-rail-note">Key, model pair and routing status</span></button>
-            <button type="button" class="set-rail-item" data-set="voice"><span class="set-rail-top"><span class="set-rail-glyph">◍</span>Voice</span><span class="set-rail-note">How the crew listens and speaks</span></button>
+            <button type="button" class="set-rail-item" data-set="voice"><span class="set-rail-top"><span class="set-rail-glyph">◍</span>Voice</span><span class="set-rail-note">How the team listens and speaks</span></button>
             <button type="button" class="set-rail-item" data-set="integrations"><span class="set-rail-top"><span class="set-rail-glyph">⊕</span>Integrations</span><span class="set-rail-note">What Scylax can reach</span></button>
             <button type="button" class="set-rail-item" data-set="links"><span class="set-rail-top"><span class="set-rail-glyph">↗</span>Open links</span><span class="set-rail-note">App or browser, per device</span></button>
             <button type="button" class="set-rail-item" data-set="motion"><span class="set-rail-top"><span class="set-rail-glyph">≈</span>Motion</span><span class="set-rail-note">What moves, and what stays still</span></button>
             <button type="button" class="set-rail-item" data-set="workspace"><span class="set-rail-top"><span class="set-rail-glyph">⬡</span>Workspace</span><span class="set-rail-note">Owner and address</span></button>
-            <button type="button" class="set-rail-item" data-set="crew-archive"><span class="set-rail-top"><span class="set-rail-glyph">↺</span>Crew archive</span><span class="set-rail-note">Archive, restore and retention</span></button>
+            <button type="button" class="set-rail-item" data-set="crew-archive"><span class="set-rail-top"><span class="set-rail-glyph">↺</span>Agent archive</span><span class="set-rail-note">Archive, restore and retention</span></button>
             <button type="button" class="set-rail-item" data-set="data"><span class="set-rail-top"><span class="set-rail-glyph">⇣</span>Data and reset</span><span class="set-rail-note">Start this device over</span></button>
           </nav>
 
@@ -1353,7 +1353,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                 <div class="set-preview" id="set-preview">
                   <div class="set-preview-card">
                     <span class="set-preview-kicker">Atlas · Chief of staff</span>
-                    <span class="set-preview-line">Routing 3 requests to the crew</span>
+                    <span class="set-preview-line">Routing 3 requests to the team</span>
                     <span class="set-preview-track"><i></i></span>
                     <span class="set-preview-chip">online</span>
                   </div>
@@ -1495,7 +1495,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           </button>
           <button type="button" class="motion-item" data-motion="boot" aria-pressed="false">
             <span class="motion-name">Entrance animation</span>
-            <span class="motion-desc">the crew assembling when the page loads</span>
+            <span class="motion-desc">the team assembling when the page loads</span>
             <span class="motion-state">on</span>
           </button>
         </div>
@@ -1507,14 +1507,14 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
               <dl class="set-rows">
                 <div class="set-row"><dt>Owner</dt><dd><span id="set-ws-owner">—</span><small>Read from the first line of <code>~/.hermes/memories/USER.md</code>. Edit that file to change it.</small></dd></div>
                 <div class="set-row"><dt>Address</dt><dd><span id="set-ws-address">—</span><small id="set-ws-reach"></small></dd></div>
-                <div class="set-row"><dt>Crew</dt><dd><span>Atlas, DEV, RESEARCH, ASSISTANT</span><small>Each agent is its own Hermes profile.</small></dd></div>
+                <div class="set-row"><dt>Agents</dt><dd><span>Atlas, DEV, RESEARCH, ASSISTANT</span><small>Each agent is its own Hermes profile.</small></dd></div>
               </dl>
             </section>
 
             <section class="set-panel" data-set-panel="crew-archive" hidden>
-              <header class="set-panel-head"><h2>Manage your crew.</h2><span class="set-scope">Workspace</span></header>
+              <header class="set-panel-head"><h2>Manage your agents.</h2><span class="set-scope">Workspace</span></header>
               <p class="set-panel-sub">Disable and archive agents to remove them from the active crew and Telegram route. Atlas always stays active. Restore them within 30 days; after that, their saved profiles and conversations are permanently deleted.</p>
-              <div id="crew-archive-root" aria-live="polite"><p class="set-panel-sub">Loading crew…</p></div>
+              <div id="crew-archive-root" aria-live="polite"><p class="set-panel-sub">Loading agents…</p></div>
             </section>
 
             <section class="set-panel" data-set-panel="data" hidden>
@@ -1822,13 +1822,13 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
   </div>
 
   <aside id="conversation-shell" aria-label="Conversation controls">
-    <section id="conversation-popup" class="conversation-popup" data-conversation-panel role="dialog" aria-modal="false" aria-label="Chat with your crew" hidden>
+    <section id="conversation-popup" class="conversation-popup" data-conversation-panel role="dialog" aria-modal="false" aria-label="Chat with your team" hidden>
       <header class="conversation-header"><h2>Chat</h2>
         <select data-conversation-agent aria-label="Chat agent"></select>
         <button type="button" data-conversation-close aria-label="Close chat">Close</button>
       </header>
       <div class="conversation-log" data-conversation-log role="log" aria-label="Conversation" aria-live="polite" aria-relevant="additions text"></div>
-      <form class="conversation-compose"><textarea rows="2" aria-label="Message" placeholder="Message your crew"></textarea><button type="submit" data-conversation-send>Send</button></form>
+      <form class="conversation-compose"><textarea rows="2" aria-label="Message" placeholder="Message your team"></textarea><button type="submit" data-conversation-send>Send</button></form>
     </section>
     <div class="conversation-bar">
       <span class="conversation-status" data-conversation-status role="status" hidden></span>
@@ -1843,7 +1843,7 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
   </dialog>
   <script src="shell.js" defer></script>
   <dialog id="approval-center" aria-labelledby="approval-center-title">
-    <header class="approval-center-head"><div><p class="home-eyebrow">DECISIONS WAITING ON YOU</p><h2 id="approval-center-title">Action reviews</h2><p>Review the exact request before it runs.</p></div><button type="button" data-approval-close aria-label="Close action reviews">Close ×</button></header>
+    <header class="approval-center-head"><div><p class="home-eyebrow">Waiting on you</p><h2 id="approval-center-title">Approvals</h2><p>Review the exact request before it runs.</p></div><button type="button" data-approval-close aria-label="Close action reviews">Close ×</button></header>
     <div class="approval-center-status" data-approval-status role="status" aria-live="polite"></div>
     <div class="approval-center-items" data-approval-items></div>
     <footer class="approval-center-foot"><button type="button" data-approval-refresh>Refresh reviews</button></footer>

@@ -199,7 +199,7 @@
     return AGENT_COLORS[[...String(key)].reduce((sum, c) => sum + c.charCodeAt(0), 0) % AGENT_COLORS.length];
   }
 
-  /* Replaces the roster with the live crew. Returns true only when the crew actually changed. */
+  /* Replaces the roster with the live crew. Returns true only when the team actually changed. */
   function updateDynamicAgents(agentList) {
     if (!Array.isArray(agentList) || !agentList.length) return false;
     const live = {};
@@ -290,7 +290,7 @@
         const head = waiting.status === 'review' ? agent + ' wants a review' : by && by !== waiting.assignee ? `${authorName(by)} parked ${agent}'s step` : agent + ' asks';
         return `<span class="wk-card-blurb is-note"><b>${esc(head)}</b><span>${esc(String(note || 'Open the mission to see what is needed.').slice(0, 220))}</span></span>`;
       })() : ''}
-      <ol class="wk-steps" aria-label="Mission progress: ${doneStages} of 3 steps done">${STAGES.map(([r, l]) => `<li data-state="${stateOf(stepsOf(m, r))}">${l}</li>`).join('')}</ol>
+      <ol class="wk-steps" aria-label="Progress: ${doneStages} of 3 steps done">${STAGES.map(([r, l]) => `<li data-state="${stateOf(stepsOf(m, r))}">${l}</li>`).join('')}</ol>
       <span class="wk-card-foot"><span class="wk-avatars">${leads.map(p => avatar(p, 'wk-avatar', AGENTS[p]?.name || p)).join('')}<span>${esc(leads.map(p => AGENTS[p]?.name || p).join(' + '))}</span></span>${waiting ? '<span class="wk-cta">Reply →</span>' : `<span class="wk-time">${doneStages}/3</span>`}</span>
     </button>`;
   }
@@ -822,7 +822,7 @@
     };
     return `
       <header class="wk-sheet-head">
-        <span class="wk-kind">◆ Mission</span><span class="wk-status" data-status="${chip}">${label}</span>
+        <span class="wk-kind">Multi-agent task</span><span class="wk-status" data-status="${chip}">${label}</span>
         <button type="button" class="wk-close" data-close aria-label="Close">×</button>
       </header>
       <h2 id="work-sheet-title" class="wk-sheet-title">${esc(goalLine(m))}</h2>
@@ -843,14 +843,14 @@
           <div class="wk-stage-steps">${steps.map(row).join('') || '<p class="wk-empty">No card for this step.</p>'}</div></li>`;
       }).join('')}</ol>
       <span class="wk-eyebrow">What happened, in order</span>
-      <div id="wk-mission-line" aria-live="polite"><p class="wk-empty">Loading the mission's activity…</p></div>
+      <div id="wk-mission-line" aria-live="polite"><p class="wk-empty">Loading the task's activity…</p></div>
       <footer class="wk-sheet-foot"><code class="wk-id">${esc(m.id)}</code>
         ${anyRunning ? '<span class="wk-hint">An agent is working on this mission right now.</span>' : '<button type="button" class="wk-btn wk-danger" data-act="archive-mission">Archive mission</button>'}</footer>`;
   }
 
   function openMissionSheet(id) {
     const m = missionOf(id);
-    if (!m) { say('This mission is no longer on the board.', 'error'); return; }
+    if (!m) { say('This task is no longer on the board.', 'error'); return; }
     const same = openMission === id && sheet.open;
     openMission = id; openId = null;
     sheetBody.innerHTML = missionHTML(m);
@@ -880,7 +880,7 @@
     try {
       const r = await fetch(`/api/work/mission?id=${encodeURIComponent(id)}&board=${encodeURIComponent(currentBoard)}`, { cache: 'no-store' });
       const d = await r.json();
-      if (!r.ok) throw Error(d.error || 'Could not read the mission activity');
+      if (!r.ok) throw Error(d.error || 'Could not read the task activity');
       const shape = x => JSON.stringify((x?.entries || []).map(e => [e.kind, e.card, e.state]));
       const before = missionLineCache.get(id);
       missionLineCache.set(id, d);
@@ -1268,7 +1268,7 @@
     picker(composer.querySelector('[data-pick="workers"]'), 'workers', [defaultLead()], false, true);
     missionHint();
   }
-  /* The crew can arrive while the dialog is open: redraw the choices and keep what was already ticked. */
+  /* The team can arrive while the dialog is open: redraw the choices and keep what was already ticked. */
   function syncPickers() {
     if (!composer.open) return;
     const ticked = name => [...composer.querySelectorAll(`[name="${name}"]:checked`)].map(i => i.value).filter(isLive);
@@ -1284,7 +1284,7 @@
       ? `${who}, then Atlas checks it and writes the final answer. Hermes starts it within about a minute.` : who + '.';
   }
   missionForm.addEventListener('change', missionHint);
-  /* /api/state is fast and already streaming; /api/work can take half a minute, so it must not be what fills the crew. */
+  /* /api/state is fast and already streaming; /api/work can take half a minute, so it must not be what fills the team. */
   updateDynamicAgents(window.ScylaxState?.crew);
   window.addEventListener('scylax:state', event => {
     if (updateDynamicAgents(event.detail?.crew)) { syncPickers(); render(); }

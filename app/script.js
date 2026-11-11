@@ -48,10 +48,10 @@ window.AV = function (k) {
 /* ---------- 1. Live data ----------
    Every number in this HUD comes from /api/state on this server, which reads the
    real Hermes databases on this box. There is no demo data anywhere in this file.
-   When the crew has done nothing, panels show zero rather than an invented curve. */
+   When the team has done nothing, panels show zero rather than an invented curve. */
 let STATE = null;
 let CREW = [];
-let EVENTS = ["\u203a Connecting to Mission Control"];
+let EVENTS = ["\u203a Connecting"];
 let OPS = [];
 let HOURLY = [];
 
@@ -140,7 +140,7 @@ const rise = (delay) =>
   (FIRST_PAINT && !NO_SSE) ? `animation: stagger-up 0.5s ease-out ${delay}s both` : "";
 
 const ACCENTS = ["#FFB84D", "#72D7FF", "#D5B37B", "#9BD4FF"];
-/* The crew's own portrait rather than a glyph. The image fills whatever tile it is dropped
+/* The team's own portrait rather than a glyph. The image fills whatever tile it is dropped
    into; if a portrait is missing the onerror hands the tile back to the icon it used to show,
    so an agent without a picture still looks deliberate. */
 function avatarHTML(key, fallback, size) {
@@ -273,7 +273,7 @@ setInterval(() => { tick++; updateWaves(); }, 500);
 updateWaves();
 
 /* ---------- 5. Token readout (real) ----------
-   Was Math.random(). Now the crew's real total token count. Over a million it
+   Was Math.random(). Now the team's real total token count. Over a million it
    switches to thousands and says so in the label, rather than truncating. */
 function renderDigits(tokens) {
   const el = document.getElementById("digits");
@@ -717,7 +717,7 @@ function icon(name, size = 16, style = "") {
 
 /* Activity heatmap: hour-of-day across, one row per agent, last 7 days, local time.
    A grid reads far better than a flat strip, because you can see WHO is busy WHEN. sqrt scaling so a single event still glows, and a zero cell
-   stays dark: this is a literal picture of when the crew works, never filler.
+   stays dark: this is a literal picture of when the team works, never filler.
    Also fills the real summary line under the page title. */
 const HEAT_BASE = "rgba(6,11,20,0.92)";
 
@@ -829,7 +829,7 @@ function renderOps() {
     </div>`).join("");
 }
 
-/* ---------- 13. Agent roster: the crew as an orbital system ----------
+/* ---------- 13. Agent roster: the team as an orbital system ----------
    Scylax is the core; each specialist rides its own ring with sweep = share of crew
    activity, a faint track behind it, and a marker at the hour it last worked. Selecting
    an agent fills the dossier beside it. Chosen over a card grid after building three
@@ -972,7 +972,7 @@ function renderSchedule() {
     if (!CRON.length) {
       host.innerHTML = `<div class="cron-empty">
         No standing orders yet.<br><br>
-        This page fills up when you ask a crew member for something recurring — for example
+        This page fills up when you ask an agent for something recurring — for example
         <em>"summarise my unread mail every morning at 8"</em>. The agent creates the job and it
         appears here, where you can pause or remove it.</div>`;
       return;
@@ -1092,7 +1092,7 @@ document.addEventListener("click", function (e) {
     .catch(() => { toast("that action did not reach the server", "bad"); renderSchedule(); });
 });
 
-/* ---------- Library: what the crew has written ----------
+/* ---------- Library: what the team has written ----------
    Agents save long-form work as markdown under content/<agent>/. This lists the shelves and
    renders a chosen document. The markdown renderer below is deliberately small — headings,
    emphasis, lists, tables, quotes, code and links — because that is exactly the subset the
@@ -1202,7 +1202,7 @@ function renderLibrary() {
       const reader = document.getElementById("lib-doc");
       if (reader) reader.innerHTML = `<div class="lib-empty">
         <strong style="color:#fff">Nothing on the shelves yet.</strong><br><br>
-        Your crew is told, in their memory, to save anything long-form &mdash; a report, a plan,
+        Your team is told, in their memory, to save anything long-form &mdash; a report, a plan,
         a research summary &mdash; here as a formatted document rather than leaving it in chat.
         Ask one of them for a written piece and it will appear.</div>`;
       libClearMeta();
@@ -1528,7 +1528,7 @@ function setHomeAgent(key, { greet = true, alwaysGreet = false } = {}) {
 /* A short greeting in the agent's own voice when you switch to them. The reasoning: a system notice
    like "the globe is now DEV" is nonsense - "Hey, DEV here, what can I do for you?" is
    a person answering. It uses the line under the globe (empty at rest) and clears itself, so
-   it greets without becoming permanent clutter over the crew faces. */
+   it greets without becoming permanent clutter over the team faces. */
 let OWNER_NAME = "";
 let GREET_TIMER = null;
 
@@ -1640,7 +1640,7 @@ function greetAsAgent(key, alwaysGreet = false) {
 let HOME_CREW_SIG = "";
 
 /* Agents on Home as a status list: who is working, who waits on you, who is blocked, and what
-   on. Status comes from the Work board (home.js publishes it), falling back to the crew state. */
+   on. Status comes from the Work board (home.js publishes it), falling back to the team state. */
 const AGENT_STATE = {
   blocked: [0, "Blocked", "blk"], review: [1, "Waiting on you", "wait"],
   running: [2, "Working", "run"], idle: [3, "Idle", "idle"],
@@ -1748,7 +1748,7 @@ function renderHomeCrew() {
   if (!host || !CREW.length) return;
   // The state snapshot lands every 3 seconds and calls this each time. Rebuilding identical
   // markup on that cadence is wasted work, and once these faces animate in it would restart
-  // the animation every 3 seconds - a permanent pulse. Only redraw when the crew or the
+  // the animation every 3 seconds - a permanent pulse. Only redraw when the team or the
   // selection actually differs.
   const sig = CREW.map((c) => c.key).join("|") + "::" + HOME_AGENT;
   if (sig === HOME_CREW_SIG) return;
@@ -2081,7 +2081,7 @@ function globeLive(on) {
   if (g) g.classList.toggle("live", !!on);
 }
 
-/* Swap the crew row for the microphone, and colour the mic by whose turn it is: amber and
+/* Swap the team row for the microphone, and colour the mic by whose turn it is: amber and
    pulsing while it is listening to you, blue and still while the agent is answering. */
 /* ---------- CONVERSATION PANEL ----------
    A circle is the worst shape for prose - every line is a different width, and the old fitter
@@ -2368,7 +2368,7 @@ function vsBeginTurn(keepReply) {
   const demo = new URLSearchParams(location.search).get("vsdemo");
   if (!demo) return;
   VS.open = true;
-  VS.said = "how is the crew doing";
+  VS.said = "how is the team doing";
   VS.reply = demo === "long"
     ? "All four are healthy. Atlas has handled thirty-one events today, mostly your own voice "
     + "turns and the messaging thread. RESEARCH ran five, including the research sweep you asked "
@@ -2377,7 +2377,7 @@ function vsBeginTurn(keepReply) {
     + "two percent and memory at eleven, so the machine is barely breathing. The only thing I "
     + "would flag is that the gateway heartbeat is over an hour old, which is normal for a "
     + "quiet day but worth knowing."
-    : "The crew is quiet: Atlas has run 31 events today, RESEARCH 5, DEV and ASSISTANT one each. "
+    : "The team is quiet: Atlas has run 31 events today, RESEARCH 5, DEV and ASSISTANT one each. "
     + "Nothing has failed.";
   VS.state = "tap the globe to talk again";
   VS.cls = "";
@@ -2503,7 +2503,7 @@ function renderVoiceSettings() {
     foot.textContent = keyed
       ? "the local speech engine is not running - scenario 3 still works, 1 and 2 need it back"
       : (VOICE_CFG && VOICE_CFG.engine_installed === false
-          ? "voice was not installed on this machine, so the crew answers in text - re-run the installer without JMC_NO_VOICE, or add an elevenlabs key for the any-browser scenario"
+          ? "voice was not installed on this machine, so the team answers in text - re-run the installer without JMC_NO_VOICE, or add an elevenlabs key for the any-browser scenario"
           : "the local speech engine is not running, so there is no voice yet - restart the Scylax-voice service, or add an elevenlabs key for the any-browser scenario");
   } else if (!keyed && VOICE_CFG.scenario !== 4) {
     foot.className = "scenario-foot warn";
@@ -2825,7 +2825,7 @@ function convoRest(tries = 0) {
       setTimeout(() => { greet.hidden = true; greet.classList.remove("leaving"); }, 300);
     }
     // pttState, not VS.state = "": the words live in the #ptt-state ELEMENT and clearing the
-    // VS copy alone left "cancelled" sitting under the crew faces until a reload. pttState
+    // VS copy alone left "cancelled" sitting under the team faces until a reload. pttState
     // clears both and renders.
     pttState("", "");
     const said = document.getElementById("ptt-said");
@@ -2839,7 +2839,7 @@ function convoEnd(msg) {
   ptt.replyTurn++;                 // pending replies no longer own the microphone or stage
   if (ptt.chatAbort) { ptt.chatAbort.abort(); ptt.chatAbort = null; }
   ptt.convo = false;
-  setTimeout(renderConvoMic, 0);     // put the crew back, take the microphone away
+  setTimeout(renderConvoMic, 0);     // put the team back, take the microphone away
   setTimeout(renderConvoPanel, 0);   // and slide the chat away, bringing the panels back
   ptt.abort = ptt.busy;              // a reply still in flight must not start talking to itself
   ptt.busy = false;
@@ -3818,13 +3818,13 @@ function pttStop() {
 /* ---------- 16. Comms (real agent turns) ----------
    Each send resumes that agent's newest live Hermes session on this box, so the
    reply has full memory and really does spend tokens. Busy state is per agent,
-   so a slow turn with one crew member never blocks talking to another. */
+   so a slow turn with one agent never blocks talking to another. */
 let CHAT_AGENT = "default";
 const CHAT_LOG = {};    // agent key -> [{role, text}]
 const CHAT_BUSY = {};   // agent key -> bool
 const CHAT_META = {};   // agent key -> {session, telegram}
 
-/* The crew list scrolls when the window is short. Marked here rather than in CSS because
+/* The team list scrolls when the window is short. Marked here rather than in CSS because
    "is this element scrolling" is not something a stylesheet can ask. */
 function markRosterScroll() {
   const r = document.getElementById("chat-roster");
@@ -3853,7 +3853,7 @@ function renderChatRoster() {
 }
 
 /* The right rail: who you are talking to, what they are for, and how the work is split
-   across the crew. */
+   across the team. */
 /* The ring answers to BOTH dimensions - as wide as most of the rail, never taller than the room
    left above the legend - and CSS can hold an aspect ratio or a height cap, not both at once
    without a breakpoint per window size. So it is measured here, once per render and again
@@ -3906,7 +3906,7 @@ function sizeDonut() {
   }
   // 4. and if it STILL will not fit - an 800px-tall window ran 53px over with the ring already
   // gone and the rows already at their floor - the tagline goes. Losing one line of description
-  // beats losing half the crew off the bottom of the panel.
+  // beats losing half the team off the bottom of the panel.
   const about = rail && rail.children[1];
   if (about) about.style.display = over() > 1 ? "none" : "";
   ring.classList.toggle("tiny", side < 130);
@@ -3925,7 +3925,7 @@ function renderCommsInfo() {
   const accent = ACCENTS[i % ACCENTS.length];
   const busy = CHAT_BUSY[c.key];
 
-  // Crew activity as a segmented DONUT, one arc per member sized by that member's share of
+  // Team activity as a segmented DONUT, one arc per member sized by that member's share of
   // logged sessions. Real numbers only - an even split is what you SHOULD see when nobody has
   // done anything yet.
   const vals = CREW.map((x) => Math.max(0, x.sessions || 0));
@@ -3966,7 +3966,7 @@ function renderCommsInfo() {
     </div>
 
     <div class="comms-activity">
-      <div class="comms-block-title">Crew activity<span class="comms-block-note">${
+      <div class="comms-block-title">Team activity<span class="comms-block-note">${
         total ? num(total) + " sessions" : "nothing logged yet"}</span></div>
       <div class="comms-crew">
         <div class="comms-donut-wrap">
@@ -3987,7 +3987,7 @@ function renderCommsInfo() {
           ${CREW.map((x, k) => {
             const pct = total ? Math.round((vals[k] / total) * 100) : Math.round(100 / CREW.length);
             const a = ACCENTS[k % ACCENTS.length];
-            // data-chat is the same hook the crew list on the left uses, so a row is a way to
+            // data-chat is the same hook the team list on the left uses, so a row is a way to
             // switch agent as well as a key to the ring.
             return `<button type="button" class="comms-leg${x.key === c.key ? " on" : ""}"
                 data-chat="${esc(x.key)}" style="--c:${a}; --c-glow:${a}2E; --c-line:${a}73"
@@ -4085,7 +4085,7 @@ function renderChatLog() {
     sub.textContent = c
       ? (meta.session ? (meta.telegram ? "live telegram thread" : "live session " + meta.session)
                       : "no session yet — the first message starts one")
-      : "select a crew member";
+      : "select an agent";
   }
   if (state) {
     state.textContent = busy ? "thinking" : "online";
@@ -4422,7 +4422,7 @@ function docsEnrich(host) {
     q.replaceWith(box);
   });
 
-  // the crew list -> cards, one per agent, in that agent's colour
+  // the team list -> cards, one per agent, in that agent's colour
   host.querySelectorAll("ul").forEach((ul) => {
     const items = [...ul.querySelectorAll(":scope > li")];
     const parsed = items.map((li) => {
@@ -4682,7 +4682,7 @@ function applyState(d) {
   CREW = d.crew || [];
   window.ScylaxState = d;
   window.dispatchEvent(new CustomEvent("scylax:state", { detail: d }));
-  renderHomeCrew();   // the faces under the globe follow whoever the crew are
+  renderHomeCrew();   // the faces under the globe follow whoever the team are
   OPS = d.ops || [];
   HOURLY = d.hourly || [];
   EVENTS = (d.events && d.events.length) ? d.events : ["\u203a No activity to report"];
@@ -4745,7 +4745,7 @@ function applyState(d) {
 
   // Header + readouts
   renderGatewayStatus(d.gateway);
-  setText('[data-live="brand-sub"]', (box.hostname ? box.hostname + " \u00b7 " : "") + "Mission Control");
+  setText('[data-live="brand-sub"]', (box.hostname ? box.hostname + " \u00b7 " : "") + "Security operations");
   setText("[data-version]", d.version || "v1.0");
   setText('[data-live="peak"]', String(d.hourly_peak || 0));
 
