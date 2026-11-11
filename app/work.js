@@ -720,9 +720,18 @@
     el?.classList.add('is-open');
   }
 
+  /* The mission's answer: the summary card's stored result, or else what Atlas handed on with it, which the
+     activity line carries (mission_activity.py). Atlas usually leaves the result empty, so the box stayed blank. */
+  function finalHTML(m) {
+    const stored = stepsOf(m, 'summary').map(s => tasks.find(t => t.id === s.id)).find(t => t?.result);
+    const fin = stored ? { text: stored.result, status: 'done' } : missionLineCache.get(m.id)?.mission?.final;
+    if (!fin || !fin.text) return '';
+    const waiting = fin.status === 'review' ? ' · waiting for your review' : '';
+    return `<section class="wk-callout" style="--agent:var(--wk-ok)"><h3>Final answer${waiting}</h3><p class="wk-final-text">${esc(fin.text)}</p></section>`;
+  }
+
   function missionHTML(m) {
     const state = stateOf(m.steps), [chip, label] = MISSION_STATE[state];
-    const summaryStep = stepsOf(m, 'summary').map(s => tasks.find(t => t.id === s.id)).find(t => t?.result);
     const anyRunning = m.steps.some(s => s.status === 'running');
     const row = s => {
       const t = tasks.find(x => x.id === s.id) || s;
@@ -741,7 +750,7 @@
       <h2 id="work-sheet-title" class="wk-sheet-title">${esc(goalLine(m))}</h2>
       <p class="wk-mission-meta" id="wk-mission-meta">${esc(missionMeta(m))}</p>
       ${String(m.goal || '').includes('\n') ? `<p class="wk-prose">${esc(m.goal)}</p>` : ''}
-      ${summaryStep ? `<section class="wk-callout" style="--agent:var(--wk-ok)"><h3>Final answer</h3><p>${esc(summaryStep.result)}</p></section>` : ''}
+      <div id="wk-mission-final">${finalHTML(m)}</div>
       <span class="wk-eyebrow">Team</span>
       <div class="wk-team">${[...new Set(m.steps.map(s => s.assignee).filter(Boolean))].map(p =>
         `<span class="wk-team-chip" style="--agent:${esc(AGENTS[p]?.color || FORMER_COLOR)}">${avatar(p)}<span>${esc(AGENTS[p]?.name || p)}</span>${AGENTS[p]?.role ? `<small>${esc(AGENTS[p].role)}</small>` : ''}</span>`).join('')}</div>
@@ -808,6 +817,11 @@
       window.MissionActivity.paint($('wk-mission-line'), d, agent);
       const meta = $('wk-mission-meta');
       if (meta) meta.textContent = window.MissionActivity.meta(d, ago);
+      const finalBox = $('wk-mission-final'), current = missionOf(id);
+      if (finalBox && current) {
+        const html = finalHTML(current);
+        if (finalBox.dataset.shown !== html) { finalBox.innerHTML = html; finalBox.dataset.shown = html; }
+      }
       if (d.mission && d.mission.done < d.mission.steps) {
         // While the page is hidden the line waits rather than stopping, so it catches up when you come back.
         const tick = () => {

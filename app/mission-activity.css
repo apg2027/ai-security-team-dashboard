@@ -54,3 +54,6 @@
 .wk-steps li[data-state="review"]::before { background: var(--wk-need); }
 .wk-steps li[data-state="review"] { color: var(--foreground); }
 .wk-stage[data-state="review"] .wk-stage-num { color: var(--wk-need); border-color: var(--wk-need); }
+
+/* The mission's answer keeps the agent's line breaks. */
+.wk-final-text { white-space: pre-wrap; overflow-wrap: anywhere; }

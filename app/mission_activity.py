@@ -259,9 +259,26 @@ def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
 
     done = sum(1 for s in steps if s.get("status") == "done")
     active = [s for s in steps if s.get("status") != "archived"]
+
+    # The mission's answer: the summary card's stored result, or else what it handed on. Atlas usually puts
+    # its answer in the hand-off and leaves the result empty, which left the sheet's Final answer box blank.
+    final = None
+    for s in reversed([s for s in steps if s["role"] == "summary" and s.get("status") in ("review", "done")]):
+        text = str(s.get("result") or "").strip()
+        if not text:
+            for e in reversed(per_task.get(s["id"], [])):
+                note = str(e["data"].get("summary") or "").strip()
+                if e["kind"] in ("review_requested", "completed") and note and \
+                        not note.lower().startswith("review approved without"):
+                    text = note
+                    break
+        if text:
+            final = {"text": _clip(text, DETAIL_LIMIT), "card": s["id"], "status": s.get("status"),
+                     "by": s.get("assignee")}
+            break
     return {
         "mission": {"id": root.get("id"), "created_at": root.get("created_at"), "agents": agents,
                     "steps": len(active), "done": done,
-                    "percent": round(100 * done / len(active)) if active else 0},
+                    "percent": round(100 * done / len(active)) if active else 0, "final": final},
         "entries": out,
     }

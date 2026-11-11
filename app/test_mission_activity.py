@@ -84,6 +84,18 @@ class MissionActivityTests(unittest.TestCase):
         self.assertEqual(sent[-1], ("you", ["watch"], "Sent back for changes: Use a wildcard."))
         self.assertFalse(any(e["kind"] == "answer" and e.get("state") == "you" for e in out))
 
+    def test_the_summary_hand_off_is_the_missions_answer(self):
+        steps = [step("t_a", "relay", "done"),
+                 step("t_s", "default", "done", role="summary", title="Synthesize swarm outputs")]
+        events = [ev("t_s", "created", 100), ev("t_s", "review_requested", 150, summary="Answer: 9 SEV1s.\nSee report.md"),
+                  ev("t_s", "completed", 160, summary="Review approved without additional evidence.", result_len=0)]
+        final = mission_activity.build(ROOT, steps, events, [], [], now=200)["mission"]["final"]
+        self.assertEqual((final["text"], final["status"], final["by"]), ("Answer: 9 SEV1s.\nSee report.md", "done", "default"))
+        steps[1]["result"] = "Stored result."
+        self.assertEqual(mission_activity.build(ROOT, steps, events, [], [], now=200)["mission"]["final"]["text"], "Stored result.")
+        steps[1]["status"], steps[1]["result"] = "running", None
+        self.assertIsNone(mission_activity.build(ROOT, steps, events, [], [], now=200)["mission"]["final"])
+
     def test_finished_steps_and_progress(self):
         steps = [step("t_a", "relay", "done")]
         events = [ev("t_a", "created", 100), ev("t_a", "completed", 120, summary="Done it.", result_len=0)]
