@@ -7,8 +7,8 @@
   --wk-line-strong: color-mix(in srgb, var(--hud-dim) 32%, transparent);
   --wk-surface: color-mix(in srgb, var(--foreground) 3.5%, transparent);
   --wk-surface-2: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --wk-need: #F0A868;
-  --wk-ok: #9BE8B0;
+  --wk-need: var(--high);
+  --wk-ok: var(--ok);
   --wk-run: var(--hud);
   --wk-radius: 12px;
   font-family: var(--font-sans);
@@ -37,8 +37,8 @@
 .wk-primary { color: #14110B; background: var(--hud-amber); border-color: var(--hud-amber); font-weight: 600; }
 .wk-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--hud-amber) 85%, #fff); border-color: transparent; }
 .wk-icon { width: 40px; padding: 0; font-size: 17px; }
-.wk-danger { color: #FF9D9D; }
-.wk-danger:hover:not(:disabled) { border-color: #FF9D9D; }
+.wk-danger { color: var(--crit); }
+.wk-danger:hover:not(:disabled) { border-color: var(--crit); }
 .wk-link { border: 0; background: none; color: var(--hud); font: 500 12px var(--font-sans); cursor: pointer; padding: .25rem; }
 .wk-link:hover { text-decoration: underline; }
 .work-page :focus-visible, .wk-dialog :focus-visible, .wk-sheet :focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
@@ -68,7 +68,7 @@
 
 .wk-message { min-height: 1.4em; margin: 0 0 .75rem; font-size: 13px; color: var(--hud-dim); }
 .wk-message[data-tone="ok"] { color: var(--wk-ok); }
-.wk-message[data-tone="error"] { color: #FF9D9D; }
+.wk-message[data-tone="error"] { color: var(--crit); }
 
 /* ---------- board ---------- */
 .wk-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 1rem; align-items: start; overflow-x: auto; padding-bottom: 1rem; scroll-snap-type: x proximity; min-width: 100%; }
@@ -139,7 +139,7 @@
 .wk-dialog, .wk-sheet { color: var(--foreground); background: var(--background); border: 1px solid var(--wk-line-strong, color-mix(in srgb, var(--foreground) 20%, transparent)); font-family: var(--font-sans); padding: 0; box-sizing: border-box;
   --wk-line: color-mix(in srgb, var(--hud-dim) 18%, transparent); --wk-line-strong: color-mix(in srgb, var(--hud-dim) 32%, transparent);
   --wk-surface: color-mix(in srgb, var(--foreground) 3.5%, transparent); --wk-surface-2: color-mix(in srgb, var(--foreground) 6%, transparent);
-  --wk-need: #F0A868; --wk-ok: #9BE8B0; --wk-run: var(--hud); }
+  --wk-need: var(--high); --wk-ok: var(--ok); --wk-run: var(--hud); }
 .wk-dialog::backdrop, .wk-sheet::backdrop { background: rgb(0 0 0 / .55); backdrop-filter: blur(6px); }
 .wk-close { width: 36px; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--hud-dim); font-size: 24px; line-height: 1; cursor: pointer; }
 .wk-close:hover { color: var(--foreground); background: var(--wk-surface-2); }
@@ -222,7 +222,7 @@ html[data-resolved-mode="light"]:not([data-theme-preset^="scylax-enterprise"]) .
   --wk-need: #B5651D; --wk-ok: #2F7D4A; --wk-run: #2A6F9B;
 }
 html[data-resolved-mode="light"] .work-page .page-title { color: var(--foreground); }
-html[data-resolved-mode="light"] .wk-primary { color: #fff; }
+html[data-resolved-mode="light"] .wk-primary { color: var(--foreground); }
 html[data-resolved-mode="light"] .wk-card { background: #fff; }
 
 /* ---------- smaller screens ---------- */
@@ -297,7 +297,7 @@ html[data-resolved-mode="light"] .wk-card { background: #fff; }
 .wk-flow li { counter-increment: flow; display: flex; align-items: center; gap: .4rem; }
 .wk-flow li::before { content: counter(flow); width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--wk-line-strong); }
 .wk-flow li + li::before { margin-left: .9rem; }
-.wk-form-msg { margin: -.4rem 0 0; font-size: 12px; color: #FF9D9D; }
+.wk-form-msg { margin: -.4rem 0 0; font-size: 12px; color: var(--crit); }
 .wk-form-msg:empty { display: none; }
 html[data-resolved-mode="light"] .wk-form-msg { color: #B42318; }
 @media (prefers-reduced-motion: reduce) { .wk-steps li::before { animation: none; } }
@@ -311,7 +311,7 @@ html[data-resolved-mode="light"] .wk-form-msg { color: #B42318; }
 .wk-workspace-status { display: flex; align-items: center; gap: .75rem; font-size: 12px; color: var(--hud-dim); }
 .wk-sync { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--hud-dim); }
 .wk-sync::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--wk-ok); }
-.wk-sync[data-state="error"]::before { background: #FF9D9D; }
+.wk-sync[data-state="error"]::before { background: var(--crit); }
 
 /* ---------- View Switcher & Toolbar Controls ---------- */
 .wk-view-switch { display: flex; align-items: center; border: 1px solid var(--wk-line); padding: 2px; border-radius: 6px; background: var(--wk-surface); gap: 2px; }
@@ -357,7 +357,7 @@ html[data-resolved-mode="light"] .wk-form-msg { color: #B42318; }
 .wk-link-row button { border: 0; background: none; color: var(--foreground); font: 500 12px var(--font-sans); cursor: pointer; text-align: left; flex: 1; }
 .wk-link-row button:hover { color: var(--hud); text-decoration: underline; }
 .wk-link-row .wk-icon-btn { border: 0; background: none; color: var(--hud-dim); font-size: 15px; cursor: pointer; padding: 0 4px; }
-.wk-link-row .wk-icon-btn:hover { color: #FF9D9D; }
+.wk-link-row .wk-icon-btn:hover { color: var(--crit); }
 .wk-dep-add { margin-top: .6rem; width: 100%; }
 
 /* ---------- Attachments & Logs ---------- */
@@ -552,7 +552,7 @@ html[data-resolved-mode="light"] .wk-form-msg { color: #B42318; }
 .wk-prio[data-level="1"] i:nth-child(-n+1),
 .wk-prio[data-level="2"] i:nth-child(-n+2),
 .wk-prio[data-level="3"] i { background: var(--fg-2); }
-.wk-prio.is-urgent { width: 14px; height: 14px; align-items: center; justify-content: center; border-radius: 3px; background: var(--crit); color: #fff; font: 700 12px/1 var(--font-ui); }
+.wk-prio.is-urgent { width: 14px; height: 14px; align-items: center; justify-content: center; border-radius: 3px; background: var(--crit); color: var(--foreground); font: 700 12px/1 var(--font-ui); }
 
 /* Monograms: agents are squares in one tint, so ownership reads at a glance */
 .wk-avatar.wk-mono {

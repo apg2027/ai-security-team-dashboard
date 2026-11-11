@@ -7,7 +7,7 @@
 .resource-doc-actions button,.resource-import,.resource-panel button,.resource-status-filter{font-family:var(--font-mono);font-size:12px;letter-spacing: 0.01em;color:color-mix(in srgb, var(--foreground) 65%, transparent);background:color-mix(in srgb, var(--foreground) 2.5%, transparent);border:1px solid color-mix(in srgb, var(--foreground) 9%, transparent);border-radius:6px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .resource-doc-actions button,.resource-import{min-height:33px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 10px;white-space:nowrap}
 .resource-doc-actions #resource-new{flex:1}
-.resource-tools button:hover,.resource-import:hover,.resource-panel button:hover{border-color:color-mix(in srgb, var(--hud-amber) 40%, transparent);color:#fff;background:color-mix(in srgb, var(--hud-amber) 6%, transparent)}
+.resource-tools button:hover,.resource-import:hover,.resource-panel button:hover{border-color:color-mix(in srgb, var(--hud-amber) 40%, transparent);color:var(--foreground);background:color-mix(in srgb, var(--hud-amber) 6%, transparent)}
 .resource-primary{color:var(--hud-amber)!important;background:color-mix(in srgb, var(--hud-amber) 8%, transparent)!important;border-color:color-mix(in srgb, var(--hud-amber) 30%, transparent)!important}
 .resource-import{position:relative;overflow:hidden;flex-shrink:0}
 .resource-import input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
@@ -64,7 +64,7 @@
 .resource-toggle-track::after{content:'';position:absolute;width:8px;height:8px;top:2px;left:3px;background:color-mix(in srgb, var(--foreground) 30%, transparent);border-radius:50%;transition:transform .15s}
 .resource-toggle[aria-pressed="true"] .resource-toggle-track{border-color:color-mix(in srgb, var(--hud-amber) 50%, transparent);background:color-mix(in srgb, var(--hud-amber) 12%, transparent)}
 .resource-toggle[aria-pressed="true"] .resource-toggle-track::after{background:var(--hud-amber);transform:translateX(10px)}
-.resource-error{padding:12px 14px;border:1px solid rgba(255,174,140,.25);border-radius:6px;color:#ffae8c;font:400 12px/1.7 var(--font-sans);margin-bottom:15px}
+.resource-error{padding:12px 14px;border:1px solid color-mix(in srgb, var(--crit) 25%, transparent);border-radius:6px;color:var(--crit);font:400 12px/1.7 var(--font-sans);margin-bottom:15px}
 .resource-meta-rule{height:1px;background:color-mix(in srgb, var(--foreground) 7%, transparent);margin:22px 0}
 .resource-chat-save{align-self:flex-end;background:none;border:0;color:color-mix(in srgb, var(--hud-amber) 70%, transparent);font:400 12px var(--font-mono);letter-spacing: 0.01em;padding:8px 14px;cursor:pointer}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

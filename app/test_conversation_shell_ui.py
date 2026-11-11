@@ -32,8 +32,18 @@ def run():
 
     srv = None
     base = os.environ.get("BASE_URL")
+    patches = []
     if not base:
-        handler = functools.partial(Quiet, directory=str(ROOT))
+        # The real request handler on a temporary data folder. A plain file server has no /api/state,
+        # so the page never finished loading and this test timed out waiting for the voice settings.
+        import tempfile
+        from unittest import mock
+        import server
+        folder = tempfile.TemporaryDirectory()
+        patches = [mock.patch.object(server, "GATE_ON", False), mock.patch.object(server, "DATA_DIR", Path(folder.name))]
+        for patch in patches:
+            patch.start()
+        handler = type("H", (server.Handler,), {"log_message": lambda *a: None})
         srv = QuietServer(("127.0.0.1", 0), handler)
         srv.daemon_threads = True
         threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -149,6 +159,8 @@ def run():
             if srv:
                 srv.shutdown()
                 srv.server_close()
+            for patch in patches:
+                patch.stop()
 
 
 if __name__ == "__main__":

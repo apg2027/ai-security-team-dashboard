@@ -31,8 +31,8 @@
   --home-card-shadow: 0 12px 32px -24px rgb(0 0 0 / .65);
   --home-tile: color-mix(in srgb, var(--home-accent) 11%, transparent);
   --home-tile-line: color-mix(in srgb, var(--home-accent) 24%, transparent);
-  --home-bad: #FF8A8A;
-  --home-good: #7FE3B0;
+  --home-bad: var(--crit);
+  --home-good: var(--ok);
   --home-radius: 16px;
   --home-gap: clamp(1rem, 1.4vw, 1.6rem);
   --home-pad-x: clamp(1rem, 2.6vw, 3rem);
@@ -257,7 +257,7 @@ button.home-launch-item { width: 100%; text-align: left; cursor: pointer; appear
 [data-view="home"] .chip:has([data-cap="mail"]) { --chip-c: var(--home-accent); }
 [data-view="home"] .chip.cyan { --chip-c: var(--hud); }
 [data-view="home"] .chip.builds { --chip-c: var(--home-good); }
-[data-view="home"] .chip.builds.failing { --chip-c: #FF7B7B; border-color: color-mix(in srgb, #FF7B7B 42%, transparent); }
+[data-view="home"] .chip.builds.failing { --chip-c: var(--crit); border-color: color-mix(in srgb, var(--crit) 42%, transparent); }
 [data-view="home"] .chip::after {
   content: ""; position: absolute; left: 16%; right: 16%; bottom: 0; height: 1px; pointer-events: none;
   background: linear-gradient(90deg, transparent, var(--chip-c), transparent); opacity: .75;
@@ -621,7 +621,7 @@ html[data-resolved-mode="light"] .home-primary { color: #fff; background: linear
 .home-deploy-row[data-deploy-state="unknown"] .home-deploy-state { color: var(--hud-dim); }
 .home-gh-row .home-item-title { font-size: var(--fs-sm); }
 .home-gh-state { min-width: 14px; padding-top: .1rem; font: 600 var(--fs-sm)/1.55 var(--font-sans); color: var(--hud-dim); text-align: center; }
-.home-gh-row[data-gh-state="failing"] .home-gh-state { color: #FF7B7B; }
+.home-gh-row[data-gh-state="failing"] .home-gh-state { color: var(--crit); }
 .home-gh-row[data-gh-state="passing"] .home-gh-state { color: var(--home-good); }
 .home-gh-row[data-gh-state="running"] .home-gh-state { color: var(--hud-amber); }
 .home-gh-agent, .home-gh-tag { display: inline-block; margin: 0 .35rem .35rem 0; padding: .08rem .5rem; border-radius: 6px; font: 600 var(--fs-2xs)/1.5 var(--font-sans); letter-spacing: .02em; }
@@ -631,7 +631,7 @@ html[data-resolved-mode="light"] .home-primary { color: #fff; background: linear
 .home-gh-issues { display: inline-block; margin-top: .5rem; text-decoration: none; }
 .home-github .home-day-heading { margin-top: .9rem; }
 html[data-resolved-mode="light"] .home-gh-row[data-gh-state="failing"] .home-gh-state { color: #B4312F; }
-.home-gh-agent[data-agent="research"] { background: #7FE3B0; }
+.home-gh-agent[data-agent="research"] { background: var(--ok); }
 .home-gh-agent[data-agent="assistant"] { background: #B9A6FF; }
 .home-gh-agent[data-agent="scylax"] { background: var(--hud-amber); }
 #home-github-link { text-decoration: none; }

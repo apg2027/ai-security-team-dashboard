@@ -397,7 +397,7 @@ html[data-resolved-mode="light"] .set-panel {background:#fff;border:1px solid va
 html[data-resolved-mode="light"] :is(.set-rail-item,.set-panel-head h2,.set-owner-name,.set-preview-line,.set-row dd,.crew-archive-agent strong) {color:var(--light-ink)}
 html[data-resolved-mode="light"] :is(.set-lede,.set-panel-sub,.set-rail-note,.set-owner-role,.set-row small,.crew-archive-agent small) {color:var(--light-sub)}
 html[data-resolved-mode="light"] :is(.set-swatch,.set-seg,.set-preview-card,.set-owner,.crew-archive-row) {background:#f5f8fb;border-color:var(--light-line);color:var(--light-ink)}
-html[data-resolved-mode="light"] .set-seg-item.on {background:var(--light-accent);color:#fff}
+html[data-resolved-mode="light"] .set-seg-item.on {background:var(--light-accent);color:var(--foreground)}
 html[data-resolved-mode="light"] .set-swatch.on {border-color:var(--light-accent);background:#edf3f8;color:var(--light-ink)}
 html[data-resolved-mode="light"] .agent-city {
   --accent:var(--light-accent);--accent-hover:var(--light-accent);--accent-foreground:#fff;
@@ -504,7 +504,7 @@ html[data-theme-preset="ember"] .hud-panel {
 }
 html[data-theme-preset="ember"] :is(.dos-code,.dos-brief,.dos-fig,.dos-row,.dos-k,.dos-section,.dos-hour-axis,.dos-op,.dos-sess) {color:#312b24}
 html[data-theme-preset="ember"] :is(.dos-code,.dos-k,.dos-hour-axis,.dos-op.muted,.dos-sess-meta,.dos-sess-id) {color:#746a5e}
-html[data-theme-preset="ember-dark"] :is(.dos-code,.dos-brief,.dos-fig,.dos-row,.dos-k,.dos-section,.dos-hour-axis,.dos-op,.dos-sess) {color:#f1ede4}
+html[data-theme-preset="ember-dark"] :is(.dos-code,.dos-brief,.dos-fig,.dos-row,.dos-k,.dos-section,.dos-hour-axis,.dos-op,.dos-sess) {color:var(--foreground)}
 html[data-theme-preset="ember-dark"] :is(.dos-code,.dos-k,.dos-hour-axis,.dos-op.muted,.dos-sess-meta,.dos-sess-id) {color:#b7aea2}
 html[data-theme-preset="ember"] .dos-figs>div,html[data-theme-preset="ember-dark"] .dos-figs>div {border-color:color-mix(in srgb,var(--hud) 24%,transparent)}
 @media(max-width:700px) {

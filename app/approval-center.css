@@ -15,7 +15,7 @@
 #approval-center button:focus-visible,.home-review-button:focus-visible,#approval-center textarea:focus-visible { outline:2px solid var(--hud-amber);outline-offset:2px; }
 .approval-center-status { padding:0 28px;color:var(--hud-amber);font:400 12px/1.6 var(--font-sans); }
 .approval-center-status:not(:empty) { padding-top:13px; }
-.approval-center-status.is-error { color:#ffae8c; }
+.approval-center-status.is-error { color:var(--crit); }
 .approval-center-items { overflow:auto;overscroll-behavior:contain;padding:6px 28px 24px;scrollbar-width:thin; }
 .approval-center-group h3 { margin:20px 0 10px;color:var(--hud-amber);font:500 12px/1.5 var(--font-mono);letter-spacing: 0.01em;text-transform:none; }
 .approval-card { border:1px solid color-mix(in srgb,var(--foreground) 10%,transparent);border-radius:10px;background:color-mix(in srgb,var(--foreground) 2%,var(--background));padding:17px;margin-bottom:12px; }
@@ -28,7 +28,7 @@
 .approval-card summary { color:var(--hud-amber);cursor:pointer;font:400 12px var(--font-sans); }
 .approval-card pre { max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--hud-dim);font:400 12px/1.5 var(--font-mono); }
 .approval-card-actions { display:flex;flex-wrap:wrap;gap:8px;margin-top:15px; }
-#approval-center .approval-deny { color:#ffae8c; }
+#approval-center .approval-deny { color:var(--crit); }
 .approval-answer { white-space:pre-wrap;overflow-wrap:anywhere; }
 .approval-answer b { display:block;margin-bottom:4px;color:var(--hud-amber);font:500 12px/1.5 var(--font-mono);letter-spacing: 0.01em;text-transform:none; }
 .approval-empty-answer { color:var(--hud-dim); }

@@ -131,3 +131,16 @@ html[data-resolved-mode="light"][data-theme-preset^="scylax-enterprise"] .home-p
 
 /* The logotype is set in capitals by design; the sentence-case rule is for interface labels. */
 .brand-wordmark { text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* Panels in the calm layout are flat cards in both modes: no gradient wash, no glow, one border.
+   (The old gradients were built for a dark page and turned panels dark grey in light mode.) */
+html:not(.immersive) :is(.hud-panel, .cr-panel, .orbit-dossier, .panel) {
+  background: var(--surface); background-image: none; box-shadow: none; border: 1px solid var(--line); border-radius: var(--r-lg);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+html:not(.immersive) :is(.hud-panel, .cr-panel, .orbit-dossier)::before,
+html:not(.immersive) :is(.hud-panel, .cr-panel, .orbit-dossier)::after { content: none; }
+/* Lists inside a board lane keep clear of their scrollbar. */
+.wk-lane-body, #work-columns > .wk-lane > .wk-lane-body { padding-right: 8px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.wk-lede b.is-need { color: var(--high); }
+html:not(.immersive) :is(#roster-dossier, .as-bench, .ops-head) { background: var(--surface) !important; background-image: none !important; box-shadow: none !important; border-color: var(--line) !important; }
