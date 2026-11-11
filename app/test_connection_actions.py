@@ -108,12 +108,30 @@ class InlineResultTest(unittest.TestCase):
     def test_small_file_is_inlined_and_plain_results_pass_through(self):
         self.assertEqual(a.inline_result(self.stored('{"events": [1, 2]}')),{'successful':True,'data':{'events':[1,2]}})
         self.assertEqual(a.inline_result({'successful':True,'data':{'x':1}}),{'successful':True,'data':{'x':1}})
-    def test_large_file_is_cut_with_a_note(self):
-        r=a.inline_result(self.stored(json.dumps({'events':['x'*50]*5000})))
-        self.assertTrue(r['truncated']);self.assertEqual(len(r['data']),a.INLINE_LIMIT);self.assertIn('narrow the request',r['note'])
+    def test_very_large_file_is_cut_with_a_note(self):
+        with patch.object(a,'INLINE_LIMIT',100000):r=a.inline_result(self.stored(json.dumps({'events':['x'*50]*5000})))
+        self.assertTrue(r['truncated']);self.assertEqual(len(r['data']),100000);self.assertIn('narrow the request',r['note'])
     def test_files_outside_composio_folder_are_not_read(self):
         for where in ('elsewhere/out.json','composio/../secret.json'):
             r=a.inline_result(self.stored('{"secret": 1}',where))
             self.assertNotIn('data',r);self.assertIn('Narrow the request',r['error'])
+
+class PartsTest(unittest.TestCase):
+    """Results bigger than Hermes shows an agent at once come in parts, readable only by the agent that asked."""
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        p=patch.object(a,'PARTS_DIR',Path(self.temp.name)/'parts');p.start();self.addCleanup(p.stop)
+    def test_small_results_are_unchanged(self):
+        self.assertEqual(a.in_parts({'data':[1,2]},'scout'),{'data':[1,2]})
+    def test_large_result_comes_in_parts_that_rebuild_it(self):
+        result={'provider':'azure_monitor_activity_log','data':{'events':[{'op':'x'*90}]*1000}}
+        first=a.in_parts(result,'scout')
+        self.assertEqual(first['part'],1);self.assertGreater(first['parts'],1);self.assertLessEqual(len(first['text']),a.PART_CHARS)
+        text=first['text']+''.join(a.result_part({'result_id':first['result_id'],'part':n},'scout')['text'] for n in range(2,first['parts']+1))
+        self.assertEqual(json.loads(text),result)
+        with self.assertRaises(c.ConnectionError):a.result_part({'result_id':first['result_id'],'part':2},'patch')
+        with self.assertRaises(c.ConnectionError):a.result_part({'result_id':first['result_id'],'part':first['parts']+1},'scout')
+        for bad in ({'result_id':'../x','part':2},{'result_id':first['result_id'],'part':True},{'result_id':'0'*32,'part':2}):
+            with self.assertRaises(c.ConnectionError):a.result_part(bad,'scout')
 
 if __name__=='__main__':unittest.main()

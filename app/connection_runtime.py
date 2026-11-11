@@ -31,6 +31,7 @@ def tools():
       tool('scylax_connection_schema','Inspect an action input schema before preparing an action.',{'slug':{'type':'string'}},['slug']),
       tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. For azure_devops, run actions whose search result says kind "read". Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'}},['slug','arguments']),
       tool('scylax_connection_request_action','Prepare a service action. In approval mode the owner reviews it in Integrations. Full access executes immediately. Do not resubmit an executing, uncertain or completed request.',{'slug':{'type':'string'},'arguments':{'type':'object'},'summary':{'type':'string','maxLength':500}},['slug','arguments']),
+      {'name':'scylax_connection_result_part','description':'Read the next part of a large read result (it says result_id and how many parts).','inputSchema':{'type':'object','properties':{'result_id':{'type':'string'},'part':{'type':'integer','minimum':2}},'required':['result_id','part'],'additionalProperties':False}},
       {'name':'scylax_connection_action_status','description':'Check the submitted action without repeating it.','inputSchema':{'type':'object','properties':{'id':{'type':'string'}},'required':['id'],'additionalProperties':False}},
       *connection_tasks.tools(providers),
     ]
@@ -60,6 +61,7 @@ def handle(message):
             elif name=='scylax_connection_schema':result=connection_actions.schema(body,profile)
             elif name=='scylax_connection_execute_read':result=connection_actions.execute_read(body,profile)
             elif name=='scylax_connection_request_action':result=connection_actions.stage(body,profile)
+            elif name=='scylax_connection_result_part':result=connection_actions.result_part(body,profile)
             elif name=='scylax_connection_action_status':
                 with connection_actions.db() as conn:
                     record=conn.execute('SELECT * FROM actions WHERE id=? AND profile=?',(body.get('id'),profile)).fetchone()

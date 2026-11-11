@@ -116,22 +116,22 @@ def execute_read(body,profile=None):
             raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
         definition=azure_devops.schema(row,slug)['inputSchema']
         if any(key not in payload for key in definition.get('required',[])):raise c.ConnectionError('Fill in the required read fields.')
-        return {'provider':provider,'data':azure_devops.call(row,slug,payload)}
+        return in_parts({'provider':provider,'data':azure_devops.call(row,slug,payload)},profile)
     if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
         raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
     definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
     if any(key not in payload for key in definition.get('required',[])):
         raise c.ConnectionError('Fill in the required read fields.')
     result=c.run(['execute',slug,'--account',row['account'],'-d',json.dumps(payload)],timeout=60)
-    return {'provider':provider,'data':inline_result(result)}
+    return in_parts({'provider':provider,'data':inline_result(result)},profile)
 
-INLINE_LIMIT=100000  # characters; the agent tool cuts its reply at 120,000
+INLINE_LIMIT=2000000  # characters read back from a saved result; past this it is cut, with a note
 
 def inline_result(result):
     """A large result arrives as a path to a file Composio saved; agents cannot open it, so put its contents in.
 
-    Only a file in Composio's own folder under the temp directory is read. A result too big to hand over whole is
-    cut, with a note saying how to ask for less."""
+    Only a file in Composio's own folder under the temp directory is read. in_parts() then splits anything bigger than
+    an agent can take in one reply; only a result past INLINE_LIMIT is cut, with a note saying how to ask for less."""
     if not isinstance(result,dict) or not result.get('storedInFile'):return result
     import tempfile
     root=(Path(tempfile.gettempdir())/'composio').resolve()
@@ -150,6 +150,39 @@ def inline_result(result):
         try:inlined['data']=json.loads(text)
         except ValueError:inlined['data']=text
     return inlined
+
+
+# Hermes saves any MCP tool result over 50,000 characters to a file and shows the agent a 1,500-character preview,
+# which an agent in a Kanban run cannot read past. So a bigger read result is kept here and handed over in parts.
+PART_CHARS=30000  # about 32,000 once escaped for the agent: well under the 50,000 cap
+PARTS_DIR=c.context.DATA_DIR/'connection-results'
+PARTS_KEEP_SECONDS=3600
+
+def in_parts(result,profile=None):
+    text=json.dumps(result,ensure_ascii=False,separators=(',',':'))
+    if len(text)<=PART_CHARS:return result
+    PARTS_DIR.mkdir(parents=True,exist_ok=True);PARTS_DIR.chmod(0o700)
+    now=time.time()
+    for old in PARTS_DIR.glob('*.json'):
+        try:
+            if now-old.stat().st_mtime>PARTS_KEEP_SECONDS:old.unlink()
+        except OSError:pass
+    key=uuid.uuid4().hex;path=PARTS_DIR/(key+'.json')
+    path.write_text(json.dumps({'profile':profile or 'operator','text':text}),encoding='utf-8');path.chmod(0o600)
+    parts=-(-len(text)//PART_CHARS)
+    return {'result_id':key,'part':1,'parts':parts,'text':text[:PART_CHARS],
+            'note':f'This result is {len(text):,} characters, split into {parts} parts. "text" is part 1. Read parts 2 to {parts} with scylax_connection_result_part (result_id, part); together they are one JSON text. Kept for one hour.'}
+
+def result_part(body,profile=None):
+    key=body.get('result_id');part=body.get('part')
+    if not isinstance(key,str) or not __import__('re').fullmatch(r'[0-9a-f]{32}',key):raise c.ConnectionError('Use the result_id from the earlier read.')
+    if isinstance(part,bool) or not isinstance(part,int) or part<1:raise c.ConnectionError('Choose a part number from 1.')
+    try:saved=json.loads((PARTS_DIR/(key+'.json')).read_text(encoding='utf-8'))
+    except (OSError,ValueError):raise c.ConnectionError('That result has expired or does not exist. Run the read again.') from None
+    if saved.get('profile')!=(profile or 'operator'):raise c.ConnectionError('That result belongs to another agent.')
+    text=saved['text'];parts=-(-len(text)//PART_CHARS)
+    if part>parts:raise c.ConnectionError(f'This result has {parts} parts.')
+    return {'result_id':key,'part':part,'parts':parts,'text':text[(part-1)*PART_CHARS:part*PART_CHARS]}
 
 def validate(body,profile=None):
     if not isinstance(body,dict):raise c.ConnectionError('Action must be an object.')
