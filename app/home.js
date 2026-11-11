@@ -373,6 +373,7 @@
     loadChat(agent); input.value = prompt; input.focus();
   }
   function chip(kind) {
+    window.ScylaxSubnav?.pick('home', 'overview');   // the tiles live on the Overview sub-page
     const target = root.querySelector(`[data-cap="${kind}"], [data-live="${kind}"]`);
     if (CHIP_OPEN !== kind) target?.closest('.chip')?.click();
     root.querySelector('.chips')?.scrollIntoView({block:'center',behavior:'smooth'});

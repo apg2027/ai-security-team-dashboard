@@ -152,6 +152,13 @@ def run():
             assert "Technical telemetry note" not in page.locator("#home-attention").inner_text()
             assert "7 unread emails" in page.locator("#home-brief").inner_text()
             assert "2 upcoming meetings in the next 7 days" in page.locator("#home-brief").inner_text()
+            # Home is split into sub-pages: Overview first, with Today and Workstreams behind tabs.
+            def tab(name):
+                page.locator(f'[data-subnav="home"] [data-sub="{name}"]').click()
+            assert page.locator('[data-subnav="home"] [data-sub="overview"]').get_attribute("aria-selected") == "true"
+            assert page.locator(".home-attention").is_visible() and page.locator("#home-deck").is_hidden() and page.locator(".home-day").is_hidden()
+            tab("today")
+            assert page.locator(".home-day").is_visible() and page.locator(".home-attention").is_hidden()
             assert page.locator("#home-agenda .home-day-heading").count() == 1
             page.locator("#home-agenda [data-home-event]").first.click()
             assert page.locator("#home-event-dialog").is_visible()
@@ -180,6 +187,8 @@ def run():
             page.wait_for_function(f"({focused_event}) === {json.dumps(second_uid)}", timeout=2000)
             assert page.locator("#home-priorities [data-home-task='priority-1']").count() == 1
             # GitHub: reviews, agent PRs, failing Actions, notifications, missing-repo help, Builds chip.
+            tab("workstreams")
+            assert page.locator("#home-deck").is_visible() and page.locator(".home-day").is_hidden()
             gh = page.locator("#home-github")
             for text in ("2 failing builds", "Tidy the voice loop", "Splash redesign", "by Dev", "CI failed",
                          "Build failed", "private-thing", "2 issues assigned to you"):
@@ -188,6 +197,7 @@ def run():
             assert gh.locator("a[href^='javascript:']").count() == 0
             assert gh.locator("a").evaluate_all("links => links.every(a => a.target === '_blank' && a.rel.includes('noopener'))")
             assert "2 failing builds on GitHub" in page.locator("#home-brief").inner_text()
+            tab("overview")
             builds = page.locator('[data-cap="github"]')
             assert builds.inner_text() == "2"
             assert "failing" in builds.locator("xpath=..").get_attribute("class")
@@ -199,12 +209,17 @@ def run():
             for width in (1440, 1024, 768, 320):
                 page.set_viewport_size({"width": width, "height": 1050})
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"Overflow at {width}px"
-                for selector in (".home-day", ".home-attention", ".home-results", "[data-view=home] .chips", "#home-github"):
-                    box = page.locator(selector).bounding_box()
-                    assert box and box["x"] >= 0 and box["x"] + box["width"] <= width + 1, (selector, width, box)
+                for name, selectors in (("today", (".home-day",)), ("workstreams", (".home-results", "#home-github")),
+                                        ("overview", (".home-attention", "[data-view=home] .chips"))):
+                    tab(name)
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), f"Overflow at {width}px on {name}"
+                    for selector in selectors:
+                        box = page.locator(selector).bounding_box()
+                        assert box and box["x"] >= 0 and box["x"] + box["width"] <= width + 1, (selector, width, box)
                 page.screenshot(path=str(Path(screenshots) / f"jarvis-home-{width}.png"), full_page=True, animations="disabled")
 
             page.set_viewport_size({"width": 1440, "height": 1050})
+            tab("workstreams")
             # Close controls are siblings of links; the existing status X is never a dismiss control.
             rows = gh.locator(".home-gh-row")
             assert rows.count() == 7
@@ -249,6 +264,7 @@ def run():
             page.evaluate("document.documentElement.dataset.resolvedMode = 'light'")
             page.screenshot(path=str(Path(tempfile.gettempdir()) / 'jarvis-home-light.png'), animations="disabled")
             page.evaluate("document.documentElement.dataset.resolvedMode = 'dark'")
+            tab("overview")
             page.locator("#home-attention [data-home-task='review-1']").click()
             assert page.locator("#home-task-dialog").is_visible()
             assert page.locator("#home-task-body").inner_text() == tasks[1]["body"]
@@ -261,10 +277,12 @@ def run():
             page.locator("[data-home-action=capture]").click()
             assert page.locator("#work-task-form [name=title]").evaluate("e => e === document.activeElement")
             page.evaluate("showView('home')")
+            tab("workstreams")
             page.locator("[data-home-doc='weekly.md']").click()
             page.wait_for_function("document.querySelector('#lib-doc').textContent.includes('verified research result')")
             assert page.locator("[data-view=library]").is_visible()
             page.evaluate("showView('home')")
+            tab("overview")
             page.locator("[data-home-action=prepare]").click()
             assert "Product review" in page.locator("#chat-text").input_value()
             assert page.evaluate("CHAT_AGENT") == "assistant"
@@ -274,7 +292,10 @@ def run():
             assert page.locator("#chat-text").input_value() == "Keep my draft"
             assert page.evaluate("CHAT_AGENT") == "assistant"
             page.evaluate("showView('home')")
+            tab("today")
             page.locator("[data-home-action=calendar]").first.click()
+            # "View agenda" opens the Meets tile, which lives on Overview, so Home switches back to it.
+            assert page.locator('[data-subnav="home"] [data-sub="overview"]').get_attribute("aria-selected") == "true"
             assert page.locator("#chip-detail").is_visible()
             assert "Product review" in page.locator("#chip-detail").inner_text()
             page.keyboard.press("Escape")
