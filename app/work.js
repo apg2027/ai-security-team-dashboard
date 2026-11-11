@@ -124,17 +124,20 @@
   /* ------------------------------------------------------------------ missions */
   const STAGES = [['work', 'Work'], ['check', 'Check'], ['summary', 'Summary']];
   const STAGE_NOTE = { work: 'Lead agents do the work, side by side', check: 'Atlas checks the work holds up', summary: 'Atlas writes the final answer' };
-  const MISSION_STATE = { needs: ['blocked', 'Needs you'], running: ['running', 'In progress'], ready: ['ready', 'Ready'],
-                          done: ['done', 'Done'], waiting: ['todo', 'Waiting'] };
+  const MISSION_STATE = { needs: ['blocked', 'Needs you'], review: ['review', 'Needs your review'], running: ['running', 'In progress'],
+                          ready: ['ready', 'Ready'], done: ['done', 'Done'], waiting: ['todo', 'Waiting'] };
+  /* A step an agent finished and handed to you for review is not blocked: it waits in In review. Only a step
+     that is actually stuck puts the mission in Blocked. */
   function stateOf(steps) {
     if (!steps.length) return 'waiting';
     if (steps.every(s => s.status === 'done')) return 'done';
-    if (steps.some(s => s.status === 'blocked' || s.status === 'review')) return 'needs';
+    if (steps.some(s => s.status === 'blocked')) return 'needs';
+    if (steps.some(s => s.status === 'review')) return 'review';
     if (steps.some(s => s.status === 'running')) return 'running';
     if (steps.some(s => s.status === 'ready')) return 'ready';
     return steps.some(s => s.status === 'done') ? 'running' : 'waiting';
   }
-  const missionLane = m => ({ needs: 'blocked', running: 'running', ready: 'ready', done: 'done', waiting: 'todo' })[stateOf(m.steps)];
+  const missionLane = m => ({ needs: 'blocked', review: 'review', running: 'running', ready: 'ready', done: 'done', waiting: 'todo' })[stateOf(m.steps)];
   const stepsOf = (m, role) => m.steps.filter(s => s.role === role);
   const missionOf = id => missions.find(m => m.id === id);
   const missionAgents = m => [...new Set(stepsOf(m, 'work').map(s => s.assignee).filter(Boolean))];
@@ -736,14 +739,21 @@
         <button type="button" class="wk-close" data-close aria-label="Close">×</button>
       </header>
       <h2 id="work-sheet-title" class="wk-sheet-title">${esc(goalLine(m))}</h2>
+      <p class="wk-mission-meta" id="wk-mission-meta">${esc(missionMeta(m))}</p>
       ${String(m.goal || '').includes('\n') ? `<p class="wk-prose">${esc(m.goal)}</p>` : ''}
       ${summaryStep ? `<section class="wk-callout" style="--agent:var(--wk-ok)"><h3>Final answer</h3><p>${esc(summaryStep.result)}</p></section>` : ''}
+      <span class="wk-eyebrow">Team</span>
+      <div class="wk-team">${[...new Set(m.steps.map(s => s.assignee).filter(Boolean))].map(p =>
+        `<span class="wk-team-chip" style="--agent:${esc(AGENTS[p]?.color || FORMER_COLOR)}">${avatar(p)}<span>${esc(AGENTS[p]?.name || p)}</span>${AGENTS[p]?.role ? `<small>${esc(AGENTS[p].role)}</small>` : ''}</span>`).join('')}</div>
+      <span class="wk-eyebrow">Steps</span>
       <ol class="wk-stages">${STAGES.map(([role, name], i) => {
         const steps = stepsOf(m, role);
         return `<li class="wk-stage" data-state="${stateOf(steps)}">
           <div class="wk-stage-head"><span class="wk-stage-num">${stateOf(steps) === 'done' ? '✓' : i + 1}</span><div><b>${name}</b><small>${STAGE_NOTE[role]}</small></div></div>
           <div class="wk-stage-steps">${steps.map(row).join('') || '<p class="wk-empty">No card for this step.</p>'}</div></li>`;
       }).join('')}</ol>
+      <span class="wk-eyebrow">What happened, in order</span>
+      <div id="wk-mission-line" aria-live="polite"><p class="wk-empty">Loading the mission's activity…</p></div>
       <footer class="wk-sheet-foot"><code class="wk-id">${esc(m.id)}</code>
         ${anyRunning ? '<span class="wk-hint">An agent is working on this mission right now.</span>' : '<button type="button" class="wk-btn wk-danger" data-act="archive-mission">Archive mission</button>'}</footer>`;
   }
@@ -751,15 +761,51 @@
   function openMissionSheet(id) {
     const m = missionOf(id);
     if (!m) { say('This mission is no longer on the board.', 'error'); return; }
+    const same = openMission === id && sheet.open;
     openMission = id; openId = null;
     sheetBody.innerHTML = missionHTML(m);
     if (!sheet.open) sheet.showModal();
-    sheet.scrollTop = 0;
+    if (!same) sheet.scrollTop = 0;
     highlight();
+    paintMissionLine(id);
+  }
+
+  /* The activity line (mission-activity.js) is read from the board's own record of every move, and redrawn
+     every few seconds while the sheet is open on a mission that is still going. */
+  let missionLineTimer = null;
+  const missionLineCache = new Map();   // mission id -> last activity, so a redraw never flashes "Loading"
+  function missionMeta(m) {
+    const cached = missionLineCache.get(m.id);
+    if (cached && window.MissionActivity) return window.MissionActivity.meta(cached, ago);
+    const n = new Set(m.steps.map(s => s.assignee).filter(Boolean)).size;
+    const done = m.steps.filter(s => s.status === 'done').length;
+    return `${n} agent${n === 1 ? '' : 's'} · ${m.steps.length ? Math.round(100 * done / m.steps.length) : 0}% done · Launched ${ago(m.created_at)}`;
+  }
+  async function paintMissionLine(id) {
+    clearTimeout(missionLineTimer);
+    const host = $('wk-mission-line');
+    if (!host || !window.MissionActivity) return;
+    const agent = p => AGENTS[p];
+    if (missionLineCache.has(id)) window.MissionActivity.paint(host, missionLineCache.get(id), agent);
+    try {
+      const r = await fetch(`/api/work/mission?id=${encodeURIComponent(id)}&board=${encodeURIComponent(currentBoard)}`, { cache: 'no-store' });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error || 'Could not read the mission activity');
+      missionLineCache.set(id, d);
+      if (openMission !== id) return;
+      window.MissionActivity.paint($('wk-mission-line'), d, agent);
+      const meta = $('wk-mission-meta');
+      if (meta) meta.textContent = window.MissionActivity.meta(d, ago);
+      if (d.mission && d.mission.done < d.mission.steps) {
+        missionLineTimer = setTimeout(() => { if (openMission === id && sheet.open && !document.hidden) paintMissionLine(id); }, 5000);
+      }
+    } catch (error) {
+      if (openMission === id && !missionLineCache.has(id)) host.innerHTML = `<p class="wk-empty">${esc(error.message)}</p>`;
+    }
   }
 
   function closeSheet() { if (sheet.open) sheet.close(); }
-  sheet.addEventListener('close', () => { openId = null; openMission = null; highlight(); });
+  sheet.addEventListener('close', () => { openId = null; openMission = null; clearTimeout(missionLineTimer); highlight(); });
   sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
 
   async function after(text) {
