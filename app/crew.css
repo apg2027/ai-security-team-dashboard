@@ -277,3 +277,72 @@ html:not(.immersive) .agent-dot.active .agent-dot-face { box-shadow: 0 0 0 2px v
 html:not(.immersive) .dos-hour { background: var(--line); border-radius: 3px; }
 html:not(.immersive) .dos-hour.on { background: color-mix(in srgb, var(--accent) var(--v, 60%), var(--surface)) !important; }
 html:not(.immersive) .dos-hour-axis { font: 400 12px var(--font-ui); color: var(--fg-3); letter-spacing: 0; }
+
+/* ============================================================
+   ACTIVITY VIEWS (Agents > Activity)
+   Year is a contribution calendar like GitHub's; Month and Week are agent-by-day grids.
+   Four steps of the one accent; an empty day is a quiet square.
+   ============================================================ */
+.act-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 4px 0 16px; }
+.act-views { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-md); background: var(--sunken); border: 1px solid var(--line); }
+.act-views button { border: 0; background: none; padding: 5px 12px; border-radius: calc(var(--r-md) - 2px); font: 500 13px/1.2 var(--font-ui); color: var(--fg-3); cursor: pointer; }
+.act-views button:hover { color: var(--fg); }
+.act-views button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / .18); }
+.act-who select { height: 32px; padding: 0 28px 0 10px; border-radius: var(--r-md); border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font: 400 13px var(--font-ui); }
+.act-who[hidden] { display: none; }
+.act-body[hidden], #act-hours[hidden] { display: none; }
+.act-empty { margin: 0; padding: 24px 0; color: var(--fg-3); font-size: 13px; }
+
+/* Cells and the four levels */
+.act-c { display: block; border-radius: 3px; background: var(--line); font-style: normal; }
+.act-l1 { background: color-mix(in srgb, var(--accent) 28%, var(--surface)); }
+.act-l2 { background: color-mix(in srgb, var(--accent) 50%, var(--surface)); }
+.act-l3 { background: color-mix(in srgb, var(--accent) 74%, var(--surface)); }
+.act-l4 { background: var(--accent); }
+.act-future { background: transparent; }
+.act-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+
+/* Year */
+.act-grid { display: grid; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 6px; row-gap: 6px; min-width: 640px; }
+.act-months { grid-column: 2; display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); gap: 3px; font: 400 12px/1 var(--font-ui); color: var(--fg-3); }
+.act-months span { white-space: nowrap; overflow: visible; }
+.act-days { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, minmax(0, 1fr)); gap: 3px; font: 400 12px/1 var(--font-ui); color: var(--fg-3); }
+.act-days span { display: flex; align-items: center; }
+.act-weeks { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(53, minmax(0, 1fr)); gap: 3px; }
+.act-week { display: grid; grid-template-rows: repeat(7, auto); gap: 3px; }
+.act-week .act-c { aspect-ratio: 1; width: 100%; max-width: 18px; }
+
+.act-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-top: 14px; }
+.act-legend { display: inline-flex; align-items: center; gap: 4px; font: 400 12px var(--font-ui); color: var(--fg-3); margin-left: auto; }
+.act-legend .act-c { width: 12px; height: 12px; }
+.act-legend span:first-child { margin-right: 2px; } .act-legend span:last-child { margin-left: 2px; }
+.act-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.act-stats dt { font: 400 12px/1.3 var(--font-ui); color: var(--fg-3); }
+.act-stats dd { margin: 2px 0 0; font: 600 15px/1.3 var(--font-ui); color: var(--fg); font-variant-numeric: tabular-nums; }
+.act-stats dd small { font-weight: 400; font-size: 12px; color: var(--fg-3); }
+
+/* Month and Week */
+.act-table { display: grid; gap: 4px; min-width: calc(140px + var(--n) * 18px + 48px); }
+.act-row { display: grid; grid-template-columns: 120px repeat(var(--n), minmax(0, 1fr)) 48px; align-items: center; gap: 3px; }
+.act-head span { font: 400 12px/1.25 var(--font-ui); color: var(--fg-3); text-align: center; }
+.act-head span.is-weekend { color: color-mix(in srgb, var(--fg-3) 70%, transparent); }
+.act-name { font: 500 13px/1.2 var(--font-ui); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.act-row .act-c { height: 18px; }
+.act-total { text-align: right; font: 500 13px var(--font-ui); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.act-total.on { color: var(--fg); }
+.act-head .act-total { font-size: 12px; }
+.is-week .act-row .act-c { height: 32px; display: grid; place-items: center; font: 600 12px var(--font-ui); color: var(--fg); border-radius: 5px; }
+.is-week .act-row .act-c.act-l3, .is-week .act-row .act-c.act-l4 { color: var(--background); }
+.is-week .act-table { min-width: calc(140px + 7 * 44px + 48px); }
+
+@media (max-width: 700px) {
+  .act-row { grid-template-columns: 84px repeat(var(--n), minmax(0, 1fr)) 36px; }
+  .act-stats { gap: 8px 18px; }
+}
+.act-range:not(.is-week) .act-head span:not(.act-total):not(:first-child) { text-align: left; white-space: nowrap; overflow: visible; }
+/* By hour: the same calm cells as the other views, no glow. */
+html:not(.immersive) #act-hours .heat-cell.on { box-shadow: none !important; }
+@media (max-width: 700px) {
+  .is-week .act-table { min-width: 0; }
+  .is-week .act-row .act-c { height: 28px; }
+}
