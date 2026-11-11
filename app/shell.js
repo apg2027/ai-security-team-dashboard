@@ -49,6 +49,10 @@
   document.querySelectorAll("[data-subnav]").forEach(function (navEl) {
     var saved = null;
     try { saved = localStorage.getItem("scylax-sub-" + navEl.getAttribute("data-subnav")); } catch (e) {}
+    // Agents opens on Office (11 Nov 2026): a choice remembered before that change is dropped once.
+    if (navEl.getAttribute("data-subnav") === "agents") {
+      try { if (localStorage.getItem("scylax-sub-agents-v") !== "2") { saved = null; localStorage.setItem("scylax-sub-agents-v", "2"); } } catch (e) {}
+    }
     pickSub(navEl, saved || "");
     document.addEventListener("scylax:theme", function () {
       var cur = navEl.querySelector('[aria-selected="true"]');
