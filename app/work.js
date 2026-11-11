@@ -268,7 +268,7 @@
   function missionCard(m) {
     const state = stateOf(m.steps), [chip, label] = MISSION_STATE[state];
     const waiting = m.steps.find(s => s.status === 'blocked' || s.status === 'review');
-    const note = waiting ? notes.get(waiting.id) : '';
+    const note = waiting ? (notes.get(waiting.id) || tasks.find(x => x.id === waiting.id)?.latest_summary || '') : '';
     const leads = missionAgents(m);
     const doneStages = STAGES.filter(([r]) => stateOf(stepsOf(m, r)) === 'done').length;
     const stamp = Math.max(...m.steps.map(s => { const t = tasks.find(x => x.id === s.id) || {}; return t.completed_at || t.started_at || t.created_at || 0; }));
@@ -755,7 +755,7 @@
     const anyRunning = m.steps.some(s => s.status === 'running');
     const row = s => {
       const t = tasks.find(x => x.id === s.id) || s;
-      const note = (s.status === 'blocked' || s.status === 'review') ? notes.get(s.id) : '';
+      const note = (s.status === 'blocked' || s.status === 'review') ? (notes.get(s.id) || t.latest_summary || '') : '';
       const text = note || t.result || '';
       const open = `<button type="button" class="wk-step${s.status === 'review' ? ' wk-step-main' : ''}" data-step-id="${esc(s.id)}" style="--agent:${AGENTS[s.assignee]?.color || 'var(--hud-dim)'}">
         <span class="wk-step-top">${agentBadge(s.assignee)}<span class="wk-status" data-status="${esc(s.status)}">${esc(STATUS_LABEL[s.status] || s.status)}</span></span>
