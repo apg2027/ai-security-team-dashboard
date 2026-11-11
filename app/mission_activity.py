@@ -241,7 +241,7 @@ def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
         author = c.get("author") or "an agent"
         mine = author in ("owner", "user", "operator")
         add(c["created_at"], 15, "note", from_="you" if mine else author, to=["board"],
-            text="Added a note to the shared board." if mine else "Posted findings to the shared board.",
+            text="Added a note to the shared board." if mine or author == "claude" else "Posted findings to the shared board.",
             detail=_clip(body, DETAIL_LIMIT))
 
     out.sort(key=lambda r: (int(r["at"]), r["rank"], r["at"]))

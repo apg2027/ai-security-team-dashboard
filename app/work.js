@@ -505,11 +505,13 @@
     completed: 'Completed', assigned: 'Assigned', reassigned: 'Reassigned', commented: 'Note added', archived: 'Archived',
     review_requested: 'Sent for review', changes_requested: 'Changes requested', promoted: 'Moved to ready', reclaimed: 'Released', failed: 'Failed' };
 
-  // Notes carry the board's author: an agent's profile key ("default" is Atlas), or "owner" for what you did here.
+  // Notes carry the board's author: an agent's profile key ("default" is Atlas), "owner" for what you did here, or
+  // "claude" for what the coding assistant did on your behalf.
   const OWNER_AUTHORS = new Set(['owner', 'user', 'operator']);
   function authorName(key) {
     if (!key) return '';
     if (OWNER_AUTHORS.has(key)) return 'You';
+    if (key === 'claude') return 'Claude';
     if (key === 'auto-decomposer') return 'Hermes (split the card)';
     return AGENTS[key]?.name || key;
   }

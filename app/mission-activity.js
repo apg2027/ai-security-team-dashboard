@@ -27,6 +27,7 @@
   function nameOf(who, agent) {
     if (who === 'dashboard') return 'Dashboard';
     if (who === 'you') return 'You';
+    if (who === 'claude') return 'Claude';
     if (who === 'board') return 'Shared board';
     return agent(who)?.name || String(who || 'Agent');
   }

@@ -78,6 +78,20 @@ class OwnerAuthorTest(unittest.TestCase):
         for args in (("kanban", "dispatch"), ("kanban", "specify", "t_1")):
             self.assertNotEqual(self.env_for(*args), "owner")
 
+    def test_actions_claude_takes_for_you_are_labelled_claude(self):
+        import subprocess
+        from unittest.mock import patch
+        names = []
+        def fake(cmd, **kw):
+            names.append(kw["env"].get("HERMES_PROFILE_NAME")); return subprocess.CompletedProcess(cmd, 0, "ok", "")
+        with patch("work_board.subprocess.run", side_effect=fake):
+            work_board.mutate("hermes", {"action": "comment", "id": "t_1", "body": "hi", "by": "claude"})
+            work_board.mutate("hermes", {"action": "comment", "id": "t_1", "body": "hi"})
+        self.assertEqual(names[0], "claude")
+        self.assertEqual(names[-1], "owner")  # the label does not stick to the next request
+        with self.assertRaises(work_board.WorkError):
+            work_board.mutate("hermes", {"action": "comment", "id": "t_1", "body": "hi", "by": "atlas"})
+
 
 if __name__ == "__main__":
     unittest.main()

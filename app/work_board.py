@@ -123,11 +123,15 @@ def _priority(value: Any) -> int:
     return number
 
 
-# Who the board records for the owner's own actions from this app. Without it Hermes names the process's profile,
-# which for the app is Atlas ("default"), so a note you wrote read as if Atlas had. Commands that start agents are
-# left alone: Hermes also reads this name to pick a profile's secrets, and the dispatcher pins its own on workers.
+# Who the board records for actions taken from this app. Without it Hermes names the process's profile, which for
+# the app is Atlas ("default"), so a note you wrote read as if Atlas had. Commands that start agents are left alone:
+# Hermes also reads this name to pick a profile's secrets, and the dispatcher pins its own on workers.
 OWNER_AUTHOR = "owner"
+# A request can say it comes from the coding assistant working on the owner's behalf ({"by": "claude"}), so its notes
+# read as Claude's, not as the owner's own words.
+ACTORS = {"owner": OWNER_AUTHOR, "claude": "claude"}
 _AGENT_STARTING = {"dispatch", "daemon", "specify", "decompose"}
+_actor = threading.local()
 
 
 def _run(binary: str, *args: str, board: str = "default", env: Optional[dict] = None) -> str:
@@ -135,7 +139,7 @@ def _run(binary: str, *args: str, board: str = "default", env: Optional[dict] = 
     if board and board != "default":
         merged_env["HERMES_KANBAN_BOARD"] = board
     if args[:1] == ("kanban",) and (len(args) < 2 or args[1] not in _AGENT_STARTING):
-        merged_env["HERMES_PROFILE_NAME"] = OWNER_AUTHOR
+        merged_env["HERMES_PROFILE_NAME"] = getattr(_actor, "name", OWNER_AUTHOR)
     if env:
         merged_env.update(env)
     try:
@@ -464,9 +468,14 @@ def download_attachment(binary: str, attachment_id: Any, board: str = "default")
 def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[str, Any]:
     """Execute board actions: lifecycle, dependencies, attachments, bulk, and boards.
     Whatever happens, the snapshot cache is dropped so the next read shows the change."""
+    by = data.get("by", "owner") if isinstance(data, dict) else "owner"
+    if by not in ACTORS:
+        raise WorkError("Unknown actor")
+    _actor.name = ACTORS[by]
     try:
         return _mutate(binary, data, board)
     finally:
+        _actor.name = OWNER_AUTHOR
         invalidate_cache()
 
 
