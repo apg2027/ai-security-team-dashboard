@@ -5490,6 +5490,13 @@ def library_brief(member, index=True):
         "by file name matches the whole name as a glob, so give it a wildcard: DET-1029* or *ransomware*, not "
         "DET- or a regular expression. Use a content search to find text inside files. If a name search returns "
         "nothing, try a wildcard, a content search or ls before you report a file as missing.",
+        # Seen in a vulnerability-triage mission: Patch stopped to ask where a finding was when it sat on Proof's
+        # shelf, and Proof searched "Critical" and "Open" separately and reported 8 open Criticals where 2 files
+        # matched both.
+        "If a document you need is not on your shelf, search the other shelves in that folder before you stop "
+        "to ask the owner. When you count or combine records, work from the actual lists of matching files (the "
+        "files that meet every condition, not each condition searched alone), list the IDs you counted, and "
+        "never estimate a number.",
     ]
     if files:
         lines.append(f"Newest {min(len(files), LIBRARY_BRIEF_TITLES)} on your shelf:")
@@ -5544,7 +5551,8 @@ def log_brief(member):
     return (
         f"Activity log: after finishing any piece of real work, append one line to {ACTIVITY_LOG} in the format "
         f"TIMESTAMP | {member['name']} | what was done | how long it took, with an ISO-8601 timestamp that has an "
-        f"offset (for example 2026-11-11T01:35:47+00:00). One plain line, no essays. Append it with "
+        f"offset, read from the clock with date -u +%Y-%m-%dT%H:%M:%S+00:00 (never typed or guessed). One plain "
+        f"line, no essays. Append it with "
         f"printf '<line>\\n' >> \"{ACTIVITY_LOG}\" or your file tools, and never rewrite or trim the file."
     )
 
