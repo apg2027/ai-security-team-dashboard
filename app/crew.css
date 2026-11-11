@@ -273,3 +273,7 @@ html:not(.immersive) .dos-sess-id { font-family: var(--font-code); }
 html:not(.immersive) .agent-dot::before, html:not(.immersive) .agent-dot::after { content: none; }
 html:not(.immersive) .agent-dot, html:not(.immersive) .agent-dot.active { box-shadow: none; outline-offset: -2px; border: 0; transform: none; }
 html:not(.immersive) .agent-dot.active .agent-dot-face { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* Hour bars use the one accent, by intensity, instead of a per-agent colour. */
+html:not(.immersive) .dos-hour { background: var(--line); border-radius: 3px; }
+html:not(.immersive) .dos-hour.on { background: color-mix(in srgb, var(--accent) var(--v, 60%), var(--surface)) !important; }
+html:not(.immersive) .dos-hour-axis { font: 400 12px var(--font-ui); color: var(--fg-3); letter-spacing: 0; }

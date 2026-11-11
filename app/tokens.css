@@ -157,3 +157,36 @@ html:not(.immersive) :is(.figure-value, .figure-num, .stat-value, .hbar-value, .
 html:not(.immersive) .figure, html:not(.immersive) .figure.amber, html:not(.immersive) .figure.white { color: var(--fg); font-family: var(--font-ui); font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 html:not(.immersive) .figure-label { font: 400 12px/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--fg-3); }
 html:not(.immersive) .panel-icon { color: var(--fg-3); }
+
+/* ---- Form controls follow the theme (found in the light-mode visual pass) ----
+   Several inputs, selects and toolbar buttons had a hard-coded navy background, so they were
+   dark boxes with dark text in light mode. */
+html:not(.immersive) :is(.work-automation input, .voice-extra select, .voice-cast input, .voice-cast select,
+  .resource-status-filter, .resource-panel select, .term-toolbar button, .term-toolbar select, .term-toolbar input,
+  [data-view="terminal"] input, [data-view="terminal"] select, [data-view="terminal"] button:not(.as-accent)) {
+  background: var(--surface); color: var(--fg); border: 1px solid var(--line-strong); border-radius: var(--r-md);
+}
+html:not(.immersive) :is(.resource-panel select option, .work-automation select option) { background: var(--surface); color: var(--fg); }
+html:not(.immersive) :is(.work-automation input, [data-view="terminal"] input)::placeholder { color: var(--fg-3); }
+html:not(.immersive) :is(.term-toolbar button, [data-view="terminal"] button:not(.as-accent)):hover { background: var(--sunken); }
+/* Selected segment (Dark / Light / System, text size): accent fill with readable text in both modes. */
+html:not(.immersive) .set-seg-item.on, html[data-resolved-mode="light"]:not(.immersive) .set-seg-item.on { background: var(--accent); color: var(--background); }
+/* The share ring on Chat: its figure follows the text colour. */
+html:not(.immersive) .comms-donut :is(.donut-pct, .donut-who) { color: var(--fg); }
+html:not(.immersive) .comms-donut text { fill: var(--fg); }
+/* The tab bar sits on the page background without a band. */
+.subnav { background: var(--background); }
+html:not(.immersive) .work-automation button[type="submit"], html:not(.immersive) .work-automation > button { color: var(--background); background: var(--accent); border: 1px solid var(--accent); border-radius: var(--r-md); }
+
+/* ---- Phone fixes from the visual pass ---- */
+/* Panels that had a hard-coded near-black background on small screens. */
+html:not(.immersive) :is(.cron-job, .lib-rail, .lib-main, .lib-meta, .comms-rail, .comms-main, .comms-side, .model-card, .motion-item[aria-pressed="true"]) { background: var(--surface) !important; border-color: var(--line); }
+/* The Talk and Chat bar is only as wide as its buttons, so it no longer lies across the page. */
+@media (max-width: 1099px) {
+  #conversation-shell:not(:has([data-conversation-panel]:not([hidden]))) { left: auto; }
+  .conversation-bar { width: max-content; margin-left: auto; border-color: var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-overlay); background: var(--surface); }
+}
+
+/* The greeting's emoji stays on the same line as the name on a phone. */
+#home-greeting { text-wrap: balance; }
+@media (max-width: 600px) { #home-greeting { font-size: clamp(26px, 8vw, 34px); } }

@@ -962,3 +962,5 @@ html:not(.immersive) [data-view="home"] .home-day #home-agenda { max-height: non
 /* Workstreams: the deck is the page, so it needs no top spacing of its own. */
 html:not(.immersive) [data-view="home"] .home-deck { margin-top: 0; }
 html:not(.immersive) [data-view="home"] .home-deck-zone { display: none; }
+/* Today: the two cards start on the same line. */
+html:not(.immersive) [data-view="home"] .home-day > .home-section { margin-top: 0; }

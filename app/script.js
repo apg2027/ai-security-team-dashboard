@@ -1908,7 +1908,7 @@ function renderRosterDossier() {
         </div>
         <div class="dos-hours">
           ${hours.map((v, h) => `<div class="dos-hour${v ? " on" : ""}" title="${String(h).padStart(2, "0")}:00 \u00b7 ${v} event${v === 1 ? "" : "s"}"
-            style="${v ? `background: color-mix(in oklab, ${accent} ${Math.round(30 + 70 * Math.sqrt(v / hMax))}%, rgba(6,11,20,0.92))` : ""}"></div>`).join("")}
+            style="${v ? `--v:${Math.round(30 + 70 * Math.sqrt(v / hMax))}%;background: color-mix(in oklab, ${accent} ${Math.round(30 + 70 * Math.sqrt(v / hMax))}%, rgba(6,11,20,0.92))` : ""}"></div>`).join("")}
         </div>
         <div class="dos-hour-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
 
