@@ -950,3 +950,15 @@ html:not(.immersive) [data-view="home"] .home-confetti { top: 60px; }
 /* The mic and stop buttons only need their row while a conversation is running. */
 html:not(.immersive) [data-view="home"] .crew-slot:not(:has(.convo-dock.on)) { min-height: 0; height: 0; overflow: hidden; }
 html:not(.immersive) [data-view="home"] .crew-slot:has(.convo-dock.on) { display: flex; justify-content: center; padding: 6px 0 2px; }
+
+/* ---- Home sub-pages (calm layout): Overview, Today, Workstreams ---- */
+[data-view="home"] .subnav { margin: 0 0 var(--home-gap); }
+[data-view="home"] .subnav[hidden] { display: none; }
+/* Today on its own: priorities and calendar take the full width, side by side. */
+html:not(.immersive) [data-view="home"] .home-grid:has(> .col-right[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "day"; }
+html:not(.immersive) [data-view="home"] .home-grid:not(:has(> :not([hidden]))) { display: none; }
+html:not(.immersive) [data-view="home"] .home-day #home-priorities,
+html:not(.immersive) [data-view="home"] .home-day #home-agenda { max-height: none; overflow: visible; }
+/* Workstreams: the deck is the page, so it needs no top spacing of its own. */
+html:not(.immersive) [data-view="home"] .home-deck { margin-top: 0; }
+html:not(.immersive) [data-view="home"] .home-deck-zone { display: none; }

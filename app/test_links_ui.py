@@ -218,6 +218,8 @@ def run():
 
             # Library document: Notion page and Obsidian note open in apps; obsidian://new is not a link;
             # a lookalike domain stays an ordinary link.
+            # Saved documents are on Home's Workstreams sub-page.
+            page.locator('[data-subnav="home"] [data-sub="workstreams"]').click()
             page.locator("[data-home-doc='links.md']").click()
             bubble = page.locator("[data-view=library] a[href^='https://www.notion.so/team/Spec']").first
             bubble.wait_for()

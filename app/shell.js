@@ -38,7 +38,10 @@
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
       if (on && focus) b.focus();
     });
-    view.querySelectorAll("[data-sub-panel]").forEach(function (p) { p.hidden = p.getAttribute("data-sub-panel") !== name; });
+    // A page marked data-subnav-calm shows everything at once under the Immersive backdrop.
+    var all = navEl.hasAttribute("data-subnav-calm") && document.documentElement.classList.contains("immersive");
+    navEl.hidden = all;
+    view.querySelectorAll("[data-sub-panel]").forEach(function (p) { p.hidden = !all && p.getAttribute("data-sub-panel") !== name; });
     try { localStorage.setItem("scylax-sub-" + navEl.getAttribute("data-subnav"), name); } catch (e) {}
     // Canvases and charts in a panel that was hidden need to measure themselves again.
     requestAnimationFrame(function () { window.dispatchEvent(new Event("resize")); });
@@ -47,6 +50,10 @@
     var saved = null;
     try { saved = localStorage.getItem("scylax-sub-" + navEl.getAttribute("data-subnav")); } catch (e) {}
     pickSub(navEl, saved || "");
+    document.addEventListener("scylax:theme", function () {
+      var cur = navEl.querySelector('[aria-selected="true"]');
+      pickSub(navEl, cur ? cur.getAttribute("data-sub") : "");
+    });
     navEl.addEventListener("click", function (e) {
       var b = e.target.closest("[data-sub]");
       if (b) pickSub(navEl, b.getAttribute("data-sub"));
