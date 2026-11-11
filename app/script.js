@@ -5097,16 +5097,20 @@ function connectSSE() {
 /* The header is fixed, so the scrolling band below it has to know exactly how tall the
    header actually is. Measure it rather than hardcoding, because it changes with the
    viewport (and it bit me once already when the nav grew). */
-// From 1100px the header is a left sidebar (shell.css), so there is no band above the page.
+// From 1100px the header is a left sidebar (shell.css), so there is no band above the page,
+// except in Spatial mode, which keeps the top bar.
 const SIDEBAR_MQ = window.matchMedia("(min-width: 1100px)");
 function setFrameVars() {
   const bar = document.querySelector(".topbar");
   if (bar) {
-    document.documentElement.style.setProperty("--header-h", SIDEBAR_MQ.matches ? "0px" : Math.round(bar.offsetHeight) + "px");
+    const spatial = !!document.querySelector('.view[data-view="spatial"]:not([hidden])');
+    document.documentElement.style.setProperty("--header-h", SIDEBAR_MQ.matches && !spatial ? "0px" : Math.round(bar.offsetHeight) + "px");
   }
 }
 setFrameVars();
 window.addEventListener("resize", setFrameVars);
+// The layout changes when Spatial opens or closes; measure after the view has switched.
+document.addEventListener("scylax:view", () => requestAnimationFrame(setFrameVars));
 hydrate().then(() => { if (!NO_SSE) connectSSE(); });
 const CTL_POLL_MS = 5000;
 
