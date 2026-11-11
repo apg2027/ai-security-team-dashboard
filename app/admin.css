@@ -1,7 +1,7 @@
 /* Admin view. The page frame and panels come from settings.css. */
 .admin-sections { display: grid; gap: 1.25rem; }
 .admin-note { margin: 0 0 1.25rem; font-size: 0.86rem; color: var(--hud-dim); }
-.admin-error { margin: 0 0 1.25rem; font-size: 0.86rem; color: #ff9d9d; }
+.admin-error { margin: 0 0 1.25rem; font-size: 0.86rem; color: var(--crit); }
 .admin-error[hidden] { display: none; }
 .admin-rows { display: grid; margin-top: 0.75rem; }
 .admin-row {

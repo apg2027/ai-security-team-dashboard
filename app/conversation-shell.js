@@ -103,10 +103,14 @@
     render();
   });
   end.addEventListener('click', () => { convoEnd('conversation ended'); render(); });
+  const sessionStart = Date.now();
   document.addEventListener('scylax:view', event => {
     const previous = currentView;
     currentView = event.detail;
-    if (previous === 'chat' && currentView !== 'chat' && (CHAT_LOG[CHAT_AGENT] || []).length && !dismissed) {
+    // Hand the chat to the popup only if something was said since this page loaded. Loaded history
+    // is older than that, so an old conversation no longer opens the popup every time you leave Chat.
+    const chatted = (CHAT_LOG[CHAT_AGENT] || []).some(message => (message.at || 0) >= sessionStart);
+    if (previous === 'chat' && currentView !== 'chat' && chatted && !dismissed) {
       open = true;
       openedBefore = true;
       queueMicrotask(() => loadChat(CHAT_AGENT));
