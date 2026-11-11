@@ -1645,6 +1645,8 @@ const AGENT_STATE = {
   blocked: [0, "Blocked", "blk"], review: [1, "Waiting on you", "wait"],
   running: [2, "Working", "run"], idle: [3, "Idle", "idle"],
 };
+const AGENT_EMOJI = { blk: "🚧", wait: "👀", run: "⚡", idle: "💤" };
+let HOME_AGENT_ROWS = [], HOME_AGENTS_SIG = "";
 function renderHomeAgents() {
   const list = document.getElementById("home-agents");
   if (!list || !CREW.length) return;
@@ -1657,20 +1659,46 @@ function renderHomeAgents() {
     const [rank, label, cls] = AGENT_STATE[key] || AGENT_STATE.idle;
     return { c, task, rank, label, cls };
   }).sort((a, b) => a.rank - b.rank || CREW.indexOf(a.c) - CREW.indexOf(b.c));
-  const busy = rows.filter((r) => r.rank < 3).length;
+  // The state snapshot lands every few seconds; only redraw when something actually changed,
+  // so the faces do not blink and a hover is not interrupted.
+  const sig = rows.map((r) => r.c.key + ":" + r.cls + ":" + (r.task ? r.task.id : "")).join("|") + "::" + HOME_AGENT;
+  if (sig === HOME_AGENTS_SIG) return;
+  HOME_AGENTS_SIG = sig;
+  HOME_AGENT_ROWS = rows;
+  const needYou = rows.filter((r) => r.rank < 2).length;
   const count = document.getElementById("home-agents-count");
-  if (count) count.textContent = busy ? `${busy} active of ${CREW.length}` : `${CREW.length}`;
-  const shown = rows.slice(0, 8);
-  list.innerHTML = shown.map(({ c, task, label, cls }) => `
-    <li><button type="button" class="home-agent-row${c.key === HOME_AGENT ? " is-voice" : ""}" data-homeagent="${esc(c.key)}"
-        title="Talk to ${esc(c.name)}" aria-label="${esc(c.name)}, ${esc(label)}. Talk to ${esc(c.name)}">
-      <span class="home-agent-mono" aria-hidden="true">${esc(c.initials || String(c.name || c.key).slice(0, 2).toUpperCase())}</span>
+  if (count) count.textContent = needYou ? `${needYou} need you` : "all clear";
+  if (list.children.length) list.classList.add("arrived");   // the pop-in plays once
+  list.innerHTML = rows.map(({ c, label, cls }, i) => `
+    <li style="--i:${i}"><button type="button" class="home-agent-tile${c.key === HOME_AGENT ? " is-voice" : ""}" data-homeagent="${esc(c.key)}"
+        aria-label="${esc(c.name)}, ${esc(label)}. Talk to ${esc(c.name)}">
+      <span class="home-agent-pic"><img src="${AV(c.key)}" alt="" loading="lazy"><i class="home-agent-dot" data-state="${cls}" aria-hidden="true"></i></span>
       <span class="home-agent-name">${esc(c.name)}</span>
-      <span class="home-agent-task">${esc(task ? task.title || task.id : c.role || "")}</span>
-      <span class="home-agent-state" data-state="${cls}"><i aria-hidden="true"></i>${esc(label)}</span>
-    </button></li>`).join("") +
-    (rows.length > shown.length ? `<li class="home-agents-more">${rows.length - shown.length} more in Agents</li>` : "");
+    </button></li>`).join("");
+  showAgentHero(HOME_AGENT);
 }
+/* The card under the faces: whoever you are hovering, otherwise whoever voice is pointed at. */
+function showAgentHero(key) {
+  const hero = document.getElementById("home-agent-hero");
+  const row = HOME_AGENT_ROWS.find((r) => r.c.key === key) || HOME_AGENT_ROWS.find((r) => r.c.key === HOME_AGENT) || HOME_AGENT_ROWS[0];
+  if (!hero || !row) return;
+  const { c, task, label, cls } = row;
+  hero.innerHTML = `<img class="home-agent-hero-pic" src="${AV(c.key)}" alt="">
+    <div class="home-agent-hero-text">
+      <div class="home-agent-hero-name">${esc(c.name)}${c.key === HOME_AGENT ? '<span class="home-agent-hero-tag">on voice</span>' : ""}</div>
+      <div class="home-agent-hero-role">${esc(c.role || "")}</div>
+      <div class="home-agent-hero-status" data-state="${cls}"><span aria-hidden="true">${AGENT_EMOJI[cls] || ""}</span> ${esc(label)}${task ? " · " + esc(task.title || task.id) : ""}</div>
+    </div>`;
+}
+(function () {
+  const list = document.getElementById("home-agents");
+  if (!list) return;
+  const key = (e) => e.target.closest && e.target.closest("[data-homeagent]")?.getAttribute("data-homeagent");
+  list.addEventListener("mouseover", (e) => { const k = key(e); if (k) showAgentHero(k); });
+  list.addEventListener("focusin", (e) => { const k = key(e); if (k) showAgentHero(k); });
+  list.addEventListener("mouseleave", () => showAgentHero(HOME_AGENT));
+  list.addEventListener("focusout", () => showAgentHero(HOME_AGENT));
+})();
 document.addEventListener("scylax:home-work", renderHomeAgents);
 
 function renderHomeCrew() {
