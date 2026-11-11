@@ -554,4 +554,18 @@
       card.style.setProperty('--my', `${event.clientY - box.top}px`);
     });
   }, {passive: true});
+
+  /* The four stat tiles are the KPI strip at the top of the calm layout, and stay under the
+     assistant with the Immersive backdrop on. One element moves, so its handlers come along. */
+  function placeTiles() {
+    const tiles = root.querySelector('.chips'), page = root.querySelector('.home-page');
+    const mid = root.querySelector('.col-mid'), anchor = root.querySelector('.home-launch');
+    if (!tiles || !page || !mid || !anchor) return;
+    const calm = !document.documentElement.classList.contains('immersive');
+    if (calm && tiles.parentElement !== page) page.insertBefore(tiles, anchor);
+    else if (!calm && tiles.parentElement !== mid) mid.insertBefore(tiles, root.querySelector('.home-agents'));
+    tiles.classList.toggle('home-kpis', calm);
+  }
+  placeTiles();
+  document.addEventListener('scylax:theme', placeTiles);
 })();

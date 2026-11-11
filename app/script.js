@@ -1639,8 +1639,43 @@ function greetAsAgent(key, alwaysGreet = false) {
 
 let HOME_CREW_SIG = "";
 
+/* Agents on Home as a status list: who is working, who waits on you, who is blocked, and what
+   on. Status comes from the Work board (home.js publishes it), falling back to the crew state. */
+const AGENT_STATE = {
+  blocked: [0, "Blocked", "blk"], review: [1, "Waiting on you", "wait"],
+  running: [2, "Working", "run"], idle: [3, "Idle", "idle"],
+};
+function renderHomeAgents() {
+  const list = document.getElementById("home-agents");
+  if (!list || !CREW.length) return;
+  const tasks = (window.__jarvisHomeWorkSnapshot && window.__jarvisHomeWorkSnapshot.tasks) || [];
+  const rows = CREW.map((c) => {
+    const mine = tasks.filter((t) => t.assignee === c.key);
+    const pick = (s) => mine.find((t) => t.status === s);
+    const task = pick("running") || pick("review") || pick("blocked");
+    const key = task ? task.status : "idle";
+    const [rank, label, cls] = AGENT_STATE[key] || AGENT_STATE.idle;
+    return { c, task, rank, label, cls };
+  }).sort((a, b) => a.rank - b.rank || CREW.indexOf(a.c) - CREW.indexOf(b.c));
+  const busy = rows.filter((r) => r.rank < 3).length;
+  const count = document.getElementById("home-agents-count");
+  if (count) count.textContent = busy ? `${busy} active of ${CREW.length}` : `${CREW.length}`;
+  const shown = rows.slice(0, 8);
+  list.innerHTML = shown.map(({ c, task, label, cls }) => `
+    <li><button type="button" class="home-agent-row${c.key === HOME_AGENT ? " is-voice" : ""}" data-homeagent="${esc(c.key)}"
+        title="Talk to ${esc(c.name)}" aria-label="${esc(c.name)}, ${esc(label)}. Talk to ${esc(c.name)}">
+      <span class="home-agent-mono" aria-hidden="true">${esc(c.initials || String(c.name || c.key).slice(0, 2).toUpperCase())}</span>
+      <span class="home-agent-name">${esc(c.name)}</span>
+      <span class="home-agent-task">${esc(task ? task.title || task.id : c.role || "")}</span>
+      <span class="home-agent-state" data-state="${cls}"><i aria-hidden="true"></i>${esc(label)}</span>
+    </button></li>`).join("") +
+    (rows.length > shown.length ? `<li class="home-agents-more">${rows.length - shown.length} more in Agents</li>` : "");
+}
+document.addEventListener("scylax:home-work", renderHomeAgents);
+
 function renderHomeCrew() {
   const host = document.getElementById("home-crew");
+  renderHomeAgents();
   if (!host || !CREW.length) return;
   // The state snapshot lands every 3 seconds and calls this each time. Rebuilding identical
   // markup on that cadence is wasted work, and once these faces animate in it would restart
