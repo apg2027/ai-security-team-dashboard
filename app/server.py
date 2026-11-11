@@ -954,6 +954,42 @@ def read_activity_log(problems):
         return result
 
 
+ACTIVITY_HISTORY_DAYS = 371      # 53 weeks: the year view, like a contribution graph
+
+
+def activity_history():
+    """Per-agent event counts for the last 53 weeks, for the activity calendar.
+
+    Counted per UTC hour, sparse: [[hour_index, count], ...] where hour_index is
+    epoch seconds // 3600. The page turns hours into its OWN local days, so a day
+    boundary is midnight wherever the viewer is, not midnight UTC. Rows that match
+    no current agent (archived or unknown names) are left out, the same as the
+    hour-of-day heat map.
+    """
+    problems = []
+    log = read_activity_log(problems)
+    now = time.time()
+    start = now - ACTIVITY_HISTORY_DAYS * 86400
+    buckets = {member["key"]: {} for member in CREW}
+    for row in log["rows"]:
+        key, ts = row["key"], row["ts"]
+        if key not in buckets or ts is None or ts < start or ts > now + 3600:
+            continue
+        hour = int(ts // 3600)
+        buckets[key][hour] = buckets[key].get(hour, 0) + 1
+    return {
+        "now": now,
+        "days": ACTIVITY_HISTORY_DAYS,
+        "available": log["available"],
+        "problems": problems,
+        "agents": [
+            {"key": member["key"], "name": member["name"],
+             "hours": sorted([h, c] for h, c in buckets[member["key"]].items())}
+            for member in CREW
+        ],
+    }
+
+
 # --------------------------------------------------------------------------
 # Source 3 — this machine
 # --------------------------------------------------------------------------
@@ -7424,7 +7460,7 @@ class Handler(BaseHTTPRequestHandler):
         # styles.css deliberately: the Docs tab fetches it, and without the route
         # the fetch 404s and the tab falls back to the copy baked into the page —
         # so the file you edit never appears and nothing tells you why.
-        if path in ("/agent-call.js", "/admin.js", "/admin.css", "/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/mission-activity.js", "/mission-activity.css", "/agent-suggest.js", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/team-intro.js", "/team-intro.css", "/tokens.css", "/shell.css", "/shell.js", "/favicon.svg", "/sw.js", "/docs.md"):
+        if path in ("/agent-call.js", "/admin.js", "/admin.css", "/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/mission-activity.js", "/mission-activity.css", "/agent-suggest.js", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/team-intro.js", "/team-intro.css", "/tokens.css", "/shell.css", "/shell.js", "/activity-calendar.js", "/favicon.svg", "/sw.js", "/docs.md"):
             name = path.lstrip("/")
             if name == "docs.md" and not (PROJECT_DIR / "docs.md").exists():
                 # No file written yet: serve the manual the design carries, so the
@@ -7663,6 +7699,13 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/deploy/status":
             self._send(200, read_deployment())
+            return
+
+        if path == "/api/activity/history":
+            try:
+                self._send(200, activity_history())
+            except Exception as exc:      # never 500 silently
+                self._send(500, {"error": str(exc), "version": VERSION})
             return
 
         if path == "/api/state":
