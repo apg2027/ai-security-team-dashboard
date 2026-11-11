@@ -101,6 +101,7 @@ class LatestSummaryTest(unittest.TestCase):
             db = Path(tmp) / "kanban.db"
             conn = sqlite3.connect(db)
             conn.execute("CREATE TABLE task_runs (id INTEGER PRIMARY KEY, task_id TEXT, summary TEXT)")
+            conn.execute("CREATE TABLE task_comments (id INTEGER PRIMARY KEY, task_id TEXT, author TEXT, body TEXT, created_at INTEGER)")
             conn.executemany("INSERT INTO task_runs (task_id, summary) VALUES (?, ?)",
                              [("t_a", "first try"), ("t_a", "Found 7 open."), ("t_b", None), ("t_c", "done earlier")])
             conn.commit(); conn.close()
@@ -110,8 +111,35 @@ class LatestSummaryTest(unittest.TestCase):
             with mock.patch.object(work_board, "_db_conn", side_effect=connect):
                 work_board._add_latest_summaries(tasks, "default")
         self.assertEqual(tasks[0]["latest_summary"], "Found 7 open.")
-        self.assertNotIn("latest_summary", tasks[1])  # no summary yet
+        self.assertNotIn("latest_by", tasks[0])  # a review hand-off is the agent's own
+        self.assertNotIn("latest_summary", tasks[1])  # no summary yet, and nobody wrote a block note
         self.assertNotIn("latest_summary", tasks[2])  # not waiting on the owner
+
+
+class BlockedByTest(unittest.TestCase):
+    """A parked card says who parked it: its agent asking, or a note from the owner or Claude."""
+    def test_block_note_author_and_reason(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "kanban.db"
+            conn = sqlite3.connect(db)
+            conn.execute("CREATE TABLE task_runs (id INTEGER PRIMARY KEY, task_id TEXT, summary TEXT)")
+            conn.execute("CREATE TABLE task_comments (id INTEGER PRIMARY KEY, task_id TEXT, author TEXT, body TEXT, created_at INTEGER)")
+            conn.executemany("INSERT INTO task_comments (task_id, author, body, created_at) VALUES (?, ?, ?, ?)",
+                             [("t_a", "gate", "BLOCKED: Need the vendor contact.", 10),
+                              ("t_a", "claude", "BLOCKED: Demo card: parked.", 20),
+                              ("t_b", "scout", "BLOCKED: No time range given.", 15)])
+            conn.commit(); conn.close()
+            tasks = [{"id": "t_a", "status": "blocked"}, {"id": "t_b", "status": "blocked"}]
+            def connect(board):
+                c = sqlite3.connect(db); c.row_factory = sqlite3.Row; return c
+            with mock.patch.object(work_board, "_db_conn", side_effect=connect):
+                work_board._add_latest_summaries(tasks, "default")
+        self.assertEqual((tasks[0]["latest_by"], tasks[0]["latest_summary"]), ("claude", "Demo card: parked."))
+        self.assertEqual((tasks[1]["latest_by"], tasks[1]["latest_summary"]), ("scout", "No time range given."))
+        detail = {"task": {"status": "blocked"}, "comments": [{"author": "owner", "body": "BLOCKED: Wait for Monday."}]}
+        self.assertEqual(work_board._blocked_by(detail), "owner")
+        self.assertIsNone(work_board._blocked_by({"task": {"status": "review"}, "comments": detail["comments"]}))
 
 
 if __name__ == "__main__":

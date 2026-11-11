@@ -368,6 +368,16 @@ def _add_latest_summaries(tasks: list, board: str) -> None:
             "ORDER BY id ASC", list(waiting)).fetchall()
         for row in rows:  # ascending, so the newest run's summary wins
             waiting[row["task_id"]]["latest_summary"] = row["summary"]
+        # A blocked card's note is its block reason, and that was not always written by its agent: the owner (or
+        # Claude for the owner) can park a card. Hermes keeps "BLOCKED: <reason>" as a note by whoever blocked it.
+        blocked = [tid for tid, t in waiting.items() if t.get("status") == "blocked"]
+        if blocked:
+            marks = ",".join("?" for _ in blocked)
+            for row in conn.execute(
+                    f"SELECT task_id, author, body FROM task_comments WHERE task_id IN ({marks}) AND body LIKE 'BLOCKED:%' "
+                    "ORDER BY created_at ASC, id ASC", blocked).fetchall():
+                waiting[row["task_id"]]["latest_by"] = row["author"]
+                waiting[row["task_id"]]["latest_summary"] = row["body"][len("BLOCKED:"):].strip()
     except sqlite3.Error:
         pass
     finally:
@@ -401,6 +411,15 @@ def snapshot(binary: str, board: str = "default", fresh: bool = False) -> dict[s
         "profiles": profiles,
         "agents": agents,
     }
+
+
+def _blocked_by(data: dict) -> Optional[str]:
+    """Who wrote a blocked card's reason: the author of its latest "BLOCKED:" note, or None."""
+    task = data.get("task") if isinstance(data.get("task"), dict) else data
+    if (task or {}).get("status") != "blocked":
+        return None
+    notes = [c for c in data.get("comments") or [] if str(c.get("body") or "").startswith("BLOCKED:")]
+    return notes[-1].get("author") if notes else None
 
 
 def detail(binary: str, ident: str, board: str = "default") -> dict[str, Any]:
@@ -439,6 +458,7 @@ def detail(binary: str, ident: str, board: str = "default") -> dict[str, Any]:
         finally:
             conn.close()
 
+    data["latest_by"] = _blocked_by(data)
     if "attachments" not in data:
         data["attachments"] = []
     if "links" not in data:

@@ -283,7 +283,10 @@
           const who = reviews.map(s => AGENTS[s.assignee]?.name || s.assignee).join(', ');
           return `<span class="wk-card-blurb is-note"><b>${reviews.length} steps want your review</b><span>${esc(who)}. Open the mission to approve them.</span></span>`;
         }
-        return `<span class="wk-card-blurb is-note"><b>${esc(AGENTS[waiting.assignee]?.name || 'Agent')} ${waiting.status === 'review' ? 'wants a review' : 'asks'}</b><span>${esc(String(note || 'Open the mission to see what is needed.').slice(0, 220))}</span></span>`;
+        const card = tasks.find(x => x.id === waiting.id) || {}, by = notesBy.get(waiting.id) || card.latest_by;
+        const agent = AGENTS[waiting.assignee]?.name || 'Agent';
+        const head = waiting.status === 'review' ? agent + ' wants a review' : by && by !== waiting.assignee ? `${authorName(by)} parked ${agent}'s step` : agent + ' asks';
+        return `<span class="wk-card-blurb is-note"><b>${esc(head)}</b><span>${esc(String(note || 'Open the mission to see what is needed.').slice(0, 220))}</span></span>`;
       })() : ''}
       <ol class="wk-steps" aria-label="Mission progress: ${doneStages} of 3 steps done">${STAGES.map(([r, l]) => `<li data-state="${stateOf(stepsOf(m, r))}">${l}</li>`).join('')}</ol>
       <span class="wk-card-foot"><span class="wk-avatars">${leads.map(p => avatar(p, 'wk-avatar', AGENTS[p]?.name || p)).join('')}<span>${esc(leads.map(p => AGENTS[p]?.name || p).join(' + '))}</span></span>${waiting ? '<span class="wk-cta">Reply →</span>' : `<span class="wk-time">${doneStages}/3</span>`}</span>
@@ -293,7 +296,7 @@
   function card(t) {
     // Blocked and in-review cards are waiting on the owner; fetchNotes() loads their latest agent note.
     const needsYou = t.status === 'blocked' || t.status === 'review';
-    const note = needsYou ? notes.get(t.id) : '';
+    const note = needsYou ? (notes.get(t.id) || t.latest_summary || '') : '';
     const blurb = note || t.body || t.result || '';
     const stamp = t.completed_at || t.started_at || t.created_at;
     const isSelected = selected.has(t.id);
@@ -307,7 +310,7 @@
         <span class="wk-time">${esc(ago(stamp))}</span>
       </span>
       <strong class="wk-card-title">${esc(t.title || t.id)}</strong>
-      ${blurb ? `<span class="wk-card-blurb${note ? ' is-note' : ''}">${note ? `<b>${t.status === 'review' ? 'Wants a review' : 'Agent asks'}</b>` : ''}<span>${esc(String(blurb).slice(0, 220))}</span></span>` : ''}
+      ${blurb ? `<span class="wk-card-blurb${note ? ' is-note' : ''}">${note ? `<b>${esc(noteHead(t, notesBy.get(t.id) || t.latest_by, t.status === 'review'))}</b>` : ''}<span>${esc(String(blurb).slice(0, 220))}</span></span>` : ''}
       <div class="wk-card-tags">
         ${p > 0 ? `<span class="wk-tag" title="Priority: ${PRIORITY_LABEL[p] || p}">P${p} · ${PRIORITY_LABEL[p] || 'Priority'}</span>` : ''}
         ${parentsCount > 0 ? `<span class="wk-tag" title="Dependencies">↳ ${parentsCount} dep</span>` : ''}
@@ -516,6 +519,12 @@
   // Notes carry the board's author: an agent's profile key ("default" is Atlas), "owner" for what you did here, or
   // "claude" for what the coding assistant did on your behalf.
   const OWNER_AUTHORS = new Set(['owner', 'user', 'operator']);
+  // The heading over a waiting card's note: the agent asks, or someone else (You, Claude) left the note.
+  function noteHead(t, by, review) {
+    if (review) return 'Wants a review';
+    return by && by !== t.assignee ? 'Note from ' + authorName(by) : 'Agent asks';
+  }
+  const notesBy = new Map();   // card id -> who wrote its waiting note, from the card's detail
   function authorName(key) {
     if (!key) return '';
     if (OWNER_AUTHORS.has(key)) return 'You';
@@ -629,7 +638,7 @@
         ${t.completed_at ? `<div><dt>Finished</dt><dd>${esc(when(t.completed_at))}</dd></div>` : ''}
         ${t.workspace_path ? `<div><dt>Workspace</dt><dd><code>${esc(t.workspace_path)}</code></dd></div>` : ''}
       </dl>
-      ${note ? `<section class="wk-callout" style="--agent:${AGENTS[t.assignee]?.color || 'var(--hud-amber)'}"><h3>Latest from ${esc(AGENTS[t.assignee]?.name || 'the agent')}</h3><p>${esc(note)}</p></section>` : ''}
+      ${note ? `<section class="wk-callout" style="--agent:${AGENTS[t.assignee]?.color || 'var(--hud-amber)'}"><h3>${(() => { const by = d?.latest_by || notesBy.get(t.id) || t.latest_by; return by && by !== t.assignee && s === 'blocked' ? 'Note from ' + esc(authorName(by)) : 'Latest from ' + esc(AGENTS[t.assignee]?.name || 'the agent'); })()}</h3><p>${esc(note)}</p></section>` : ''}
       ${developmentPanel(t, d)}
       ${actionsFor(t, note)}
 
@@ -710,6 +719,7 @@
       if (!r.ok) throw Error(d.error || 'Could not load card details');
       if (openId !== t.id) return;
       if (d.latest_summary !== undefined) notes.set(t.id, d.latest_summary || '');
+      if (d.latest_by !== undefined) { if (d.latest_by) notesBy.set(t.id, d.latest_by); else notesBy.delete(t.id); }
       try {
         const wr = await fetch('/api/development?id=' + encodeURIComponent(t.id), { cache: 'no-store' });
         if (wr.ok) d.development = await wr.json();
