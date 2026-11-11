@@ -2,8 +2,8 @@
 (() => {
   const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const api=async(path,body)=>{const r=await fetch('/api/connections/'+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const data=await r.json();if(!r.ok)throw Error(data.error||'Request failed');return data;};
-  const hints={github:'Create an issue or pull request',googlecalendar:'Create or update an event',notion:'Create or update a page',gmail:'Send an email',obsidian:'Create or update a note'};
-  const suggestions={github:['Create issue','Create pull request','Update issue'],googlecalendar:['Create event','Update event','Delete event'],notion:['Create page','Update page'],gmail:['Send email','Create draft'],obsidian:['Write note','Archive note']};
+  const hints={github:'Create an issue or pull request',googlecalendar:'Create or update an event',notion:'Create or update a page',gmail:'Send an email',obsidian:'Create or update a note',azure_devops:'Create or update a work item'};
+  const suggestions={github:['Create issue','Create pull request','Update issue'],googlecalendar:['Create event','Update event','Delete event'],notion:['Create page','Update page'],gmail:['Send email','Create draft'],obsidian:['Write note','Archive note'],azure_devops:['Work item','Comment on work item','Pull request']};
   function feedback(root,text,error=false){const el=root.querySelector('.connection-action-status');el.textContent=text;el.classList.toggle('warn',error);}
   function safe(root,fn){return async e=>{e?.preventDefault();const button=e?.currentTarget;if(button?.tagName==='BUTTON')button.disabled=true;try{await fn(e);}catch(err){feedback(root,err.message,true);}finally{if(button?.tagName==='BUTTON')button.disabled=false;}};}
   function mount(pane,connection){

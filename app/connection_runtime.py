@@ -29,7 +29,7 @@ def tools():
       tool('scylax_connection_read','Read an assigned connection. Operations: '+json.dumps({p:connections.OPERATIONS.get(p,{}) for p in providers}),{'operation':{'type':'string'},'query':{'type':'string','maxLength':500}},['operation']),
       tool('scylax_connection_search','Discover available service actions for an assigned connection.',{'query':{'type':'string','maxLength':1000}},['query']),
       tool('scylax_connection_schema','Inspect an action input schema before preparing an action.',{'slug':{'type':'string'}},['slug']),
-      tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'}},['slug','arguments']),
+      tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. For azure_devops, run actions whose search result says kind "read". Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'}},['slug','arguments']),
       tool('scylax_connection_request_action','Prepare a service action. In approval mode the owner reviews it in Integrations. Full access executes immediately. Do not resubmit an executing, uncertain or completed request.',{'slug':{'type':'string'},'arguments':{'type':'object'},'summary':{'type':'string','maxLength':500}},['slug','arguments']),
       {'name':'scylax_connection_action_status','description':'Check the submitted action without repeating it.','inputSchema':{'type':'object','properties':{'id':{'type':'string'}},'required':['id'],'additionalProperties':False}},
       *connection_tasks.tools(providers),

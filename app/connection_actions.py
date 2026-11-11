@@ -39,6 +39,11 @@ def connection(provider,profile=None,label=None,fresh=True):
     if profile is not None:
         if profile not in row.get('agents',[]):raise c.ConnectionError('This agent is not assigned to this connection.')
         if provider in ('gmail','googlecalendar') and profile not in ('default','assistant'):raise c.ConnectionError('Mail and calendar are limited to Atlas and Assistant.')
+    if provider=='azure_devops':
+        import azure_devops
+        org=azure_devops.organization(row)
+        if not azure_devops.has_token(org):raise c.ConnectionError(azure_devops.TOKEN_HELP)
+        return row
     if provider!='obsidian':
         catalog=c.accounts(True) if fresh else c.accounts_for_read()
         account=c.selected(provider,c.load(),catalog)
@@ -64,6 +69,9 @@ def search(body,profile=None):
     query=body.get('query','')
     if not isinstance(query,str) or not 1<=len(query.strip())<=1000:raise c.ConnectionError('Enter a search of 1–1000 characters.')
     if provider=='obsidian':return {'tools':[{'slug':'OBSIDIAN_WRITE_NOTE','description':'Create or update a note'},{'slug':'OBSIDIAN_DELETE_NOTE','description':'Archive a note'}]}
+    if provider=='azure_devops':
+        import azure_devops
+        return azure_devops.search(read_connection(provider,profile),query)
     raw=c.run(['search',query,'--toolkits',provider])
     slugs=[]
     def collect(value):
@@ -83,6 +91,9 @@ def search(body,profile=None):
 def schema(body,profile=None):
     provider=body.get('provider');read_connection(provider,profile);slug=slug_for(provider,body.get('slug'))
     if provider=='obsidian':return {'slug':slug,'inputSchema':{'type':'object','properties':{'path':{'type':'string'},'text':{'type':'string'},'version':{'type':['string','null']}},'required':['path','version']+(['text'] if slug.endswith('WRITE_NOTE') else []),'additionalProperties':False}}
+    if provider=='azure_devops':
+        import azure_devops
+        return azure_devops.schema(read_connection(provider,profile),slug)
     result=c.run(['execute',slug,'--get-schema','--account',read_connection(provider,profile,body.get('account'))['account']])
     if not isinstance(result,dict) or not isinstance(result.get('inputSchema'),dict):raise c.ConnectionError('Action schema was not returned.')
     return {'slug':slug,'inputSchema':result['inputSchema']}
@@ -92,11 +103,19 @@ def execute_read(body,profile=None):
     provider=body.get('provider');row=read_connection(provider,profile,body.get('account'))
     slug=slug_for(provider,body.get('slug'))
     action=slug[len(provider)+1:]
-    if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
-        raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
     payload=body.get('arguments',{})
     if not isinstance(payload,dict) or len(json.dumps(payload).encode())>100000:
         raise c.ConnectionError('Read arguments must be an object under 100 KB.')
+    if provider=='azure_devops':
+        # DevOps tool names do not say GET or LIST, so the read list in azure_devops.py decides.
+        import azure_devops
+        if not azure_devops.is_read(azure_devops.tool_name(slug),payload):
+            raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
+        definition=azure_devops.schema(row,slug)['inputSchema']
+        if any(key not in payload for key in definition.get('required',[])):raise c.ConnectionError('Fill in the required read fields.')
+        return {'provider':provider,'data':azure_devops.call(row,slug,payload)}
+    if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
+        raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
     definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
     if any(key not in payload for key in definition.get('required',[])):
         raise c.ConnectionError('Fill in the required read fields.')
@@ -121,6 +140,7 @@ def validate(body,profile=None):
     missing=[key for key in definition.get('required',[]) if key not in payload]
     if missing:raise c.ConnectionError('Missing action fields: '+', '.join(missing))
     if provider=='obsidian':note_path(row,payload.get('path'))
+    if provider=='azure_devops':__import__('azure_devops').check_arguments(payload)
     return provider,row,slug,payload,summary
 
 def stage(body,profile=None):
@@ -171,6 +191,11 @@ def decide(body,decision,profile=None):
     try:
         payload=json.loads(action['payload'])
         if action['provider']=='obsidian':result=write_note(row,action['slug'],payload)
+        elif action['provider']=='azure_devops':
+            import azure_devops
+            # Only an answer from DevOps saying it failed counts as failed; a lost answer stays uncertain (below).
+            try:result=azure_devops.call(row,action['slug'],payload)
+            except azure_devops.ToolFailed as e:status='failed';result={'error':str(e)}
         else:
             result=c.run(['execute',action['slug'],'--account',row['account'],'-d',json.dumps(payload,sort_keys=True)],timeout=90)
             if isinstance(result,dict) and (result.get('successful') is False or result.get('error')):status='failed'

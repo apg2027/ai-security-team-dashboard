@@ -26,7 +26,10 @@ PROVIDERS = {
  'notion':('Notion','Workspace pages and knowledge search.'),
  'obsidian':('Obsidian','Notes from a local vault.'),
  'gmail':('Gmail','Your inbox and message summaries.'),
+ 'azure_devops':('Azure DevOps','Work items, repos, pull requests, pipelines and wiki.'),
 }
+KEYCHAIN_SERVICE='scylax-azure-devops'  # where the owner keeps the Azure DevOps token (azure_devops.py)
+LOCAL_PROVIDERS=('obsidian','azure_devops')  # not Composio toolkits: no Composio account to connect or choose
 class ConnectionError(ValueError): pass
 
 def cli():
@@ -257,7 +260,12 @@ def snapshot(fresh=False):
         if key=='obsidian':
             vault=Path(saved.get('vault') or '/nonexistent')
             ready=bool(saved.get('vault') and vault.is_dir())
+        elif key=='azure_devops':
+            import azure_devops
+            org=saved.get('organization') or ''
+            ready=bool(azure_devops.ORGANIZATION.fullmatch(org) and azure_devops.has_token(org))
         result.append({'id':key,'name':name,'description':description,'connected':ready,
+          **({'organization':saved.get('organization') or '','keychain_service':KEYCHAIN_SERVICE} if key=='azure_devops' else {}),
           'paused':bool(saved.get('paused')),'removed':bool(saved.get('removed')),
           'status':'removed' if saved.get('removed') else 'paused' if saved.get('paused') else 'connected' if ready else 'choose_account' if len(safe_accounts(key,catalog))>1 else 'not_connected',
           'accounts':safe_accounts(key,catalog),'account':account['id'] if account else '',
@@ -417,6 +425,11 @@ def configure(body):
                 if not path.is_absolute() or not path.is_dir() or path.is_symlink():raise ConnectionError('Choose an existing, absolute local vault folder.')
                 if not (path/'.obsidian').is_dir():raise ConnectionError('That folder is not an Obsidian vault (.obsidian is missing).')
                 row['vault']=str(path.resolve())
+            elif provider=='azure_devops':
+                import azure_devops
+                org=body.get('organization','')
+                if not isinstance(org,str) or not azure_devops.ORGANIZATION.fullmatch(org.strip()):raise ConnectionError('Enter the organization name from dev.azure.com/<organization>.')
+                row['organization']=org.strip()
             else:
                 account=body.get('account','')
                 if not isinstance(account,str) or not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
@@ -453,7 +466,7 @@ def configure(body):
 
 def connect(body):
     provider=body.get('provider')
-    if provider not in providers() or provider=='obsidian':raise ConnectionError('Choose a supported online service.')
+    if provider not in providers() or provider in LOCAL_PROVIDERS:raise ConnectionError('Choose a supported online service.')
     args=['link',provider,'--no-browser','--no-wait']
     alias=body.get('alias','')
     if safe_accounts(provider,accounts()) and not alias:raise ConnectionError('Give the additional account a label.')
@@ -546,6 +559,7 @@ OPERATIONS={
  'notion':{'search':'Search pages','page':'Read a page'},
  'gmail':{'messages':'Find messages','message':'Read message summary'},
  'obsidian':{'notes':'List or search notes','note':'Read a note'},
+ 'azure_devops':{'projects':'List projects','work_items':'Search work items'},
 }
 
 def proxy(provider,account,url,method='GET',payload=None,headers=()):
@@ -573,6 +587,9 @@ def read(body,profile=None):
     if profile is not None and (profile not in row.get('agents',[]) or (provider in ('gmail','googlecalendar') and profile not in ('default','assistant'))):raise ConnectionError('This agent is not assigned to the connection.')
     q=urllib.parse.quote
     if provider=='obsidian':return vault_read(row,operation,query)
+    if provider=='azure_devops':
+        import azure_devops
+        return {'provider':provider,'operation':operation,**azure_devops.read(row,operation,query)}
     def pick(catalog):
         if not body.get('account'):return selected(provider,settings,catalog)
         wanted=account_view(provider,row,body['account'])['account']
