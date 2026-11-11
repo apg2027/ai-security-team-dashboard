@@ -84,6 +84,21 @@ def _npx():
     raise c.ConnectionError('Node.js (npx) is needed for Azure DevOps. Install Node.js, then try again.')
 
 
+def _command(npx):
+    """How to start the pinned server. npx takes about 4 seconds to do it; node on the copy npx already
+    installed takes half a second, so that is used when it is there and is exactly the pinned version."""
+    name, _, version = PACKAGE.rpartition('@')
+    node = Path(npx).with_name('node')
+    if node.is_file():
+        for root in sorted((Path.home() / '.npm' / '_npx').glob('*/node_modules/' + name), reverse=True):
+            try:
+                if json.loads((root / 'package.json').read_text()).get('version') == version and (root / 'dist/index.js').is_file():
+                    return [str(node), str(root / 'dist/index.js')]
+            except (OSError, ValueError):
+                continue
+    return [npx, '-y', PACKAGE]
+
+
 def _session(org, requests, timeout=90):
     """Start the server, send initialize plus each (method, params), return the results in order."""
     npx = _npx()
@@ -93,7 +108,7 @@ def _session(org, requests, timeout=90):
            'PERSONAL_ACCESS_TOKEN': secret}
     with tempfile.TemporaryDirectory(prefix='scylax-ado-') as work:
         try:
-            proc = subprocess.Popen([npx, '-y', PACKAGE, org, '-a', 'pat'], cwd=work, env=env, stdin=subprocess.PIPE,
+            proc = subprocess.Popen([*_command(npx), org, '-a', 'pat'], cwd=work, env=env, stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         except OSError:
             raise c.ConnectionError('Azure DevOps could not be started.') from None

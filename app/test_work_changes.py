@@ -112,7 +112,7 @@ class LatestSummaryTest(unittest.TestCase):
                 work_board._add_latest_summaries(tasks, "default")
         self.assertEqual(tasks[0]["latest_summary"], "Found 7 open.")
         self.assertNotIn("latest_by", tasks[0])  # a review hand-off is the agent's own
-        self.assertNotIn("latest_summary", tasks[1])  # no summary yet, and nobody wrote a block note
+        self.assertEqual(tasks[1]["latest_summary"], "")  # none yet: present but empty, so the page does not ask again
         self.assertNotIn("latest_summary", tasks[2])  # not waiting on the owner
 
 

@@ -14,6 +14,7 @@ SETTINGS = {"gmail": {"account": "ca_main", "agents": ["default"]}}
 
 class ConnectionReadCacheTests(unittest.TestCase):
     def setUp(self):
+        actions._SCHEMAS.clear()  # each test starts without cached action schemas
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.config = Path(folder.name) / "connections.json"
@@ -41,7 +42,7 @@ class ConnectionReadCacheTests(unittest.TestCase):
         self.assertEqual(self.spawned, ["whoami", "list", "execute", "execute"])
         self.spawned.clear()
         actions.execute_read(body, "default")
-        self.assertEqual(self.spawned, ["execute", "execute"], "a recent list needs no account check")
+        self.assertEqual(self.spawned, ["execute"], "a recent list needs no account check, and the schema is remembered")
 
     def test_the_recent_list_is_private_and_expires(self):
         c.accounts(True)

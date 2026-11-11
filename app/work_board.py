@@ -361,6 +361,8 @@ def _add_latest_summaries(tasks: list, board: str) -> None:
     conn = _db_conn(board)
     if not conn:
         return
+    for t in waiting.values():
+        t["latest_summary"] = ""  # present even when empty: the page then knows not to ask for it card by card
     try:
         marks = ",".join("?" for _ in waiting)
         rows = conn.execute(

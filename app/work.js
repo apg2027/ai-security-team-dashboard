@@ -499,6 +499,10 @@
   }
 
   async function fetchNotes() {
+    // The board data already carries each waiting card's note (latest_summary); only an older server needs asking.
+    let seeded = false;
+    for (const t of tasks) if (t.latest_summary !== undefined && (t.status === 'blocked' || t.status === 'review') && notes.get(t.id) !== t.latest_summary) { notes.set(t.id, t.latest_summary); seeded = true; }
+    if (seeded) render();
     const want = tasks.filter(t => (t.status === 'blocked' || t.status === 'review') && !notes.has(t.id)).slice(0, 8);
     if (!want.length) return;
     await Promise.all(want.map(async t => {

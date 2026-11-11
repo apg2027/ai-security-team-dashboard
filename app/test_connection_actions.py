@@ -14,7 +14,7 @@ class ActionTest(unittest.TestCase):
         patches=[patch.object(a,'DATABASE',self.root/'queue.db'),patch.object(c,'load',lambda:{'github':self.row}),patch.object(c,'accounts',lambda fresh=False:{'github':[{'id':'ca_test','status':'ACTIVE'}]}),patch.object(c.context,'audit',lambda *args:None)]
         for p in patches:p.start();self.addCleanup(p.stop)
         self.cli=patch.object(c,'run',side_effect=self.run_cli).start();self.addCleanup(patch.stopall)
-        self.executions=0
+        self.executions=0;a._SCHEMAS.clear()
     def run_cli(self,args,**kwargs):
         if '--get-schema' in args:return {'inputSchema':{'type':'object','required':['title'],'properties':{'title':{'type':'string'}}}}
         self.executions+=1;return {'successful':True,'data':{'id':123}}
@@ -220,5 +220,28 @@ class SplitCountTest(unittest.TestCase):
         fetch,calls=self.service(lambda h:6)
         r=a.count_values('m',fetch,{'start_time':'2026-11-04T00:00:00Z','end_time':'2026-11-04T05:00:00Z'},'operation_name','next_cursor',30)
         self.assertTrue(r['complete']);self.assertEqual(r['records_counted'],30);self.assertEqual(r['windows'],[{'records':30,'pages':3,'complete':True}])
+
+class SchemaCacheTest(unittest.TestCase):
+    def test_schema_is_asked_for_once_per_action_and_account(self):
+        a._SCHEMAS.clear();calls=[]
+        def run(args,**kw):calls.append(args);return {'inputSchema':{'type':'object','properties':{}}}
+        with patch.object(a,'read_connection',side_effect=lambda provider,profile=None,label=None:{'account':'ca_'+(label or 'main')}),patch.object(c,'run',side_effect=run):
+            for _ in range(3):a.schema({'provider':'github','slug':'GITHUB_LIST_X'})
+            a.schema({'provider':'github','slug':'GITHUB_LIST_X','account':'other'})
+        self.assertEqual(len(calls),2);a._SCHEMAS.clear()
+
+class DirectStartTest(unittest.TestCase):
+    """The DevOps server starts from the copy npx installed when it is the pinned version, else through npx."""
+    def test_command(self):
+        import azure_devops as ado
+        with tempfile.TemporaryDirectory() as home:
+            home=Path(home);bin=home/'bin';bin.mkdir();(bin/'npx').write_text('');(bin/'node').write_text('')
+            with patch.object(ado.Path,'home',return_value=home):
+                self.assertEqual(ado._command(str(bin/'npx')),[str(bin/'npx'),'-y',ado.PACKAGE])
+                root=home/'.npm/_npx/abc/node_modules/@azure-devops/mcp';(root/'dist').mkdir(parents=True);(root/'dist/index.js').write_text('')
+                (root/'package.json').write_text('{"version":"0.0.1"}')
+                self.assertEqual(ado._command(str(bin/'npx'))[0],str(bin/'npx'))  # another version: not used
+                (root/'package.json').write_text(json.dumps({'version':ado.PACKAGE.rpartition('@')[2]}))
+                self.assertEqual(ado._command(str(bin/'npx')),[str(bin/'node'),str(root/'dist/index.js')])
 
 if __name__=='__main__':unittest.main()

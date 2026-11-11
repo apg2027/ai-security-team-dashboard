@@ -97,9 +97,17 @@ def schema(body,profile=None):
     if provider=='azure_devops':
         import azure_devops
         return azure_devops.schema(read_connection(provider,profile),slug)
-    result=c.run(['execute',slug,'--get-schema','--account',read_connection(provider,profile,body.get('account'))['account']])
+    account=read_connection(provider,profile,body.get('account'))['account']
+    # An action's schema does not change from call to call, and asking for it costs a second on every read.
+    cached=_SCHEMAS.get((slug,account))
+    if cached and time.monotonic()-cached[0]<SCHEMA_SECONDS:return {'slug':slug,'inputSchema':cached[1]}
+    result=c.run(['execute',slug,'--get-schema','--account',account])
     if not isinstance(result,dict) or not isinstance(result.get('inputSchema'),dict):raise c.ConnectionError('Action schema was not returned.')
+    _SCHEMAS[(slug,account)]=(time.monotonic(),result['inputSchema'])
     return {'slug':slug,'inputSchema':result['inputSchema']}
+
+_SCHEMAS={}
+SCHEMA_SECONDS=600
 
 def execute_read(body,profile=None):
     """Use Alfred's read-action allowlist, with this connection's exact account.
@@ -195,10 +203,14 @@ def _when(text):
 def _stamp(moment):
     return moment.strftime('%Y-%m-%dT%H:%M:%SZ')
 
-def _count_pass(fetch,payload,field,cursor_field,page_cap,counts):
-    """One window: follow next_cursor up to page_cap pages, adding to counts. Returns records, pages, complete, sample."""
+COUNT_WORKERS=4      # day windows counted at once
+
+def _count_pass(fetch,payload,field,cursor_field,page_cap,counts,take=None):
+    """One window: follow next_cursor up to page_cap pages, adding to counts. take() is asked before each page
+    and refuses when the whole count's page budget is spent. Returns records, pages, complete, sample."""
     records=0;pages=0;sample=None;args=payload
     while True:
+        if take and not take():return records,pages,False,sample
         result=fetch(args);pages+=1
         if isinstance(result,dict) and result.get('successful') is False:
             raise c.ConnectionError('The service refused the request: '+str(result.get('error') or 'no reason given')[:400])
@@ -215,10 +227,12 @@ def count_values(provider,fetch,payload,field,cursor_field,max_pages,time_fields
     """Counts per value of field across every record, with the evidence a reviewer needs to trust them.
 
     When the read takes a time range (time_fields names its start and end), a range longer than a day is counted a
-    day at a time, and a window that still does not finish within max_pages is halved and counted again, so the
-    totals come out complete without the agent splitting anything. Each window's start, end, records and pages
-    are returned, with when the count was taken."""
+    day at a time, several days at once, and a window that still does not finish within max_pages is halved and
+    counted again, so the totals come out complete without the agent splitting anything. Each window's start, end,
+    records and pages are returned, with when the count was taken."""
     import datetime as dt
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
     windows=[None]
     start_key,end_key=time_fields or (None,None)
     first,last=(_when(payload.get(start_key)),_when(payload.get(end_key))) if start_key else (None,None)
@@ -226,27 +240,39 @@ def count_values(provider,fetch,payload,field,cursor_field,max_pages,time_fields
         windows=[];cursor=first
         while cursor<last:
             nxt=min(cursor+dt.timedelta(seconds=COUNT_WINDOW),last);windows.append((cursor,nxt,0));cursor=nxt
-    counts={};records=0;pages=0;sample=None;evidence=[];partial=[]
-    queue=list(windows)
-    while queue:
-        window=queue.pop(0)
-        budget=COUNT_BUDGET-pages
-        if budget<=0:
-            partial.append(window);continue
-        args=payload if window is None else {**payload,start_key:_stamp(window[0]),end_key:_stamp(window[1])}
-        trial={}
-        got,used,done,first_sample=_count_pass(fetch,args,field,cursor_field,min(max_pages,budget),trial)
-        pages+=used;sample=sample or first_sample
-        if not done and window is not None and window[2]<COUNT_SPLITS and pages<COUNT_BUDGET:
-            middle=window[0]+(window[1]-window[0])/2
-            queue[0:0]=[(window[0],middle,window[2]+1),(middle,window[1],window[2]+1)]  # count the halves next, in order
-            continue
+    lock=threading.Lock();spent=[0]
+    def take():
+        with lock:
+            if spent[0]>=COUNT_BUDGET:return False
+            spent[0]+=1;return True
+    def count_window(window):
+        """One day (or the whole read): its finished pieces, halving while a piece is too big. Returns rows of
+        (window, records, pages, complete, counts, sample)."""
+        rows=[];stack=[window]
+        while stack:
+            piece=stack.pop(0)
+            args=payload if piece is None else {**payload,start_key:_stamp(piece[0]),end_key:_stamp(piece[1])}
+            trial={}
+            got,used,done,sample=_count_pass(fetch,args,field,cursor_field,max_pages,trial,take)
+            with lock:left=COUNT_BUDGET-spent[0]
+            if not done and piece is not None and piece[2]<COUNT_SPLITS and used>=max_pages and left>0:
+                middle=piece[0]+(piece[1]-piece[0])/2
+                stack[0:0]=[(piece[0],middle,piece[2]+1),(middle,piece[1],piece[2]+1)]  # count the halves next, in order
+                continue
+            rows.append((piece,got,used,done,trial,sample))
+        return rows
+    if len(windows)>1:
+        with ThreadPoolExecutor(max_workers=COUNT_WORKERS) as pool:results=[row for rows in pool.map(count_window,windows) for row in rows]
+    else:results=count_window(windows[0])
+    counts={};records=0;sample=None;evidence=[];partial=[]
+    for piece,got,used,done,trial,first_sample in results:  # pool.map keeps the windows in order
         for key,n in trial.items():counts[key]=counts.get(key,0)+n
-        records+=got
+        records+=got;sample=sample or first_sample
         entry={'records':got,'pages':used,'complete':done}
-        if window is not None:entry={'start':_stamp(window[0]),'end':_stamp(window[1]),**entry}
+        if piece is not None:entry={'start':_stamp(piece[0]),'end':_stamp(piece[1]),**entry}
         evidence.append(entry)
-        if not done:partial.append(window)
+        if not done:partial.append(piece)
+    pages=spent[0]
     complete=not partial
     ranked=sorted(counts.items(),key=lambda kv:(-kv[1],kv[0]))
     out={'provider':provider,**({'action':slug} if slug else {}),'count_by':field,
