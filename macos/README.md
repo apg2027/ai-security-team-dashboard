@@ -4,7 +4,7 @@ A SwiftUI app that hosts the dashboard in a `WKWebView`. It runs a packaged back
 dependencies, the Piper voice engine, the mail, calendar and GitHub pollers, and Telegram support) from inside the
 signed bundle. Data lives under `~/Library/Application Support/My Personal Assistant`.
 
-Local-only copy: no git remote, no `.github/` workflows, and Azure deploys are refused unless `JMC_ALLOW_AZURE_DEPLOY=1`.
+Repository: [AISWFACTORY/my-personal-assistant](https://github.com/AISWFACTORY/my-personal-assistant) (private). There are no `.github/` workflows, so merging deploys nothing; the app is built and installed locally with `macos/scripts/build-app.sh`. Azure deploys are refused unless `JMC_ALLOW_AZURE_DEPLOY=1`.
 
 ## Status
 
