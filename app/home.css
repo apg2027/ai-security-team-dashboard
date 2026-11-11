@@ -947,3 +947,6 @@ html:not(.immersive) [data-view="home"] .voice-slot { order: 4; }
 html:not(.immersive) [data-view="home"] .home-agents-list { order: 5; }
 html:not(.immersive) [data-view="home"] .home-agent-hero { order: 6; }
 html:not(.immersive) [data-view="home"] .home-confetti { top: 60px; }
+/* The mic and stop buttons only need their row while a conversation is running. */
+html:not(.immersive) [data-view="home"] .crew-slot:not(:has(.convo-dock.on)) { min-height: 0; height: 0; overflow: hidden; }
+html:not(.immersive) [data-view="home"] .crew-slot:has(.convo-dock.on) { display: flex; justify-content: center; padding: 6px 0 2px; }
