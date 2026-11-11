@@ -7325,6 +7325,13 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(502, {"error": str(exc)[:300]})
             return
 
+        if path == "/api/work/suggest":
+            import agent_suggest
+            query = (self._query().get("q") or [""])[0][:1000]
+            crew = [{"key": m["key"], "name": m["name"], "role": m.get("role"), "tagline": m.get("tagline")} for m in CREW]
+            self._send(200, {"agents": agent_suggest.suggest(query, crew, CONTENT_DIR)})
+            return
+
         if path == "/api/work/mission":
             import mission_activity
             try:
@@ -7394,7 +7401,7 @@ class Handler(BaseHTTPRequestHandler):
         # styles.css deliberately: the Docs tab fetches it, and without the route
         # the fetch 404s and the tab falls back to the copy baked into the page —
         # so the file you edit never appears and nothing tells you why.
-        if path in ("/agent-call.js", "/admin.js", "/admin.css", "/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/mission-activity.js", "/mission-activity.css", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/team-intro.js", "/team-intro.css", "/favicon.svg", "/sw.js", "/docs.md"):
+        if path in ("/agent-call.js", "/admin.js", "/admin.css", "/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/mission-activity.js", "/mission-activity.css", "/agent-suggest.js", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/team-intro.js", "/team-intro.css", "/favicon.svg", "/sw.js", "/docs.md"):
             name = path.lstrip("/")
             if name == "docs.md" and not (PROJECT_DIR / "docs.md").exists():
                 # No file written yet: serve the manual the design carries, so the
