@@ -250,6 +250,8 @@
     const now = new Date();
     $('home-date').textContent = now.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'}).toUpperCase();
     $('home-greeting').textContent = `Good ${now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'}, Mubarak.`;
+    // A small wave by time of day; drawn by CSS so the heading text itself stays plain.
+    $('home-greeting').dataset.emoji = now.getHours() < 12 ? '☀️' : now.getHours() < 18 ? '👋' : '🌙';
     const caps = snapshot?.capabilities || {}, calendar = caps.calendar || {}, mail = caps.mail || {};
     const reviews = tasks.filter(t => ['review','blocked'].includes(t.status));
     const active = tasks.filter(t => !['done','cancelled','canceled','archived'].includes(t.status));

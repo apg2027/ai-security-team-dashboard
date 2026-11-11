@@ -1646,7 +1646,27 @@ const AGENT_STATE = {
   running: [2, "Working", "run"], idle: [3, "Idle", "idle"],
 };
 const AGENT_EMOJI = { blk: "🚧", wait: "👀", run: "⚡", idle: "💤" };
-let HOME_AGENT_ROWS = [], HOME_AGENTS_SIG = "";
+let HOME_AGENT_ROWS = [], HOME_AGENTS_SIG = "", HOME_NEED_YOU = -1;
+/* What each agent would say about their own status, Slack-status style. */
+const AGENT_LINE = {
+  blk: (t) => `Stuck on ${t}. Could use a hand`,
+  wait: (t) => `Finished ${t}. Waiting for your thumbs up`,
+  run: (t) => `Heads down on ${t}`,
+  idle: () => "Free right now. Got something for me?",
+};
+function homeConfetti() {
+  const host = document.querySelector(".home-agents");
+  if (!host || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const bits = ["🎉", "✨", "🙌", "🎊", "⭐"];
+  for (let i = 0; i < 14; i++) {
+    const b = document.createElement("span");
+    b.className = "home-confetti"; b.textContent = bits[i % bits.length]; b.setAttribute("aria-hidden", "true");
+    b.style.left = (8 + Math.random() * 84) + "%"; b.style.animationDelay = (Math.random() * 0.35) + "s";
+    b.style.setProperty("--dx", (Math.random() * 60 - 30) + "px");
+    host.appendChild(b);
+    b.addEventListener("animationend", () => b.remove());
+  }
+}
 function renderHomeAgents() {
   const list = document.getElementById("home-agents");
   if (!list || !CREW.length) return;
@@ -1667,12 +1687,15 @@ function renderHomeAgents() {
   HOME_AGENT_ROWS = rows;
   const needYou = rows.filter((r) => r.rank < 2).length;
   const count = document.getElementById("home-agents-count");
-  if (count) count.textContent = needYou ? `${needYou} need you` : "all clear";
+  if (count) count.textContent = needYou ? `${needYou} need you` : "🎉 all clear";
+  // The moment the last one stops needing you is worth a small celebration.
+  if (HOME_NEED_YOU > 0 && needYou === 0) homeConfetti();
+  HOME_NEED_YOU = needYou;
   if (list.children.length) list.classList.add("arrived");   // the pop-in plays once
   list.innerHTML = rows.map(({ c, label, cls }, i) => `
     <li style="--i:${i}"><button type="button" class="home-agent-tile${c.key === HOME_AGENT ? " is-voice" : ""}" data-homeagent="${esc(c.key)}"
         aria-label="${esc(c.name)}, ${esc(label)}. Talk to ${esc(c.name)}">
-      <span class="home-agent-pic"><img src="${AV(c.key)}" alt="" loading="lazy"><i class="home-agent-dot" data-state="${cls}" aria-hidden="true"></i></span>
+      <span class="home-agent-pic"><img src="${AV(c.key)}" alt="" loading="lazy"><i class="home-agent-dot" data-state="${cls}" aria-hidden="true">${AGENT_EMOJI[cls] || ""}</i></span>
       <span class="home-agent-name">${esc(c.name)}</span>
     </button></li>`).join("");
   showAgentHero(HOME_AGENT);
@@ -1687,7 +1710,7 @@ function showAgentHero(key) {
     <div class="home-agent-hero-text">
       <div class="home-agent-hero-name">${esc(c.name)}${c.key === HOME_AGENT ? '<span class="home-agent-hero-tag">on voice</span>' : ""}</div>
       <div class="home-agent-hero-role">${esc(c.role || "")}</div>
-      <div class="home-agent-hero-status" data-state="${cls}"><span aria-hidden="true">${AGENT_EMOJI[cls] || ""}</span> ${esc(label)}${task ? " · " + esc(task.title || task.id) : ""}</div>
+      <div class="home-agent-hero-status" data-state="${cls}"><span aria-hidden="true">${AGENT_EMOJI[cls] || ""}</span> ${esc((AGENT_LINE[cls] || AGENT_LINE.idle)(task ? "“" + (task.title || task.id) + "”" : ""))}</div>
     </div>`;
 }
 (function () {
@@ -1697,6 +1720,18 @@ function showAgentHero(key) {
   list.addEventListener("mouseover", (e) => { const k = key(e); if (k) showAgentHero(k); });
   list.addEventListener("focusin", (e) => { const k = key(e); if (k) showAgentHero(k); });
   list.addEventListener("mouseleave", () => showAgentHero(HOME_AGENT));
+  // Picking someone for voice gets a wave back.
+  list.addEventListener("click", (e) => {
+    const tile = e.target.closest && e.target.closest(".home-agent-tile");
+    const pic = tile && tile.querySelector(".home-agent-pic");
+    if (!pic || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const wave = document.createElement("span");
+    wave.className = "home-agent-wave"; wave.textContent = "👋"; wave.setAttribute("aria-hidden", "true");
+    const box = pic.getBoundingClientRect();
+    wave.style.left = (box.left + box.width / 2) + "px"; wave.style.top = box.top + "px";
+    document.body.appendChild(wave);
+    wave.addEventListener("animationend", () => wave.remove());
+  });
   list.addEventListener("focusout", () => showAgentHero(HOME_AGENT));
 })();
 document.addEventListener("scylax:home-work", renderHomeAgents);
