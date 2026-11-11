@@ -42,11 +42,23 @@ def _hermes_home() -> Path:
     return Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
 
 
-def _board_db_path(board: str = "default") -> Path:
+def _boards_roots() -> list[Path]:
+    """Where named boards live: Hermes keeps them in kanban/boards/<slug>/ (hermes_cli.kanban_db.boards_root);
+    boards/<slug>/ is the older layout, still read if it is there. Only the old one was used, so a named board's
+    database, worker logs and board list were never found and its cache never held."""
     home = _hermes_home()
+    return [home / "kanban" / "boards", home / "boards"]
+
+
+def _board_dir(board: str) -> Path:
+    roots = _boards_roots()
+    return next((root / board for root in roots if (root / board).is_dir()), roots[0] / board)
+
+
+def _board_db_path(board: str = "default") -> Path:
     if not board or board == "default":
-        return home / "kanban.db"
-    return home / "boards" / board / "kanban.db"
+        return _hermes_home() / "kanban.db"
+    return _board_dir(board) / "kanban.db"
 
 
 def _db_conn(board: str = "default") -> Optional[sqlite3.Connection]:
@@ -209,8 +221,9 @@ def list_boards(binary: str) -> list[dict[str, Any]]:
         pass
 
     # Filesystem discovery fallback
-    boards_dir = _hermes_home() / "boards"
-    if boards_dir.is_dir():
+    for boards_dir in _boards_roots():
+        if not boards_dir.is_dir():
+            continue
         for path in sorted(boards_dir.iterdir()):
             if path.is_dir() and not path.name.startswith((".", "_")) and path.name not in slugs_seen:
                 info_file = path / "board.json"
@@ -273,11 +286,13 @@ def _db_signature(board: str) -> Optional[tuple]:
 
 
 def _boards_signature() -> Optional[tuple]:
-    root = _hermes_home() / "boards"
-    try:
-        return (root.stat().st_mtime_ns, tuple(sorted(p.name for p in root.iterdir())))
-    except OSError:
-        return None
+    parts = []
+    for root in _boards_roots():
+        try:
+            parts.append((str(root), root.stat().st_mtime_ns, tuple(sorted(p.name for p in root.iterdir()))))
+        except OSError:
+            continue
+    return tuple(parts) or None
 
 
 def invalidate_cache() -> None:
@@ -406,7 +421,7 @@ def log(binary: str, ident: str, tail: int = 40000, board: str = "default") -> d
     except Exception as exc:
         # Check fallback directly in worker logs directory
         home = _hermes_home()
-        log_dir = home / "boards" / board_slug / "logs" if board_slug != "default" else home / "kanban" / "logs"
+        log_dir = _board_dir(board_slug) / "logs" if board_slug != "default" else home / "kanban" / "logs"
         log_file = log_dir / f"{task_id}.log"
         if log_file.is_file():
             try:

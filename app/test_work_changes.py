@@ -1,5 +1,7 @@
 """The owner's "Request changes" on a card in review sends it back with `reopen-review`."""
+import sqlite3
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import work_board
@@ -25,6 +27,38 @@ class RequestChangesTests(unittest.TestCase):
         with mock.patch.object(work_board, "_run", side_effect=run):
             work_board.mutate("hermes", {"action": "changes", "id": "t_1", "reason": "Fix it."})
         self.assertEqual(calls[-1], ("hermes", "kanban", "request-changes", "t_1", "Fix it."))
+
+
+class BoardFolderTests(unittest.TestCase):
+    """Named boards live in kanban/boards/<slug>/ (Hermes); boards/<slug>/ is the older layout."""
+
+    def setUp(self):
+        import tempfile, os
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        patcher = mock.patch.dict(os.environ, {"HERMES_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def make(self, *parts):
+        folder = self.home.joinpath(*parts)
+        folder.mkdir(parents=True)
+        sqlite3.connect(folder / "kanban.db").close()
+        return folder
+
+    def test_named_board_is_found_where_hermes_keeps_it(self):
+        folder = self.make("kanban", "boards", "sec-ops")
+        self.assertEqual(work_board._board_db_path("sec-ops"), folder / "kanban.db")
+        self.assertEqual(work_board._board_db_path("default"), self.home / "kanban.db")
+        self.assertIsNotNone(work_board._db_signature("sec-ops"))
+        self.assertIsNotNone(work_board._db_conn("sec-ops"))
+        self.assertIsNotNone(work_board._boards_signature())
+
+    def test_the_older_layout_still_works(self):
+        folder = self.make("boards", "legacy")
+        self.assertEqual(work_board._board_db_path("legacy"), folder / "kanban.db")
+        self.assertIsNotNone(work_board._db_signature("legacy"))
 
 
 if __name__ == "__main__":

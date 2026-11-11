@@ -84,17 +84,13 @@ def _mission_cards(conn, root_id: str) -> tuple[dict, list[dict]]:
 
 
 def _connect(board: str):
-    """The board's database, read-only. Hermes keeps a named board at kanban/boards/<slug>/kanban.db; the
-    older boards/<slug>/ layout that work_board looks for is tried after it."""
-    home = work_board._hermes_home()
-    candidates = [home / "kanban.db"] if board == "default" else [
-        home / "kanban" / "boards" / board / "kanban.db", work_board._board_db_path(board)]
-    for path in candidates:
-        if path.is_file():
-            conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5.0)
-            conn.row_factory = sqlite3.Row
-            return conn
-    return None
+    """The board's database, read-only (work_board resolves where Hermes keeps it)."""
+    path = work_board._board_db_path(board)
+    if not path.is_file():
+        return None
+    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5.0)
+    conn.row_factory = sqlite3.Row
+    return conn
 
 
 def activity(board: str, root_id: str, now: Optional[float] = None) -> dict[str, Any]:
