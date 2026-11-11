@@ -96,4 +96,24 @@ class ActionTest(unittest.TestCase):
         for bad in ({},{'ids':[]},{'ids':'x'},{'all':'yes'}):
             with self.assertRaises(c.ConnectionError):a.dismiss(bad)
 
+class InlineResultTest(unittest.TestCase):
+    """Large results come back as a file path; agents get the contents instead (only from Composio's folder)."""
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.addCleanup(self.temp.cleanup)
+        self.tmp=Path(self.temp.name);(self.tmp/'composio/adhoc_x').mkdir(parents=True)
+        p=patch('tempfile.gettempdir',return_value=str(self.tmp));p.start();self.addCleanup(p.stop)
+    def stored(self,text,where='composio/adhoc_x/out.json'):
+        path=self.tmp/where;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text)
+        return {'successful':True,'storedInFile':True,'outputFilePath':str(path)}
+    def test_small_file_is_inlined_and_plain_results_pass_through(self):
+        self.assertEqual(a.inline_result(self.stored('{"events": [1, 2]}')),{'successful':True,'data':{'events':[1,2]}})
+        self.assertEqual(a.inline_result({'successful':True,'data':{'x':1}}),{'successful':True,'data':{'x':1}})
+    def test_large_file_is_cut_with_a_note(self):
+        r=a.inline_result(self.stored(json.dumps({'events':['x'*50]*5000})))
+        self.assertTrue(r['truncated']);self.assertEqual(len(r['data']),a.INLINE_LIMIT);self.assertIn('narrow the request',r['note'])
+    def test_files_outside_composio_folder_are_not_read(self):
+        for where in ('elsewhere/out.json','composio/../secret.json'):
+            r=a.inline_result(self.stored('{"secret": 1}',where))
+            self.assertNotIn('data',r);self.assertIn('Narrow the request',r['error'])
+
 if __name__=='__main__':unittest.main()

@@ -123,7 +123,33 @@ def execute_read(body,profile=None):
     if any(key not in payload for key in definition.get('required',[])):
         raise c.ConnectionError('Fill in the required read fields.')
     result=c.run(['execute',slug,'--account',row['account'],'-d',json.dumps(payload)],timeout=60)
-    return {'provider':provider,'data':result}
+    return {'provider':provider,'data':inline_result(result)}
+
+INLINE_LIMIT=100000  # characters; the agent tool cuts its reply at 120,000
+
+def inline_result(result):
+    """A large result arrives as a path to a file Composio saved; agents cannot open it, so put its contents in.
+
+    Only a file in Composio's own folder under the temp directory is read. A result too big to hand over whole is
+    cut, with a note saying how to ask for less."""
+    if not isinstance(result,dict) or not result.get('storedInFile'):return result
+    import tempfile
+    root=(Path(tempfile.gettempdir())/'composio').resolve()
+    try:
+        path=Path(str(result.get('outputFilePath') or '')).resolve(strict=True)
+        if root not in path.parents or not path.is_file():raise OSError
+        text=path.read_text(encoding='utf-8',errors='replace')
+    except OSError:
+        return {'successful':result.get('successful'),'error':'The result was too large to return and could not be read back. Narrow the request: fewer fields, a shorter time range, or a filter.'}
+    try:text=json.dumps(json.loads(text),ensure_ascii=False,separators=(',',':'))
+    except ValueError:pass
+    inlined={'successful':result.get('successful',True)}
+    if len(text)>INLINE_LIMIT:
+        inlined.update(data=text[:INLINE_LIMIT],truncated=True,note=f'Result cut at {INLINE_LIMIT:,} of {len(text):,} characters. For complete figures, narrow the request (fewer fields, a shorter time range, a filter) or page through it.')
+    else:
+        try:inlined['data']=json.loads(text)
+        except ValueError:inlined['data']=text
+    return inlined
 
 def validate(body,profile=None):
     if not isinstance(body,dict):raise c.ConnectionError('Action must be an object.')
