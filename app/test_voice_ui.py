@@ -1,7 +1,10 @@
 """Browser check with real audio elements and fake speech/chat boundaries.
 
 Run with Playwright installed: python3 test_voice_ui.py. No agent requests or
-paid speech calls are made. BASE_URL and CHROMIUM_PATH may be overridden.
+paid speech calls are made. By default it serves THIS checkout with the real request
+handler on a spare port and a temporary data folder, so it tests the code beside it. (It
+used to default to http://127.0.0.1:8900, which can be a different checkout's server.)
+Set BASE_URL to test an already running server instead; CHROMIUM_PATH may be overridden.
 """
 import io
 import json
@@ -28,7 +31,30 @@ def run():
     executable = os.environ.get("CHROMIUM_PATH")
     if executable:
         launch["executable_path"] = executable
-    base = os.environ.get("BASE_URL", "http://127.0.0.1:8900")
+    import contextlib
+    with contextlib.ExitStack() as stack:
+        base = os.environ.get("BASE_URL")
+        if not base:
+            import tempfile, threading
+            from http.server import ThreadingHTTPServer
+            from pathlib import Path
+            from unittest import mock
+            import server
+            folder = stack.enter_context(tempfile.TemporaryDirectory())
+            stack.enter_context(mock.patch.object(server, "GATE_ON", False))
+            stack.enter_context(mock.patch.object(server, "DATA_DIR", Path(folder)))
+            handler = type("H", (server.Handler,), {"log_message": lambda *a: None})
+            http = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+            http.daemon_threads = True
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            stack.callback(http.server_close)
+            stack.callback(http.shutdown)
+            base = f"http://127.0.0.1:{http.server_address[1]}"
+        _run(base, launch)
+
+
+def _run(base, launch):
+    from playwright.sync_api import sync_playwright
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(**launch)
         try:
