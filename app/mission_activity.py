@@ -156,13 +156,23 @@ def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
             card=sid, step=number[sid], role=s["role"], text=title,
             detail=_clip(brief, DETAIL_LIMIT) if brief and brief != title else None)
 
-        answered = False
+        answered = reviewed = False
         for e in evs:
             d, kind = e["data"], e["kind"]
             if kind == "review_requested":
-                answered = True
+                answered = reviewed = True
                 add(e["created_at"], 20 + number[sid], "answer", from_=who, to=["you"], card=sid,
                     step=number[sid], role=s["role"], text=_clip(d.get("summary") or "Finished and asked for a review.", TEXT_LIMIT))
+            elif kind == "completed" and reviewed:
+                # Completing a card that waited for review is the owner's approval. Hermes stores a stock
+                # summary for it ("Review approved without additional evidence."), which is not the agent's.
+                answered = True
+                note = str(d.get("summary") or "").strip()
+                stock = not note or note.lower().startswith("review approved without")
+                add(e["created_at"], 20 + number[sid], "answer", from_="you", to=[who], card=sid,
+                    step=number[sid], role=s["role"], text="Approved." if stock else "Approved: " + _clip(note, TEXT_LIMIT))
+                add(e["created_at"], 25 + number[sid], "finished", card=sid, step=number[sid], role=s["role"], from_=who,
+                    text=f"Step {number[sid]} finished and approved by you.")
             elif kind == "completed":
                 answered = True
                 summary = d.get("summary") or ""
@@ -208,7 +218,8 @@ def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
                 age = max(0, round(now - last))
                 line += " · last heard " + (f"{age}s" if age < 90 else f"{round(age / 60)}m") + " ago"
             add(claimed or s.get("created_at"), 40 + number[sid], "open", card=sid, step=number[sid], role=s["role"],
-                from_=who, state="live", text=line + ".")
+                from_=who, state="live", text=line + ".", picked_at=claimed,
+                heard_ago=max(0, round(now - last)) if last else None)
             continue
         pending = [p for p in parents.get(sid, []) if p in by_id and by_id[p].get("status") not in ("done", "archived")]
         if pending:
@@ -228,7 +239,10 @@ def build(root, steps, events, comments, links, now=None) -> dict[str, Any]:
             text="Posted findings to the shared board.", detail=_clip(body, DETAIL_LIMIT))
 
     out.sort(key=lambda r: (int(r["at"]), r["rank"], r["at"]))
-    live = [r for r in out if r.get("state") in ("live", "you")]
+    # What is happening now: an agent at work, or a hand-off waiting on you. With neither, the cards sitting on
+    # an agent's desk are next; only when there are none either does the newest row stand for "now".
+    live = [r for r in out if r.get("state") in ("live", "you")] or [
+        r for r in out if r["kind"] == "open" and r.get("state") == "idle" and not r.get("waiting_on")]
     for r in live:
         r["current"] = True
     if not live and out and any(s.get("status") not in ("done", "archived") for s in steps):

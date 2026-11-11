@@ -791,13 +791,31 @@
       const r = await fetch(`/api/work/mission?id=${encodeURIComponent(id)}&board=${encodeURIComponent(currentBoard)}`, { cache: 'no-store' });
       const d = await r.json();
       if (!r.ok) throw Error(d.error || 'Could not read the mission activity');
+      const shape = x => JSON.stringify((x?.entries || []).map(e => [e.kind, e.card, e.state]));
+      const before = missionLineCache.get(id);
       missionLineCache.set(id, d);
       if (openMission !== id) return;
+      /* Something moved on the board: reload it, then redraw the whole sheet so its status chip and the step
+         list agree with the line below them. The scroll position is kept. */
+      if (before && shape(before) !== shape(d)) {
+        await refresh();
+        const fresh = missionOf(id);
+        if (openMission !== id || !sheet.open || !fresh) return;
+        const top = sheet.scrollTop;
+        sheetBody.innerHTML = missionHTML(fresh);
+        sheet.scrollTop = top;
+      }
       window.MissionActivity.paint($('wk-mission-line'), d, agent);
       const meta = $('wk-mission-meta');
       if (meta) meta.textContent = window.MissionActivity.meta(d, ago);
       if (d.mission && d.mission.done < d.mission.steps) {
-        missionLineTimer = setTimeout(() => { if (openMission === id && sheet.open && !document.hidden) paintMissionLine(id); }, 5000);
+        // While the page is hidden the line waits rather than stopping, so it catches up when you come back.
+        const tick = () => {
+          if (openMission !== id || !sheet.open) return;
+          if (document.hidden) { missionLineTimer = setTimeout(tick, 5000); return; }
+          paintMissionLine(id);
+        };
+        missionLineTimer = setTimeout(tick, 5000);
       }
     } catch (error) {
       if (openMission === id && !missionLineCache.has(id)) host.innerHTML = `<p class="wk-empty">${esc(error.message)}</p>`;

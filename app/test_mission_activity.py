@@ -53,6 +53,27 @@ class MissionActivityTests(unittest.TestCase):
         self.assertEqual(waiting["waiting_on"], ["relay", "watch"])
         self.assertNotIn("current", waiting)
 
+    def test_with_nobody_working_the_cards_on_a_desk_are_current(self):
+        steps = [step("t_a", "relay", "ready"), step("t_b", "watch", "ready"),
+                 step("t_c", "default", "todo", role="check", title="Verify swarm outputs")]
+        links = [{"parent_id": "t_a", "child_id": "t_c"}, {"parent_id": "t_b", "child_id": "t_c"}]
+        out = mission_activity.build(ROOT, steps, [], [], links, now=200)["entries"]
+        current = sorted(e["from"] for e in out if e.get("current"))
+        self.assertEqual(current, ["relay", "watch"])
+
+    def test_live_line_carries_its_pick_up_time(self):
+        live = next(e for e in self.story()["entries"] if e.get("state") == "live")
+        self.assertEqual((live["picked_at"], live["heard_ago"]), (106, 10))
+
+    def test_approving_a_review_reads_as_yours_not_the_agents(self):
+        steps = [step("t_a", "relay", "done")]
+        events = [ev("t_a", "created", 100), ev("t_a", "review_requested", 110, summary="Found 9."),
+                  ev("t_a", "completed", 120, summary="Review approved without additional evidence.", result_len=0)]
+        out = mission_activity.build(ROOT, steps, events, [], [], now=200)["entries"]
+        approval = [(e["from"], e["to"], e["text"]) for e in out if e["kind"] == "answer"]
+        self.assertEqual(approval, [("relay", ["you"], "Found 9."), ("you", ["relay"], "Approved.")])
+        self.assertEqual(out[-1]["text"], "Step 1 finished and approved by you.")
+
     def test_finished_steps_and_progress(self):
         steps = [step("t_a", "relay", "done")]
         events = [ev("t_a", "created", 100), ev("t_a", "completed", 120, summary="Done it.", result_len=0)]

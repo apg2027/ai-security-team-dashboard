@@ -56,7 +56,11 @@
       const by = names.length === 1 && r.waiting_on[0] === r.from ? '' : ' (' + list(names) + ')';
       return 'Waiting for ' + what + by + ' to finish before ' + who + ' can start.';
     }
-    if (r.state === 'live') return who + ' ' + r.text;
+    if (r.state === 'live') {
+      if (r.picked_at == null) return who + ' ' + r.text;
+      const heard = r.heard_ago == null ? '' : ' · last heard ' + (r.heard_ago < 90 ? r.heard_ago + 's' : Math.round(r.heard_ago / 60) + 'm') + ' ago';
+      return who + ' is working on it, picked it up at ' + clock(r.picked_at) + heard + '.';
+    }
     if (r.state === 'you') return who + ' ' + r.text;
     return 'On ' + who + "'s desk. Nothing has picked it up yet.";
   }
