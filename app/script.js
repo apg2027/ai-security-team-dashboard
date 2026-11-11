@@ -1699,6 +1699,12 @@ function renderHomeAgents() {
       <span class="home-agent-name">${esc(c.name)}</span>
     </button></li>`).join("");
   showAgentHero(HOME_AGENT);
+  // The voice circle shows whoever voice is pointed at (home.css draws it behind the waveform).
+  const wrap = document.getElementById("globe-wrap");
+  if (wrap) {
+    const small = AV(HOME_AGENT), big = /-sm\.(webp|png|jpe?g)/.test(small) ? small.replace("-sm.", ".") : small;
+    wrap.style.setProperty("--voice-avatar", `url("${big}"), url("${small}")`);
+  }
 }
 /* The card under the faces: whoever you are hovering, otherwise whoever voice is pointed at. */
 function showAgentHero(key) {
@@ -2122,6 +2128,14 @@ function renderConvoPanel() {
   if (avEl) {
     const want = AV(key);
     if (avEl.getAttribute("src") !== want) { avEl.src = want; avEl.style.display = ""; }
+  }
+  // The same agent as the backdrop: the full-size portrait where there is one, else the small one.
+  const bgEl = document.getElementById("convo-bg");
+  if (bgEl && bgEl.dataset.agent !== key) {
+    const small = AV(key), big = /-sm\.(webp|png|jpe?g)/.test(small) ? small.replace("-sm.", ".") : small;
+    bgEl.dataset.agent = key;
+    bgEl.onerror = () => { bgEl.onerror = null; bgEl.src = small; };
+    bgEl.src = big;
   }
 
   // Everything said in THIS conversation, plus whatever is being said right now. The turns

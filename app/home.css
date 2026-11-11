@@ -876,3 +876,28 @@ html:not(.immersive) [data-view="home"] .home-more { display: none !important; }
 html:not(.immersive) [data-view="home"] .globe:hover::before { animation: home-mic .5s ease-in-out; }
 @keyframes home-mic { 30% { transform: translateY(-2px) rotate(-2deg); } 60% { transform: translateY(1px) rotate(2deg); } }
 @media (prefers-reduced-motion: reduce) { #home-greeting[data-emoji]::after, .home-agent-tile:hover .home-agent-dot { animation: none; } }
+
+/* The conversation panel shows who you are talking to: their portrait, large and faint, behind the log. */
+.convo-panel { overflow: hidden; background-color: var(--surface); }
+.convo-bg {
+  position: absolute; z-index: 0; left: 50%; bottom: 0; transform: translateX(-50%);
+  height: min(82%, 640px); max-width: 90%; object-fit: contain; object-position: center bottom;
+  opacity: .22; pointer-events: none; user-select: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+          mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
+  transition: opacity .4s ease;
+}
+.convo-bg:not([src]), .convo-bg[src=""] { display: none; }
+.convo-panel > :not(.convo-bg) { position: relative; z-index: 1; }
+/* Once the talk fills the panel the portrait steps back so the text stays readable. */
+.convo-panel:has(.convo-log > :nth-child(4)) .convo-bg { opacity: .1; }
+html[data-resolved-mode="light"] .convo-bg { opacity: .16; }
+
+/* The voice circle keeps the agent present: their portrait sits faint behind the waveform. */
+html:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner { overflow: hidden; isolation: isolate; }
+html:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background-image: var(--voice-avatar); background-size: cover; background-position: center 20%; background-repeat: no-repeat;
+  opacity: .3;
+}
+html[data-resolved-mode="light"]:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner::before { opacity: .22; }
