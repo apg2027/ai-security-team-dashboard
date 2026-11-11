@@ -93,5 +93,26 @@ class OwnerAuthorTest(unittest.TestCase):
             work_board.mutate("hermes", {"action": "comment", "id": "t_1", "body": "hi", "by": "atlas"})
 
 
+class LatestSummaryTest(unittest.TestCase):
+    """Cards waiting on the owner carry the agent's latest answer, so a review can show it."""
+    def test_review_and_blocked_cards_get_the_newest_run_summary(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            db = Path(tmp) / "kanban.db"
+            conn = sqlite3.connect(db)
+            conn.execute("CREATE TABLE task_runs (id INTEGER PRIMARY KEY, task_id TEXT, summary TEXT)")
+            conn.executemany("INSERT INTO task_runs (task_id, summary) VALUES (?, ?)",
+                             [("t_a", "first try"), ("t_a", "Found 7 open."), ("t_b", None), ("t_c", "done earlier")])
+            conn.commit(); conn.close()
+            tasks = [{"id": "t_a", "status": "review"}, {"id": "t_b", "status": "blocked"}, {"id": "t_c", "status": "done"}]
+            def connect(board):
+                c = sqlite3.connect(db); c.row_factory = sqlite3.Row; return c
+            with mock.patch.object(work_board, "_db_conn", side_effect=connect):
+                work_board._add_latest_summaries(tasks, "default")
+        self.assertEqual(tasks[0]["latest_summary"], "Found 7 open.")
+        self.assertNotIn("latest_summary", tasks[1])  # no summary yet
+        self.assertNotIn("latest_summary", tasks[2])  # not waiting on the owner
+
+
 if __name__ == "__main__":
     unittest.main()

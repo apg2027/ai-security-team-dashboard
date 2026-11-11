@@ -281,6 +281,10 @@ html[data-resolved-mode="light"] .wk-card { background: #fff; }
 .wk-step:hover { border-color: color-mix(in srgb, var(--agent) 55%, transparent); border-left-color: var(--agent); }
 .wk-step-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .wk-step-text { font-size: 12px; line-height: 1.55; color: var(--hud-dim); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+/* A step waiting for your review: the card itself, then Approve / Send back underneath (mission view). */
+.wk-step-review { display: grid; gap: .5rem; }
+.wk-step-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-left: .25rem; }
+.wk-stage-head .wk-approve-all { margin-left: auto; align-self: center; white-space: nowrap; }
 .wk-step-text.is-note { color: var(--foreground); padding: .45rem .55rem; border-radius: 7px; background: color-mix(in srgb, var(--wk-need) 9%, transparent); }
 .wk-step-open { justify-self: end; font-size: 12px; font-weight: 500; color: var(--hud); }
 .wk-sheet-foot .wk-id { margin-right: auto; align-self: center; }

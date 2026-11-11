@@ -276,7 +276,15 @@
     return `<button type="button" class="wk-card wk-mission" data-mission-id="${esc(m.id)}" style="--agent:${lead}">
       <span class="wk-card-top"><span class="wk-kind">◆ Mission</span><span class="wk-status" data-status="${chip}">${label}</span><span class="wk-time">${esc(ago(stamp))}</span></span>
       <strong class="wk-card-title">${esc(goalLine(m))}</strong>
-      ${waiting ? `<span class="wk-card-blurb is-note"><b>${esc(AGENTS[waiting.assignee]?.name || 'Agent')} ${waiting.status === 'review' ? 'wants a review' : 'asks'}</b><span>${esc(String(note || 'Open the mission to see what is needed.').slice(0, 220))}</span></span>` : ''}
+      ${waiting ? (() => {
+        // Several steps can wait on you at once; naming only the first hid the rest inside the mission.
+        const reviews = m.steps.filter(s => s.status === 'review'), blocked = m.steps.filter(s => s.status === 'blocked');
+        if (!blocked.length && reviews.length > 1) {
+          const who = reviews.map(s => AGENTS[s.assignee]?.name || s.assignee).join(', ');
+          return `<span class="wk-card-blurb is-note"><b>${reviews.length} steps want your review</b><span>${esc(who)}. Open the mission to approve them.</span></span>`;
+        }
+        return `<span class="wk-card-blurb is-note"><b>${esc(AGENTS[waiting.assignee]?.name || 'Agent')} ${waiting.status === 'review' ? 'wants a review' : 'asks'}</b><span>${esc(String(note || 'Open the mission to see what is needed.').slice(0, 220))}</span></span>`;
+      })() : ''}
       <ol class="wk-steps" aria-label="Mission progress: ${doneStages} of 3 steps done">${STAGES.map(([r, l]) => `<li data-state="${stateOf(stepsOf(m, r))}">${l}</li>`).join('')}</ol>
       <span class="wk-card-foot"><span class="wk-avatars">${leads.map(p => avatar(p, 'wk-avatar', AGENTS[p]?.name || p)).join('')}<span>${esc(leads.map(p => AGENTS[p]?.name || p).join(' + '))}</span></span>${waiting ? '<span class="wk-cta">Reply →</span>' : `<span class="wk-time">${doneStages}/3</span>`}</span>
     </button>`;
@@ -749,10 +757,15 @@
       const t = tasks.find(x => x.id === s.id) || s;
       const note = (s.status === 'blocked' || s.status === 'review') ? notes.get(s.id) : '';
       const text = note || t.result || '';
-      return `<button type="button" class="wk-step" data-step-id="${esc(s.id)}" style="--agent:${AGENTS[s.assignee]?.color || 'var(--hud-dim)'}">
+      const open = `<button type="button" class="wk-step${s.status === 'review' ? ' wk-step-main' : ''}" data-step-id="${esc(s.id)}" style="--agent:${AGENTS[s.assignee]?.color || 'var(--hud-dim)'}">
         <span class="wk-step-top">${agentBadge(s.assignee)}<span class="wk-status" data-status="${esc(s.status)}">${esc(STATUS_LABEL[s.status] || s.status)}</span></span>
         ${text ? `<span class="wk-step-text${note ? ' is-note' : ''}">${esc(String(text).slice(0, 260))}</span>` : ''}
-        <span class="wk-step-open">${note ? 'Reply' : 'Open'} →</span></button>`;
+        <span class="wk-step-open">${s.status === 'review' ? 'Read it all' : note ? 'Reply' : 'Open'} →</span></button>`;
+      // A step handed to you for review can be approved here; sending it back needs a note, so that opens the card.
+      if (s.status !== 'review') return open;
+      return `<div class="wk-step-review" style="--agent:${AGENTS[s.assignee]?.color || 'var(--hud-dim)'}">${open}
+        <div class="wk-step-actions"><button type="button" class="wk-btn wk-primary" data-act="approve-step" data-id="${esc(s.id)}">Approve</button>
+        <button type="button" class="wk-btn" data-act="changes-step" data-id="${esc(s.id)}">Send back…</button></div></div>`;
     };
     return `
       <header class="wk-sheet-head">
@@ -770,7 +783,10 @@
       <ol class="wk-stages">${STAGES.map(([role, name], i) => {
         const steps = stepsOf(m, role);
         return `<li class="wk-stage" data-state="${stateOf(steps)}">
-          <div class="wk-stage-head"><span class="wk-stage-num">${stateOf(steps) === 'done' ? '✓' : i + 1}</span><div><b>${name}</b><small>${STAGE_NOTE[role]}</small></div></div>
+          <div class="wk-stage-head"><span class="wk-stage-num">${stateOf(steps) === 'done' ? '✓' : i + 1}</span><div><b>${name}</b><small>${STAGE_NOTE[role]}</small></div>${(() => {
+            const waiting = steps.filter(s => s.status === 'review');
+            return waiting.length > 1 ? `<button type="button" class="wk-btn wk-primary wk-approve-all" data-act="approve-steps" data-ids="${esc(waiting.map(s => s.id).join(','))}">Approve all ${waiting.length}</button>` : '';
+          })()}</div>
           <div class="wk-stage-steps">${steps.map(row).join('') || '<p class="wk-empty">No card for this step.</p>'}</div></li>`;
       }).join('')}</ol>
       <span class="wk-eyebrow">What happened, in order</span>
@@ -899,6 +915,23 @@
       if (!m || !confirmTwice(button, `Click again to archive all ${m.steps.length + 1} cards`)) return;
       const ids = [...(tasks.some(t => t.id === m.id) ? [m.id] : []), ...m.steps.map(s => s.id)];
       return busy(button, async () => { await send({ action: 'archive', ids }); closeSheet(); say('Mission archived.', 'ok'); await refresh(); });
+    }
+
+    if (openMission && ['approve-step', 'approve-steps', 'changes-step'].includes(button?.dataset.act)) {
+      const mission = openMission;
+      if (button.dataset.act === 'changes-step') return openSheet(button.dataset.id);
+      const ids = button.dataset.act === 'approve-steps' ? button.dataset.ids.split(',').filter(Boolean) : [button.dataset.id];
+      if (ids.length > 1 && !confirmTwice(button, `Click again to approve all ${ids.length}`)) return;
+      return busy(button, async () => {
+        if (ids.length === 1) await send({ action: 'complete', id: ids[0], result: 'Approved' });
+        else {
+          const r = await send({ action: 'bulk', ids, status: 'done', result: 'Approved' });
+          const failed = (r?.results || []).filter(x => !x.ok);
+          if (failed.length) throw Error(`${failed.length} of ${ids.length} could not be approved. Open them to check.`);
+        }
+        say(ids.length === 1 ? 'Step approved.' : `${ids.length} steps approved.`, 'ok');
+        await refresh(); openMissionSheet(mission);
+      });
     }
 
     if (!button || !openId) return;

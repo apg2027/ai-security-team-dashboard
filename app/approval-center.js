@@ -59,8 +59,10 @@
   }
   function workCard(board, row) {
     return `<article class="approval-card" data-work-card="${E(board)}:${E(row.id)}"><h4>${E(row.title || row.id)}</h4>` +
-      `<small class="approval-card-meta">Work · ${E(board)} · ${E(row.assignee || 'Unassigned')}</small>` +
-      (row.description || row.body ? `<p>${E(String(row.description || row.body).slice(0, 1000))}</p>` : '') +
+      `<small class="approval-card-meta">${row.mission_id ? 'Mission step' : 'Work'} · ${E(board)} · ${E(row.assignee || 'Unassigned')}</small>` +
+      // What you are approving is the agent's answer; the brief it was given is there if you need it.
+      (row.latest_summary ? `<p class="approval-answer"><b>Answer</b>${E(String(row.latest_summary).slice(0, 2000))}</p>` : '<p class="approval-answer approval-empty-answer">No answer recorded. Open the card on the Work page to check before approving.</p>') +
+      (row.description || row.body ? `<details><summary>Brief</summary><p>${E(String(row.description || row.body).slice(0, 1000))}</p></details>` : '') +
       `<textarea aria-label="Review note for ${E(row.title || row.id)}" placeholder="Note for changes requested (required if sending back)"></textarea>` +
       `<div class="approval-card-actions"><button type="button" data-work-approve="${E(row.id)}" data-board="${E(board)}" ${deciding.has('work:' + board + ':' + row.id) ? 'disabled' : ''}>Approve &amp; mark done</button><button type="button" class="approval-deny" data-work-changes="${E(row.id)}" data-board="${E(board)}" ${deciding.has('work:' + board + ':' + row.id) ? 'disabled' : ''}>Request changes</button></div></article>`;
   }

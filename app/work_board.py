@@ -350,6 +350,30 @@ def _cached_boards(binary: str, fresh: bool = False) -> list[dict[str, Any]]:
         return boards
 
 
+def _add_latest_summaries(tasks: list, board: str) -> None:
+    """Give each card waiting on the owner (review or blocked) its agent's latest summary, as `latest_summary`.
+
+    The review pop-up approves cards straight from the board list, and without this it could show only the brief
+    the agent was given, not what the agent handed back."""
+    waiting = {t["id"]: t for t in tasks if isinstance(t, dict) and t.get("status") in ("review", "blocked") and t.get("id")}
+    if not waiting:
+        return
+    conn = _db_conn(board)
+    if not conn:
+        return
+    try:
+        marks = ",".join("?" for _ in waiting)
+        rows = conn.execute(
+            f"SELECT task_id, summary FROM task_runs WHERE task_id IN ({marks}) AND summary IS NOT NULL AND summary != '' "
+            "ORDER BY id ASC", list(waiting)).fetchall()
+        for row in rows:  # ascending, so the newest run's summary wins
+            waiting[row["task_id"]]["latest_summary"] = row["summary"]
+    except sqlite3.Error:
+        pass
+    finally:
+        conn.close()
+
+
 def snapshot(binary: str, board: str = "default", fresh: bool = False) -> dict[str, Any]:
     """Complete board snapshot with tasks, missions, boards list, and dynamic agents.
 
@@ -365,6 +389,7 @@ def snapshot(binary: str, board: str = "default", fresh: bool = False) -> dict[s
         boards = boards_future.result()
     # Callers annotate cards in place (mission_id, mission_role): give each a copy.
     tasks = [dict(t) if isinstance(t, dict) else t for t in tasks]
+    _add_latest_summaries(tasks, board_slug)
     agents = _agents()
     profiles = sorted(_profiles())
 

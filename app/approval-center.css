@@ -29,6 +29,9 @@
 .approval-card pre { max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--hud-dim);font:400 11px/1.5 var(--font-mono); }
 .approval-card-actions { display:flex;flex-wrap:wrap;gap:8px;margin-top:15px; }
 #approval-center .approval-deny { color:#ffae8c; }
+.approval-answer { white-space:pre-wrap;overflow-wrap:anywhere; }
+.approval-answer b { display:block;margin-bottom:4px;color:var(--hud-amber);font:500 10px/1.5 var(--font-mono);letter-spacing:.12em;text-transform:uppercase; }
+.approval-empty-answer { color:var(--hud-dim); }
 .approval-center-heading { display:flex;align-items:center;justify-content:space-between;gap:12px; }
 #approval-center .approval-clear { color:var(--hud-dim);font-size:11px;letter-spacing:normal;text-transform:none; }
 .approval-card textarea { display:block;box-sizing:border-box;width:100%;min-height:70px;resize:vertical;margin-top:12px;padding:10px;border:1px solid color-mix(in srgb,var(--foreground) 18%,transparent);border-radius:8px;background:var(--background);color:var(--foreground);font:400 12px/1.5 var(--font-sans); }
