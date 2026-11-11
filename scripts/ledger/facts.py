@@ -33,6 +33,7 @@ REPO = HERE.parents[1]
 CONFIG = HERE / 'ledger.json'
 START, END = '<!-- facts:start -->', '<!-- facts:end -->'
 WARN_DAYS = 14
+APP_PATHS = ('app', 'apps', 'macos', 'scripts/build-jobsmgr.sh')  # what goes into the app bundle
 
 
 def config():
@@ -105,8 +106,14 @@ def facts(cfg, when=None):
              f'| Branch | `{branch}` |', f'| Latest commit | `{head}` |',
              f"| Uncommitted files | {len(dirty) or 'none'} |"]
     if app:
-        same = app['commit'] and head.startswith(app['commit'].replace('-dirty', ''))
-        lines.append(f"| Installed app | build {app['build']} (`{app['commit']}`){'' if same else ' - **behind the latest commit**'} |")
+        built = (app['commit'] or '').replace('-dirty', '')
+        if head.startswith(built):
+            state = 'the latest commit'
+        elif built and run('git', 'diff', '--quiet', built, 'HEAD', '--', *APP_PATHS) is not None:
+            state = 'up to date: later commits do not change the app'
+        else:
+            state = '**behind: rebuild to install the newer app changes**'
+        lines.append(f"| Installed app | build {app['build']} (`{app['commit']}`), {state} |")
     else:
         lines.append('| Installed app | not found |')
     conns = get(dashboard + '/api/connections')
