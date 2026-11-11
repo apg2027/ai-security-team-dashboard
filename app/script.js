@@ -2113,6 +2113,14 @@ function renderConvoPanel() {
 
   document.body.classList.toggle("convo-open", on);
   panel.hidden = !on;
+  // Calm layout: while a conversation runs, the voice stage (waveform, state, cancel) lies over
+  // the chat, with the agent's portrait behind both. It goes back under the talk bar afterwards.
+  const stage = document.getElementById("vstage"), wrap = document.getElementById("globe-wrap");
+  if (stage && wrap) {
+    const merged = on && !document.documentElement.classList.contains("immersive");
+    if (merged && stage.parentElement !== panel) panel.insertBefore(stage, log);
+    else if (!merged && stage.parentElement !== wrap) wrap.appendChild(stage);
+  }
   if (!on) return;
 
   const key   = convoAgentKey();

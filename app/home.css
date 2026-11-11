@@ -882,7 +882,7 @@ html:not(.immersive) [data-view="home"] .globe:hover::before { animation: home-m
 .convo-bg {
   position: absolute; z-index: 0; left: 50%; bottom: 0; transform: translateX(-50%);
   height: min(82%, 640px); max-width: 90%; object-fit: contain; object-position: center bottom;
-  opacity: .22; pointer-events: none; user-select: none;
+  opacity: .15; pointer-events: none; user-select: none;
   -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
           mask-image: linear-gradient(to bottom, #000 55%, transparent 100%);
   transition: opacity .4s ease;
@@ -890,14 +890,39 @@ html:not(.immersive) [data-view="home"] .globe:hover::before { animation: home-m
 .convo-bg:not([src]), .convo-bg[src=""] { display: none; }
 .convo-panel > :not(.convo-bg) { position: relative; z-index: 1; }
 /* Once the talk fills the panel the portrait steps back so the text stays readable. */
-.convo-panel:has(.convo-log > :nth-child(4)) .convo-bg { opacity: .1; }
-html[data-resolved-mode="light"] .convo-bg { opacity: .16; }
+.convo-panel:has(.convo-log > :nth-child(4)) .convo-bg { opacity: .08; }
+html[data-resolved-mode="light"] .convo-bg { opacity: .12; }
 
 /* The voice circle keeps the agent present: their portrait sits faint behind the waveform. */
 html:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner { overflow: hidden; isolation: isolate; }
 html:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background-image: var(--voice-avatar); background-size: cover; background-position: center 20%; background-repeat: no-repeat;
-  opacity: .3;
+  opacity: .18;
 }
-html[data-resolved-mode="light"]:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner::before { opacity: .22; }
+html[data-resolved-mode="light"]:not(.immersive) [data-view="home"] .globe-wrap .vstage-inner::before { opacity: .14; }
+
+/* Voice superimposed on the chat: inside the conversation panel the voice stage fills the panel
+   behind the messages. The waveform runs across the portrait; the chat scrolls over both. */
+.convo-panel > .vstage {
+  position: absolute; inset: 62px 0 0 0; z-index: 0; margin: 0; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.convo-panel > .vstage[hidden] { display: none; }
+.convo-panel > .vstage .vstage-inner {
+  width: 100%; height: 100%; max-width: none; aspect-ratio: auto; border-radius: 0; padding: 0 8%;
+  background: none; border: 0; box-shadow: none; overflow: visible;
+}
+.convo-panel > .vstage .vstage-inner::before { content: none; }
+.convo-panel > .vstage .vwave { opacity: .9; }
+/* The chat already shows what was said; the stage keeps the waveform, the state and cancel. */
+.convo-panel > .vstage .vstage-said, .convo-panel > .vstage .vstage-reply { display: none; }
+.convo-panel > .vstage .vstage-cancel { pointer-events: auto; }
+/* Clicks pass through the empty parts of the log to cancel; messages still take them and scroll. */
+.convo-panel:has(> .vstage:not([hidden])) .convo-log { pointer-events: none; }
+.convo-panel:has(> .vstage:not([hidden])) .convo-log > * { pointer-events: auto; }
+.convo-panel:has(> .vstage:not([hidden])) .convo-empty { visibility: hidden; }
+/* Bubbles stay readable over the portrait and the waveform. */
+.convo-panel .cbub { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.convo-panel .cbub.agent { background: color-mix(in srgb, var(--surface) 78%, transparent); }
+.convo-panel .cbub.user { background: color-mix(in srgb, var(--hud) 20%, color-mix(in srgb, var(--surface) 70%, transparent)); }
