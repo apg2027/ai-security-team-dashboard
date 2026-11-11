@@ -98,6 +98,19 @@ def _ident(value: Any) -> str:
     return ident
 
 
+def _priority(value: Any) -> int:
+    # The UI offers 0 (Low) to 3 (Urgent); bool is an int subclass, so reject it explicitly.
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise WorkError("Invalid priority")
+    try:
+        number = int(value)
+    except ValueError:
+        raise WorkError("Invalid priority") from None
+    if not 0 <= number <= 3:
+        raise WorkError("Priority must be between 0 and 3")
+    return number
+
+
 def _run(binary: str, *args: str, board: str = "default", env: Optional[dict] = None) -> str:
     merged_env = os.environ.copy()
     if board and board != "default":
@@ -557,6 +570,8 @@ def _mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[s
             if not isinstance(body, str) or len(body) > 16000 or "\x00" in body:
                 raise WorkError("Invalid brief")
             args += ["--body", body]
+        if data.get("priority") is not None:
+            args += ["--priority", str(_priority(data["priority"]))]
         if len(args) == 3:
             raise WorkError("Nothing to change")
 
@@ -648,8 +663,12 @@ def _mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[s
                         _run(binary, "kanban", "block", task_id, str(data.get("reason") or "Blocked in bulk"), board=board_slug)
                     elif target_status in ("todo", "ready", "triage"):
                         _run(binary, "kanban", "unblock", task_id, board=board_slug)
+                    elif target_status == "review":
+                        _run(binary, "kanban", "request-review", task_id, "--summary", str(data.get("result") or "Moved to review in bulk"), board=board_slug)
                     elif target_status == "archived":
                         _run(binary, "kanban", "archive", task_id, board=board_slug)
+                    else:
+                        raise WorkError(f"Cannot move tasks to {target_status}")
                 results.append({"id": task_id, "ok": True})
             except Exception as exc:
                 results.append({"id": tid, "ok": False, "error": str(exc)})

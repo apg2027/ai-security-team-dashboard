@@ -283,8 +283,9 @@
   }
 
   function card(t) {
-    const lane = laneOf(t.status);
-    const note = lane === 'needs' ? notes.get(t.id) : '';
+    // Blocked and in-review cards are waiting on the owner; fetchNotes() loads their latest agent note.
+    const needsYou = t.status === 'blocked' || t.status === 'review';
+    const note = needsYou ? notes.get(t.id) : '';
     const blurb = note || t.body || t.result || '';
     const stamp = t.completed_at || t.started_at || t.created_at;
     const isSelected = selected.has(t.id);
@@ -298,13 +299,13 @@
         <span class="wk-time">${esc(ago(stamp))}</span>
       </span>
       <strong class="wk-card-title">${esc(t.title || t.id)}</strong>
-      ${blurb ? `<span class="wk-card-blurb${note ? ' is-note' : ''}">${note ? '<b>Agent asks</b>' : ''}<span>${esc(String(blurb).slice(0, 220))}</span></span>` : ''}
+      ${blurb ? `<span class="wk-card-blurb${note ? ' is-note' : ''}">${note ? `<b>${t.status === 'review' ? 'Wants a review' : 'Agent asks'}</b>` : ''}<span>${esc(String(blurb).slice(0, 220))}</span></span>` : ''}
       <div class="wk-card-tags">
         ${p > 0 ? `<span class="wk-tag" title="Priority: ${PRIORITY_LABEL[p] || p}">P${p} · ${PRIORITY_LABEL[p] || 'Priority'}</span>` : ''}
         ${parentsCount > 0 ? `<span class="wk-tag" title="Dependencies">↳ ${parentsCount} dep</span>` : ''}
         ${t.workspace_kind ? `<span class="wk-tag">${esc(t.workspace_kind)}</span>` : ''}
       </div>
-      <span class="wk-card-foot">${agentBadge(t.assignee)}${lane === 'needs' ? '<span class="wk-cta">Reply →</span>' : ''}</span>
+      <span class="wk-card-foot">${agentBadge(t.assignee)}${needsYou ? `<span class="wk-cta">${t.status === 'review' ? 'Review →' : 'Reply →'}</span>` : ''}</span>
     </div>`;
   }
 
@@ -994,7 +995,7 @@
     const prioId = e.target.getAttribute('data-set-priority');
     if (prioId) {
       return busy(e.target, async () => {
-        await send({ action: 'task', id: prioId, priority: Number(e.target.value) });
+        await send({ action: 'edit', id: prioId, priority: Number(e.target.value) });
         await after('Priority updated.');
       });
     }
@@ -1115,27 +1116,31 @@
     if (e.target.id === 'work-bulk-clear') { selected.clear(); render(); }
   });
 
+  /* The bulk endpoint answers ok even when some cards fail, so report per-card failures
+     and keep only the failed cards selected for another try. The message is shown after
+     refresh(), because a successful refresh clears any error message. */
+  async function runBulk(data, okMessage) {
+    const result = await send({ action: 'bulk', ...data });
+    const failed = (result.results || []).filter(r => !r.ok);
+    selected.clear();
+    failed.forEach(r => selected.add(r.id));
+    await refresh();
+    if (!failed.length) return say(okMessage, 'ok');
+    const total = (result.results || []).length;
+    say(`${failed.length} of ${total} not changed: ${failed[0].error || 'Hermes refused'}`, 'error');
+  }
+
   selectionBar?.addEventListener('change', async e => {
     if (!selected.size) return;
     const ids = [...selected];
     if (e.target.id === 'work-bulk-agent') {
       const val = e.target.value;
       if (val === '__choose') return;
-      await busy(e.target, async () => {
-        await send({ action: 'bulk', ids, assignee: val || 'none' });
-        selected.clear();
-        say('Assignments updated.', 'ok');
-        await refresh();
-      });
+      await busy(e.target, () => runBulk({ ids, assignee: val || 'none' }, 'Assignments updated.'));
     } else if (e.target.id === 'work-bulk-status') {
       const val = e.target.value;
       if (!val) return;
-      await busy(e.target, async () => {
-        await send({ action: 'bulk', ids, status: val });
-        selected.clear();
-        say('Statuses updated.', 'ok');
-        await refresh();
-      });
+      await busy(e.target, () => runBulk({ ids, status: val }, 'Statuses updated.'));
     }
   });
 
