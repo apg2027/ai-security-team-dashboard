@@ -1,0 +1,158 @@
+/* "Meet your AI security team" introduction: banner on the Agents page and its player dialog.
+   Dark by default, using the HUD tokens from styles.css; light mode follows office.css's
+   --light-* tokens. */
+
+.ti-banner {
+  --ti-surface: color-mix(in oklab, var(--background) 88%, var(--hud) 12%);
+  --ti-line: color-mix(in srgb, var(--hud) 22%, transparent);
+  --ti-ink: var(--foreground);
+  --ti-sub: var(--hud-dim);
+  --ti-accent: var(--hud-amber);
+  display: grid;
+  grid-template-columns: minmax(180px, 248px) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1.25rem 1.5rem;
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.25rem 1rem 1rem;
+  border: 1px solid var(--ti-line);
+  border-radius: 14px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--hud-amber) 9%, transparent), transparent 55%), var(--ti-surface);
+  color: var(--ti-ink);
+}
+
+.ti-thumb {
+  position: relative; display: block; width: 100%; aspect-ratio: 16 / 9;
+  padding: 0; border: 1px solid var(--ti-line); border-radius: 10px; overflow: hidden;
+  background: #0a0f19; cursor: pointer;
+}
+.ti-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .3s ease, filter .3s ease; }
+.ti-thumb:hover img { transform: scale(1.03); filter: brightness(1.08); }
+.ti-play {
+  position: absolute; inset: 0; margin: auto; width: 46px; height: 46px;
+  display: grid; place-items: center; border-radius: 50%;
+  color: #0B1018; background: var(--gold-bright);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, .45);
+}
+.ti-play svg { margin-left: 3px; }
+.ti-length {
+  position: absolute; right: 8px; bottom: 8px; padding: 2px 6px; border-radius: 6px;
+  font: 600 11px/1.4 var(--font-mono); letter-spacing: .04em; color: #fff; background: rgba(5, 8, 14, .78);
+}
+
+.ti-eyebrow {
+  display: block; margin-bottom: .35rem;
+  font: 500 10px/1.3 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--hud-amber);
+}
+.ti-copy h2 { font: 600 1.25rem/1.25 var(--font-display); color: var(--ti-ink); }
+.ti-lede { margin-top: .35rem; max-width: 60ch; font-size: .875rem; line-height: 1.5; color: var(--ti-sub); }
+
+.ti-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .8rem; list-style: none; }
+.ti-chip {
+  display: inline-flex; align-items: center; gap: .4rem; padding: .28rem .6rem .28rem .5rem;
+  border: 1px solid color-mix(in srgb, var(--agent) 40%, transparent); border-radius: 999px;
+  font: 500 12px/1.2 var(--font-sans); color: var(--ti-ink); cursor: pointer;
+  background: color-mix(in srgb, var(--agent) 10%, transparent);
+  transition: background .15s ease, border-color .15s ease;
+}
+.ti-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--agent); }
+.ti-chip:hover { background: color-mix(in srgb, var(--agent) 22%, transparent); border-color: var(--agent); }
+
+.ti-actions { display: flex; flex-direction: column; align-items: stretch; gap: .5rem; }
+.ti-watch, .ti-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: .5rem; cursor: pointer;
+  padding: .6rem 1rem; border-radius: 10px; font: 500 10px/1.2 var(--font-mono);
+  letter-spacing: .18em; text-transform: uppercase; white-space: nowrap;
+}
+.ti-watch { color: #0B1018; border: 1px solid var(--gold-bright); background: var(--gold-bright); }
+.ti-watch:hover { background: #fff0cf; }
+.ti-toggle { color: var(--ti-sub); border: 1px solid var(--ti-line); background: transparent; }
+.ti-toggle:hover { color: var(--ti-ink); border-color: var(--hud); }
+:is(.ti-thumb, .ti-chip, .ti-watch, .ti-toggle, .ti-close, .ti-chapter):focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
+
+/* Compact: one line once watched or hidden, so it does not crowd later visits. */
+.ti-banner.is-compact { grid-template-columns: minmax(0, 1fr) auto; padding: .6rem .75rem .6rem 1.1rem; }
+.ti-banner.is-compact :is(.ti-thumb, .ti-lede, .ti-chips) { display: none; }
+.ti-banner.is-compact .ti-copy { display: flex; align-items: baseline; gap: .9rem; min-width: 0; }
+.ti-banner.is-compact .ti-eyebrow { margin: 0; flex: none; }
+.ti-banner.is-compact .ti-copy h2 { font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ti-banner.is-compact .ti-actions { flex-direction: row; }
+.ti-banner.is-compact :is(.ti-watch, .ti-toggle) { padding: .45rem .8rem; }
+
+@media (max-width: 900px) {
+  .ti-banner { grid-template-columns: minmax(150px, 200px) minmax(0, 1fr); }
+  .ti-actions { grid-column: 1 / -1; flex-direction: row; }
+  .ti-actions .ti-watch { flex: 1; }
+}
+@media (max-width: 600px) {
+  .ti-banner { grid-template-columns: 1fr; padding: .9rem; }
+  .ti-banner.is-compact .ti-eyebrow { display: none; }
+}
+
+/* ---- Player dialog ---------------------------------------------------------------- */
+.ti-dialog {
+  --ti-line: color-mix(in srgb, var(--hud) 22%, transparent);
+  width: min(1240px, calc(100vw - 2rem)); max-height: calc(100vh - 2rem);
+  margin: auto; padding: 0; overflow: auto;
+  border: 1px solid var(--ti-line); border-radius: 16px;
+  color: var(--foreground); background: #0b111c;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+}
+.ti-dialog::backdrop { background: rgba(4, 7, 12, .72); backdrop-filter: blur(3px); }
+.ti-dialog-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  padding: 1rem 1.25rem; border-bottom: 1px solid var(--ti-line);
+}
+.ti-dialog-head h2 { font: 600 1.1rem/1.25 var(--font-display); }
+.ti-close {
+  width: 36px; height: 36px; flex: none; border-radius: 10px; cursor: pointer;
+  font-size: 1.4rem; line-height: 1; color: var(--hud-dim);
+  border: 1px solid var(--ti-line); background: transparent;
+}
+.ti-close:hover { color: #fff; border-color: var(--hud); }
+.ti-dialog-body { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 1rem; padding: 1rem 1.25rem 1.25rem; }
+.ti-frame { border-radius: 10px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+.ti-frame video { display: block; width: 100%; height: 100%; background: #000; }
+
+.ti-chapters-title { margin: .15rem 0 .5rem; font: 500 10px/1.3 var(--font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--hud-dim); }
+.ti-chapters { list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.ti-chapter {
+  display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: .65rem;
+  width: 100%; padding: .45rem .6rem; border: 1px solid transparent; border-radius: 8px;
+  text-align: left; color: var(--foreground); background: transparent; cursor: pointer; font: inherit;
+}
+.ti-chapter:hover { background: rgba(255, 255, 255, .05); }
+.ti-chapter[aria-current="true"] { border-color: color-mix(in srgb, var(--agent) 55%, transparent); background: color-mix(in srgb, var(--agent) 12%, transparent); }
+.ti-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--agent); }
+.ti-chapter-text { display: flex; flex-direction: column; min-width: 0; }
+.ti-chapter-text b { font: 600 13px/1.25 var(--font-sans); }
+.ti-chapter-text small { font-size: 11px; line-height: 1.3; color: var(--hud-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ti-time { font: 500 11px/1 var(--font-mono); color: var(--hud-dim); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 860px) {
+  .ti-dialog-body { grid-template-columns: 1fr; }
+  .ti-chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
+@media (max-width: 600px) {
+  .ti-dialog { width: calc(100vw - 1rem); }
+  .ti-dialog-head, .ti-dialog-body { padding-left: .75rem; padding-right: .75rem; }
+}
+
+/* ---- Light mode ------------------------------------------------------------------- */
+html[data-resolved-mode="light"] .ti-banner {
+  --ti-surface: #f8fbfe; --ti-line: var(--light-line); --ti-ink: var(--light-ink); --ti-sub: var(--light-sub);
+  background: linear-gradient(120deg, rgba(213, 179, 123, .16), transparent 55%), #f8fbfe;
+}
+html[data-resolved-mode="light"] .ti-eyebrow { color: #8a6a2f; }
+html[data-resolved-mode="light"] .ti-watch { border-color: #8a6a2f; background: #8a6a2f; color: #fff; }
+html[data-resolved-mode="light"] .ti-watch:hover { background: #745824; }
+html[data-resolved-mode="light"] .ti-toggle:hover { color: var(--light-ink); border-color: var(--light-accent); }
+html[data-resolved-mode="light"] .ti-chip { color: var(--light-ink); background: color-mix(in srgb, var(--agent) 16%, #fff); border-color: color-mix(in srgb, var(--agent) 60%, #8899aa); }
+html[data-resolved-mode="light"] .ti-chip:hover { background: color-mix(in srgb, var(--agent) 30%, #fff); }
+html[data-resolved-mode="light"] .ti-dialog { --ti-line: var(--light-line); color: var(--light-ink); background: #f8fbfe; }
+html[data-resolved-mode="light"] .ti-dialog::backdrop { background: rgba(32, 50, 71, .45); }
+html[data-resolved-mode="light"] :is(.ti-chapters-title, .ti-time, .ti-chapter-text small, .ti-close) { color: var(--light-sub); }
+html[data-resolved-mode="light"] .ti-chapter { color: var(--light-ink); }
+html[data-resolved-mode="light"] .ti-chapter:hover { background: #e7f1f8; }
+html[data-resolved-mode="light"] .ti-chapter[aria-current="true"] { background: color-mix(in srgb, var(--agent) 18%, #fff); }
+html[data-resolved-mode="light"] .ti-close:hover { color: var(--light-ink); border-color: var(--light-accent); }
+html[data-resolved-mode="light"] :is(.ti-thumb, .ti-chip, .ti-watch, .ti-toggle, .ti-close, .ti-chapter):focus-visible { outline-color: var(--light-accent); }

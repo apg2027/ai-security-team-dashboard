@@ -112,7 +112,7 @@
         '<span class="crew-archive-agent"><strong>' + archiveEsc(agent.name) + '</strong><small>' + archiveEsc(agent.key) + '</small></span>' +
         '<button type="button" class="model-refresh set-danger" data-crew-archive-one="' + key + '" ' + (s.busy ? "disabled" : "") + '>Disable and archive</button>' +
         '</div>';
-    }).join("") : '<p class="crew-archive-empty">There are no active specialist profiles to archive.</p>';
+    }).join("") : '<p class="crew-archive-empty">There are no active agents to archive.</p>';
     var archived = s.archived.length ? s.archived.map(function (agent) {
       var expiry = new Date(Number(agent.purge_at) * 1000);
       var days = Math.max(0, Math.ceil((expiry.getTime() - Date.now()) / 86400000));
@@ -303,6 +303,37 @@
     }
   });
 
+  /* ---------- The owner's picture ---------- */
+  var ownerName = "";
+  function renderOwnerPicture() {
+    var badge = $("set-owner-badge"), add = $("set-owner-photo"), remove = $("set-owner-photo-remove");
+    var url = window.__OWNER_AVATAR__;
+    if (!badge) return;
+    badge.textContent = "";
+    if (url) {
+      var image = document.createElement("img");
+      image.src = url;
+      image.alt = "";
+      badge.appendChild(image);
+    } else {
+      badge.textContent = ownerName ? ownerName.charAt(0).toUpperCase() : "?";
+    }
+    if (add) add.textContent = url ? "Change picture" : "Add picture";
+    if (remove) remove.hidden = !url;
+  }
+  function chooseOwnerPicture() {
+    window.ScylaxAvatars.choose("owner").then(function () { flash("Picture saved"); }, function (e) { flash(e.message); });
+  }
+  ["set-owner-badge", "set-owner-photo"].forEach(function (id) {
+    var button = $(id);
+    if (button) button.addEventListener("click", chooseOwnerPicture);
+  });
+  var removePicture = $("set-owner-photo-remove");
+  if (removePicture) removePicture.addEventListener("click", function () {
+    window.ScylaxAvatars.remove("owner").then(function () { flash("Picture removed"); }, function (e) { flash(e.message); });
+  });
+  window.addEventListener("scylax:avatars", renderOwnerPicture);
+
   /* ---------- Workspace details ---------- */
   function renderWorkspace() {
     var addr = $("set-ws-address");
@@ -319,7 +350,8 @@
       .then(function (d) {
         var name = (d && d.name) || "";
         var badge = $("set-owner-badge"), label = $("set-owner-name"), ws = $("set-ws-owner");
-        if (badge) badge.textContent = name ? name.charAt(0).toUpperCase() : "?";
+        ownerName = name;
+        renderOwnerPicture();
         if (label) label.textContent = name || "Owner not set";
         if (ws) ws.textContent = name || "Not set";
       })

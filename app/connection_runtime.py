@@ -4,26 +4,36 @@ sys.dont_write_bytecode = True  # first, so nothing below is cached inside the s
 import packaged_env  # noqa: F401  (Hermes filters this process's environment; see that module)
 import json
 import connections
+import connection_tasks
 
 profile=sys.argv[1] if len(sys.argv)>1 else ''
 
+def visible(provider):
+    """The accounts agents may use. Empty when none are open to them."""
+    return [a for a in connections.linked_accounts(provider) if a['access']!='home_only']
+
 def permitted():
-    return [key for key,row in connections.load().items() if profile in row.get('agents',[]) and not row.get('paused') and not row.get('removed')]
+    return [key for key,row in connections.load().items() if profile in row.get('agents',[]) and not row.get('paused') and not row.get('removed')
+            and (key not in connections.MULTI_ACCOUNT or visible(key) or not connections.linked_accounts(key))]
 
 def tools():
     providers=permitted()
     if not providers:return []
     common={'provider':{'type':'string','enum':providers}}
+    labels=sorted({a['label'] for p in providers if p in connections.MULTI_ACCOUNT and len(connections.linked_accounts(p))>1 for a in visible(p)})
+    if labels:common['account']={'type':'string','description':'Gmail and Calendar only: which account to use ('+', '.join(labels)+'). Reads default to the first; changes must name one.'}
     def tool(name,description,props,required):
         return {'name':name,'description':description,'inputSchema':{'type':'object','properties':{**common,**props},'required':['provider',*required],'additionalProperties':False}}
     return [
       {'name':'scylax_connection_status','description':'List your assigned connections and permission levels.','inputSchema':{'type':'object','properties':{},'additionalProperties':False}},
-      tool('scylax_connection_read','Read an assigned connection. Operations: '+json.dumps({p:connections.OPERATIONS.get(p,{}) for p in providers}),{'operation':{'type':'string'},'query':{'type':'string','maxLength':500}},['operation']),
+      tool('scylax_connection_read','Quick reads of an assigned connection. For anything not listed, use scylax_connection_search then scylax_connection_execute_read. Operations: '+json.dumps({p:connections.OPERATIONS.get(p,{}) for p in providers}),{'operation':{'type':'string'},'query':{'type':'string','maxLength':500}},['operation']),
       tool('scylax_connection_search','Discover available service actions for an assigned connection.',{'query':{'type':'string','maxLength':1000}},['query']),
       tool('scylax_connection_schema','Inspect an action input schema before preparing an action.',{'slug':{'type':'string'}},['slug']),
-      tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'}},['slug','arguments']),
+      tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. For azure_devops, run actions whose search result says kind "read". To total or rank records (most frequent, how many per value), add count_by with a field name (dots for nested, e.g. operation_name): the app pages through the results and returns counts per value instead of the records. A start_time/end_time range is counted a day at a time (busy days split further), and the result lists every window counted, with records and complete, as evidence. Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'},'count_by':{'type':'string','maxLength':100},'max_pages':{'type':'integer','minimum':1,'maximum':50}},['slug','arguments']),
       tool('scylax_connection_request_action','Prepare a service action. In approval mode the owner reviews it in Integrations. Full access executes immediately. Do not resubmit an executing, uncertain or completed request.',{'slug':{'type':'string'},'arguments':{'type':'object'},'summary':{'type':'string','maxLength':500}},['slug','arguments']),
+      {'name':'scylax_connection_result_part','description':'Read the next part of a large read result (it says result_id and how many parts).','inputSchema':{'type':'object','properties':{'result_id':{'type':'string'},'part':{'type':'integer','minimum':2}},'required':['result_id','part'],'additionalProperties':False}},
       {'name':'scylax_connection_action_status','description':'Check the submitted action without repeating it.','inputSchema':{'type':'object','properties':{'id':{'type':'string'}},'required':['id'],'additionalProperties':False}},
+      *connection_tasks.tools(providers),
     ]
 
 def handle(message):
@@ -39,17 +49,19 @@ def handle(message):
             if name=='scylax_connection_status':
                 if body:raise ValueError('This tool takes no arguments.')
                 state=connections.snapshot()
-                result={'connections':[{k:v for k,v in item.items() if k in ('id','name','status','access')} for item in state['connections'] if profile in item.get('agents',[])]}
+                result={'connections':[{**{k:v for k,v in item.items() if k in ('id','name','status','access')},**({'accounts':[{'label':a['label'],'access':a['access']} for a in visible(item['id'])]} if item.get('extra_accounts') else {})} for item in state['connections'] if profile in item.get('agents',[]) and item['id'] in permitted()]}
             elif name in ('scylax_connection_read','jarvis_connection_read'):
-                if set(body)-{'provider','operation','query'}:raise ValueError('Invalid arguments.')
+                if set(body)-{'provider','operation','query','account'}:raise ValueError('Invalid arguments.')
                 result=connections.read(body,profile=profile)
                 if body.get('provider')=='obsidian' and body.get('operation')=='note':
                     import hashlib
                     result['data']['version']=hashlib.sha256(result['data']['text'].encode()).hexdigest()
+            elif name in connection_tasks.HANDLERS:result=connection_tasks.HANDLERS[name](body,profile)
             elif name=='scylax_connection_search':result=connection_actions.search(body,profile)
             elif name=='scylax_connection_schema':result=connection_actions.schema(body,profile)
             elif name=='scylax_connection_execute_read':result=connection_actions.execute_read(body,profile)
             elif name=='scylax_connection_request_action':result=connection_actions.stage(body,profile)
+            elif name=='scylax_connection_result_part':result=connection_actions.result_part(body,profile)
             elif name=='scylax_connection_action_status':
                 with connection_actions.db() as conn:
                     record=conn.execute('SELECT * FROM actions WHERE id=? AND profile=?',(body.get('id'),profile)).fetchone()

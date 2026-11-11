@@ -500,7 +500,7 @@ enum DataMaintenance {
         try lock.acquire(loc.lockFile)
         defer { lock.release() }
         if !options.ignoreAppRunning, appIsRunning(loc) {
-            throw DataError.busy("The app is running. Quit My Personal Assistant before restoring, so nothing writes to the data while it is replaced.")
+            throw DataError.busy("The app is running. Quit \(AppPaths.displayName) before restoring, so nothing writes to the data while it is replaced.")
         }
         recoverIfNeeded(loc)
         let manifest = try validate(archive)
@@ -539,7 +539,7 @@ enum DataMaintenance {
         try lock.acquire(loc.lockFile)
         defer { lock.release() }
         if !options.ignoreAppRunning, appIsRunning(loc) {
-            throw DataError.busy("The app is running. Quit My Personal Assistant before rolling back.")
+            throw DataError.busy("The app is running. Quit \(AppPaths.displayName) before rolling back.")
         }
         recoverIfNeeded(loc)
         let fm = FileManager.default

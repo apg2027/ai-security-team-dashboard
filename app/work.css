@@ -53,6 +53,7 @@
 }
 .wk-chip:first-child { padding-left: .8rem; }
 .wk-chip img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.wk-chip .wk-avatar { width: 24px; height: 24px; font-size: 9px; }
 .wk-chip small { font-size: 11px; opacity: .7; }
 .wk-chip:hover { color: var(--foreground); border-color: var(--wk-line-strong); }
 .wk-chip[aria-pressed="true"] { color: var(--foreground); border-color: var(--agent); background: color-mix(in srgb, var(--agent) 12%, transparent); }
@@ -225,11 +226,11 @@ html[data-resolved-mode="light"] .wk-primary { color: #fff; }
 html[data-resolved-mode="light"] .wk-card { background: #fff; }
 
 /* ---------- smaller screens ---------- */
-@media (max-width: 1300px) { .wk-board { grid-template-columns: repeat(5, 250px); } }
+@media (max-width: 1300px) { .wk-board { grid-auto-columns: 230px; } }
 @media (max-width: 700px) {
   .wk-head { align-items: flex-start; }
   .wk-search, .wk-search input { width: 100%; }
-  .wk-board { grid-template-columns: repeat(5, 82vw); }
+  .wk-board { grid-auto-columns: 82vw; }
   .wk-lane-body { max-height: none; }
   .wk-tabs { grid-template-columns: 1fr; }
   .wk-form-foot { flex-direction: column; align-items: stretch; }
@@ -280,6 +281,10 @@ html[data-resolved-mode="light"] .wk-card { background: #fff; }
 .wk-step:hover { border-color: color-mix(in srgb, var(--agent) 55%, transparent); border-left-color: var(--agent); }
 .wk-step-top { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
 .wk-step-text { font-size: 12px; line-height: 1.55; color: var(--hud-dim); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+/* A step waiting for your review: the card itself, then Approve / Send back underneath (mission view). */
+.wk-step-review { display: grid; gap: .5rem; }
+.wk-step-actions { display: flex; flex-wrap: wrap; gap: .5rem; padding-left: .25rem; }
+.wk-stage-head .wk-approve-all { margin-left: auto; align-self: center; white-space: nowrap; }
 .wk-step-text.is-note { color: var(--foreground); padding: .45rem .55rem; border-radius: 7px; background: color-mix(in srgb, var(--wk-need) 9%, transparent); }
 .wk-step-open { justify-self: end; font-size: 12px; font-weight: 500; color: var(--hud); }
 .wk-sheet-foot .wk-id { margin-right: auto; align-self: center; }
@@ -364,3 +369,98 @@ html[data-resolved-mode="light"] .wk-form-msg { color: #B42318; }
 
 /* ---------- Conflict Warning ---------- */
 .wk-conflict-notice { padding: .75rem .95rem; border-radius: 8px; background: color-mix(in srgb, var(--wk-need) 14%, var(--wk-surface)); border: 1px solid var(--wk-need); color: var(--foreground); font-size: 12px; line-height: 1.5; margin-bottom: .85rem; display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+
+/* ---------- The board fits the page ----------
+   Columns share the page width, so a normal desktop shows every lane without sideways
+   scrolling. Empty lanes shrink to give the width to lanes that have cards. On a tall enough
+   desktop window Work also takes the band reserved for the skyline, and only the lanes scroll.
+   Narrower windows scroll lane by lane. Phones keep the app's normal page scrolling. */
+.wk-selection[hidden] { display: none; }
+.wk-message:empty { display: none; }
+/* The skyline stays as a faint backdrop so it does not read through the cards. */
+:root:has(.view[data-view="work"]:not([hidden])) #city { opacity: .14; }
+.wk-lane { container: wk-lane / inline-size; }
+
+/* One toolbar row where it fits: the agent filter scrolls instead of wrapping. */
+.wk-chips { flex: 1 1 280px; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.wk-chips::-webkit-scrollbar { display: none; }
+.wk-chip { flex: none; }
+.wk-search input { width: clamp(140px, 13vw, 240px); }
+
+#work-columns.wk-board { display: flex; gap: .65rem; align-items: stretch; min-width: 0; }
+#work-columns > .wk-lane { flex: 1 1 0; min-width: 190px; }
+#work-columns > .wk-lane:not(:has(.wk-lane-body > :not(.wk-empty))) { flex: 0 1 132px; min-width: 116px; }
+#work-columns > .wk-lane .wk-lane-head { padding-inline: .75rem; }
+#work-columns > .wk-lane .wk-lane-head h2 { white-space: nowrap; }
+/* Cards keep their natural height. Without this a lane with a fixed height squashes them. */
+#work-columns > .wk-lane > .wk-lane-body { grid-auto-rows: max-content; }
+/* The floating Talk and Chat buttons sit over the bottom of the last lane. */
+#work-columns > .wk-lane:last-child > .wk-lane-body { padding-bottom: 4.75rem; }
+/* List and swimlane views are not a row of lanes. */
+#work-columns:has(> .wk-swimlanes), #work-columns:has(> .wk-table-wrap) { display: block; overflow-y: auto; }
+
+/* A narrow lane keeps the title and owner, and drops what can be read when the card is open. */
+@container wk-lane (max-width: 240px) {
+  .wk-card { padding: .65rem .65rem .6rem .8rem; gap: .4rem; }
+  .wk-card-top { gap: .3rem; }
+  .wk-card .wk-id { display: none; }
+  .wk-card-title { font-size: 13px; line-height: 1.35; }
+  .wk-card-blurb > span { -webkit-line-clamp: 2; }
+  .wk-status { padding: .25rem .4rem; font-size: 9px; }
+}
+
+/* Too narrow for every lane: show about three at a time and scroll between them. */
+@media (max-width: 1279px) {
+  #work-columns > .wk-lane { flex: 0 0 clamp(230px, 30vw, 290px); }
+  #work-columns > .wk-lane:not(:has(.wk-lane-body > :not(.wk-empty))) { flex: 0 0 124px; min-width: 124px; }
+}
+
+/* Desktop: the page is exactly the window, and only the lanes scroll. */
+@media (min-width: 821px) and (min-height: 701px) {
+  .stage:has(.view[data-view="work"]:not([hidden])) {
+    height: calc(100vh - var(--header-h));
+    -webkit-mask-image: none; mask-image: none;
+  }
+  .view[data-view="work"] { height: 100%; }
+  .work-page {
+    max-width: none; height: 100%; min-height: 0; display: flex; flex-direction: column;
+    padding: .9rem clamp(.85rem, 1.5vw, 1.75rem) .7rem;
+  }
+  .work-page > * { flex: none; }
+  .work-page .page-kicker { display: none; }
+  .work-page .page-title { font-size: clamp(1.7rem, 2.3vw, 2.2rem); margin: 0; }
+  .wk-head { margin-bottom: .55rem; gap: .75rem; align-items: center; }
+  .wk-head-text { display: flex; align-items: baseline; gap: .4rem 1.1rem; flex-wrap: wrap; min-width: 0; }
+  .wk-workspace-bar { padding: .45rem 0 .5rem; }
+  .wk-toolbar { margin-bottom: .6rem; gap: .6rem; }
+  .work-page > #work-columns.wk-board {
+    flex: 1 1 0; min-height: 0; overflow-x: auto; overflow-y: hidden; padding-bottom: .3rem;
+  }
+  #work-columns > .wk-lane { min-height: 0; }
+  #work-columns > .wk-lane > .wk-lane-body { flex: 1 1 0; min-height: 0; max-height: none; }
+}
+
+/* A short desktop window scrolls the page, so keep the lanes usable. */
+@media (min-width: 821px) and (max-height: 700px) {
+  #work-columns > .wk-lane > .wk-lane-body { max-height: max(280px, calc(100vh - 340px)); }
+}
+
+/* Phones and small tablets: one lane fills the screen and you swipe between them. */
+@media (max-width: 820px) {
+  /* Bring the board up the screen: the header used to fill the first view on a phone. */
+  .work-page .page-kicker { display: none; }
+  .work-page .page-title { font-size: 2rem; margin-bottom: .2rem; }
+  .wk-head { margin-bottom: .7rem; gap: .6rem; }
+  .wk-workspace-bar { padding: .5rem 0 .6rem; }
+  .wk-toolbar { gap: .5rem; margin-bottom: .6rem; }
+  /* Keyboard hints mean nothing on a touch screen. */
+  .wk-search kbd, .wk-head kbd { display: none; }
+  .wk-head-actions, .wk-toolbar .wk-select { flex: 1 1 auto; }
+  .wk-chips { flex-basis: 100%; }
+  .wk-search { flex: 1 1 100%; }
+  .wk-search input { width: 100%; }
+  #work-columns.wk-board { scroll-snap-type: x mandatory; scroll-padding-inline: .1rem; }
+  #work-columns > .wk-lane { flex: 0 0 min(86%, 360px); }
+  #work-columns > .wk-lane:not(:has(.wk-lane-body > :not(.wk-empty))) { flex: 0 0 136px; min-width: 136px; }
+  #work-columns > .wk-lane > .wk-lane-body { max-height: min(64vh, 620px); }
+}

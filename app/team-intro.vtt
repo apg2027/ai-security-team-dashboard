@@ -1,0 +1,41 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:07.625
+I'm Signal. I match active threats to the software you actually run, and help you find out about zero-day exploits as soon as they're discovered.
+
+2
+00:00:07.625 --> 00:00:13.625
+I'm Scout. I uncover exposed cloud resources, misconfigurations and dangerous attack paths.
+
+3
+00:00:13.625 --> 00:00:19.625
+I'm Gate. I flag excessive permissions, risky sign-ins and overprivileged service accounts.
+
+4
+00:00:19.625 --> 00:00:25.625
+I'm Watch. I test detection rules against attack techniques and expose monitoring gaps.
+
+5
+00:00:25.625 --> 00:00:31.625
+I'm Relay. I connect alerts, reconstruct incidents and recommend containment for approval.
+
+6
+00:00:31.625 --> 00:00:37.625
+I'm Trace. I test AI for prompt injection, data leaks and unsafe tool calls.
+
+7
+00:00:37.625 --> 00:00:43.625
+I'm Patch. I review code, dependencies and pipelines, then draft fixes for approval.
+
+8
+00:00:43.625 --> 00:00:49.625
+I'm Proof. I retest deployed fixes and verify the risk is actually resolved.
+
+9
+00:00:49.625 --> 00:01:00.167
+I'm Ledger. I organise evidence for ISO 27001, AI governance, SOC 2, PCI-DSS, HIPAA and GDPR, to name a few.
+
+10
+00:01:00.167 --> 00:01:06.167
+I'm Steward. I track business risk, owners and deadlines. You make the decisions.

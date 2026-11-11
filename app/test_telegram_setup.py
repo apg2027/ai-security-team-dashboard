@@ -4,6 +4,7 @@ Run: python3 app/test_telegram_setup.py   (no network, and nothing outside a tem
 """
 import importlib.util
 import os
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -70,6 +71,26 @@ class GatewayStatusTests(unittest.TestCase):
             self.assertEqual(server.telegram_live()[0], "disabled")
         self.assertTrue(gateway["packaged"])
         self.assertEqual(problems, [])
+
+    def test_local_copy_that_never_had_a_gateway_is_not_a_fault(self):
+        problems = []
+        with mock.patch.dict(os.environ, {"JMC_NO_TELEGRAM": "1"}), \
+                mock.patch.object(server, "GATEWAY_STATE_FILE", Path("/nonexistent/gateway_state.json")):
+            os.environ.pop("MPA_RUNTIME", None)
+            gateway = server.read_gateway(problems)
+        self.assertTrue(gateway["local_only"])
+        self.assertEqual(problems, [])
+
+    def test_local_copy_whose_gateway_stopped_is_still_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            state = Path(directory) / "gateway_state.json"
+            state.write_text('{"gateway_state": "running", "pid": null}', encoding="utf-8")
+            with mock.patch.dict(os.environ, {"JMC_NO_TELEGRAM": "1"}), \
+                    mock.patch.object(server, "GATEWAY_STATE_FILE", state):
+                os.environ.pop("MPA_RUNTIME", None)
+                gateway = server.read_gateway([])
+        self.assertNotIn("local_only", gateway)
+        self.assertEqual(gateway["state"], "stopped")
 
     def test_with_a_bot_the_real_gateway_state_is_reported(self):
         with mock.patch.dict(os.environ, {"MPA_RUNTIME": "packaged", "MPA_GATEWAY": "1"}), \

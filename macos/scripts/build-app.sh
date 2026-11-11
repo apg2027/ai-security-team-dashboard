@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds "My Personal Assistant.app" and a versioned zip + manifest under macos/build/.
+# Builds "SCYLAX - AI Security Dashboard.app" and a versioned zip + manifest under macos/build/.
 #
 # Signing: uses MPA_CODESIGN_IDENTITY when set. Otherwise picks the first
 # "Apple Development" identity, or falls back to an ad-hoc signature. Notarization is
@@ -8,7 +8,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
-APP_NAME="My Personal Assistant"
+APP_NAME="SCYLAX - AI Security Dashboard"
 BIN_NAME="MyPersonalAssistant"
 BUNDLE_ID="local.mypersonalassistant.app"
 VERSION="$(tr -d '[:space:]' < "$HERE/VERSION")"
@@ -34,9 +34,25 @@ cp "$BIN_DIR/$BIN_NAME" "$APP/Contents/MacOS/$BIN_NAME"
 
 echo "==> Building the packaged runtime (pinned Python, locked Hermes, backend)"
 MPA_RUNTIME_OUT="$BUILD_DIR/runtime" "$HERE/scripts/build-runtime.sh"
-# No bytecode caches in the signed bundle: caches written inside a sealed app break the seal, and a
-# cached piper package broke espeak phoneme loading in testing. The runtime never writes bytecode at run time.
+# Bytecode left over from building the runtime is not copied: caches written inside a sealed app break
+# the seal, and a cached piper package broke espeak phoneme loading in testing. The runtime never writes
+# bytecode at run time; the next step compiles fresh bytecode (everything except piper) before signing.
 rsync -a --exclude '__pycache__' --exclude '*.pyc' "$BUILD_DIR/runtime/" "$APP/Contents/Resources/runtime/"
+
+echo "==> Precompiling Python bytecode into the bundle"
+# Without bytecode, every Python process the app starts (each `hermes` command, the backend, the
+# pollers) recompiles everything it imports: about 2.5 s per Hermes command, which made the Kanban
+# board take 5-30 s to open. Compiling here, before signing, puts the .pyc files inside the seal,
+# so nothing is written at run time. unchecked-hash: Python uses them without comparing source
+# timestamps, which copying and zipping can change. piper stays uncompiled (see the note above).
+RT="$APP/Contents/Resources/runtime"
+"$RT/python/bin/python3.14" -m compileall -q -j 0 --invalidation-mode unchecked-hash \
+  -x '/(piper|piper_tts[^/]*)/' \
+  "$RT/python/lib/python3.14" "$RT/site-packages" "$RT/backend" >/dev/null 2>"$BUILD_DIR/compileall-errors.log" || true
+echo "    compiled: $(find "$RT" -name '*.pyc' | wc -l | tr -d ' ') files (files Python could not compile are listed in $BUILD_DIR/compileall-errors.log)"
+if find "$RT/site-packages/piper" -name '*.pyc' 2>/dev/null | grep -q .; then
+  echo "piper bytecode found in the bundle; it must stay uncompiled" >&2; exit 5
+fi
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -59,9 +75,9 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>My Personal Assistant uses the microphone for voice conversations in the assistant.</string>
+    <string>SCYLAX uses the microphone for voice conversations in the assistant.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
-    <string>My Personal Assistant turns what you say into text so the assistant can answer you.</string>
+    <string>SCYLAX turns what you say into text so the assistant can answer you.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key><true/>

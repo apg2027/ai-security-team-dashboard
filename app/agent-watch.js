@@ -105,6 +105,10 @@
 
   function front(w) { w.el.style.zIndex = String(++stack); }
 
+  function expandedOffice() {
+    return document.querySelector('.city3d-shell:is(:fullscreen, .office-expanded)');
+  }
+
   function drag(w) {
     var head = w.el.querySelector('.agent-watch-head'), from = null;
     head.addEventListener('pointerdown', function (e) {
@@ -169,12 +173,16 @@
     el.querySelector('h3').textContent = name;
     el.querySelector('.agent-watch-close').addEventListener('click', function () { close(key); });
     el.querySelector('.agent-watch-chat').addEventListener('click', function () { window.__scylaxAgentChat?.open(key); });
-    el.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(key); });
+    el.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      close(key);
+    });
 
     var i = wins.size;
     el.style.left = Math.max(12, Math.min(window.innerWidth - 580, 96 + i * 28)) + 'px';
     el.style.top = (88 + i * 28) + 'px';
-    document.body.appendChild(el);
+    (expandedOffice() || document.body).appendChild(el);
     wins.set(key, w);
     front(w);
     makeTerm(w);
@@ -194,12 +202,15 @@
     }
   };
 
-  // The office's "✦ Chat with …" button and the watch window's Chat button. Alfred has a
-  // floating chat box here; Scylax opens the agent's conversation in the Comms view.
+  // The desk and Watch share the same chat entry point.
   if (!window.__scylaxAgentChat) {
     window.__scylaxAgentChat = {
       open: function (code) {
         var key = String(code || '').toLowerCase();
+        if (key && expandedOffice() && window.openScylaxConversation) {
+          window.openScylaxConversation(key);
+          return;
+        }
         if (!key || typeof window.showView !== 'function') return;
         window.showView('chat');
         if (typeof window.loadChat === 'function') window.loadChat(key);

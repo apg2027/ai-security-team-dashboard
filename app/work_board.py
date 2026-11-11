@@ -20,12 +20,15 @@ import shutil
 import sqlite3
 import subprocess
 import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Optional
 
 PROFILE = {"default", "dev", "research", "assistant"}
 IDENT = re.compile(r"^[A-Za-z0-9_-]{1,100}$")
 SLUG = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
-NAMES = {"default": "Scylax", "dev": "Dev", "research": "Research", "assistant": "Assistant"}
+NAMES = {"default": "Atlas", "dev": "Dev", "research": "Research", "assistant": "Assistant"}
 ROOT_MARK = "Kanban Swarm v1 planning/root card"
 STEP_MARK = re.compile(r"Swarm root / shared blackboard: `([A-Za-z0-9_-]{1,100})`")
 GOAL_MARK = re.compile(r"^- Goal: (.+)$", re.M)
@@ -39,11 +42,23 @@ def _hermes_home() -> Path:
     return Path(os.environ.get("HERMES_HOME") or (Path.home() / ".hermes"))
 
 
-def _board_db_path(board: str = "default") -> Path:
+def _boards_roots() -> list[Path]:
+    """Where named boards live: Hermes keeps them in kanban/boards/<slug>/ (hermes_cli.kanban_db.boards_root);
+    boards/<slug>/ is the older layout, still read if it is there. Only the old one was used, so a named board's
+    database, worker logs and board list were never found and its cache never held."""
     home = _hermes_home()
+    return [home / "kanban" / "boards", home / "boards"]
+
+
+def _board_dir(board: str) -> Path:
+    roots = _boards_roots()
+    return next((root / board for root in roots if (root / board).is_dir()), roots[0] / board)
+
+
+def _board_db_path(board: str = "default") -> Path:
     if not board or board == "default":
-        return home / "kanban.db"
-    return home / "boards" / board / "kanban.db"
+        return _hermes_home() / "kanban.db"
+    return _board_dir(board) / "kanban.db"
 
 
 def _db_conn(board: str = "default") -> Optional[sqlite3.Connection]:
@@ -79,7 +94,7 @@ def _agents() -> list[dict[str, Any]]:
 def _profiles() -> set[str]:
     agents = _agents()
     found = {a.get("profile") or a.get("key") for a in agents if a.get("profile") or a.get("key")}
-    return found | PROFILE
+    return found | {"default"}   # the roster is the truth: an archived agent cannot be given work
 
 
 def _text(value: Any, label: str, limit: int = 2000) -> str:
@@ -95,10 +110,36 @@ def _ident(value: Any) -> str:
     return ident
 
 
+def _priority(value: Any) -> int:
+    # The UI offers 0 (Low) to 3 (Urgent); bool is an int subclass, so reject it explicitly.
+    if isinstance(value, bool) or not isinstance(value, (int, str)):
+        raise WorkError("Invalid priority")
+    try:
+        number = int(value)
+    except ValueError:
+        raise WorkError("Invalid priority") from None
+    if not 0 <= number <= 3:
+        raise WorkError("Priority must be between 0 and 3")
+    return number
+
+
+# Who the board records for actions taken from this app. Without it Hermes names the process's profile, which for
+# the app is Atlas ("default"), so a note you wrote read as if Atlas had. Commands that start agents are left alone:
+# Hermes also reads this name to pick a profile's secrets, and the dispatcher pins its own on workers.
+OWNER_AUTHOR = "owner"
+# A request can say it comes from the coding assistant working on the owner's behalf ({"by": "claude"}), so its notes
+# read as Claude's, not as the owner's own words.
+ACTORS = {"owner": OWNER_AUTHOR, "claude": "claude"}
+_AGENT_STARTING = {"dispatch", "daemon", "specify", "decompose"}
+_actor = threading.local()
+
+
 def _run(binary: str, *args: str, board: str = "default", env: Optional[dict] = None) -> str:
     merged_env = os.environ.copy()
     if board and board != "default":
         merged_env["HERMES_KANBAN_BOARD"] = board
+    if args[:1] == ("kanban",) and (len(args) < 2 or args[1] not in _AGENT_STARTING):
+        merged_env["HERMES_PROFILE_NAME"] = getattr(_actor, "name", OWNER_AUTHOR)
     if env:
         merged_env.update(env)
     try:
@@ -193,8 +234,9 @@ def list_boards(binary: str) -> list[dict[str, Any]]:
         pass
 
     # Filesystem discovery fallback
-    boards_dir = _hermes_home() / "boards"
-    if boards_dir.is_dir():
+    for boards_dir in _boards_roots():
+        if not boards_dir.is_dir():
+            continue
         for path in sorted(boards_dir.iterdir()):
             if path.is_dir() and not path.name.startswith((".", "_")) and path.name not in slugs_seen:
                 info_file = path / "board.json"
@@ -217,17 +259,149 @@ def list_boards(binary: str) -> list[dict[str, Any]]:
     return boards
 
 
-def snapshot(binary: str, board: str = "default") -> dict[str, Any]:
-    """Complete board snapshot with tasks, missions, boards list, and dynamic agents."""
-    board_slug = board if board and SLUG.fullmatch(board) else "default"
-    try:
-        raw = _run(binary, "kanban", "list", "--json", board=board_slug)
-        data = json.loads(raw)
-    except Exception:
-        data = []
+# ---- Snapshot cache -------------------------------------------------------------------
+# Every `hermes kanban ...` call starts a fresh Python process, which costs about 2.5 s in the
+# packaged app (and ~1 s with bytecode). Opening the board ran two of them back to back, and
+# Home, Reviews and the Work view all ask for the same board, so the first open after launch
+# queued several of these behind each other. The cache below keeps the last card list per
+# board and reuses it while the board's database is unchanged, and lets simultaneous
+# requests share one Hermes run instead of each starting their own.
+TASKS_MAX_AGE = 30.0     # seconds: re-read even an unchanged board, for time-based fields
+BOARDS_MAX_AGE = 60.0    # seconds: the board list only changes through mutate() or the CLI
+UNVERIFIED_MAX_AGE = 2.0 # seconds: no database file to check, so only dedupe bursts
 
-    tasks = data if isinstance(data, list) else data.get("tasks", [])
-    boards = list_boards(binary)
+_cache_lock = threading.Lock()
+_board_locks: dict[str, threading.Lock] = {}
+_task_cache: dict[str, tuple[Any, float, list]] = {}   # board -> (db signature, time, tasks)
+_boards_cache: list[Any] = [None, 0.0, None]           # [signature, time, boards]
+_boards_lock = threading.Lock()
+
+
+def _lock_for(board: str) -> threading.Lock:
+    with _cache_lock:
+        return _board_locks.setdefault(board, threading.Lock())
+
+
+def _db_signature(board: str) -> Optional[tuple]:
+    """Size and modification time of the board's SQLite file and its write-ahead log. Any
+    write through Hermes (an agent, the CLI, this dashboard) changes one of them."""
+    db = _board_db_path(board)
+    parts = []
+    for path in (db, db.with_name(db.name + "-wal")):
+        try:
+            st = path.stat()
+            parts.append((st.st_mtime_ns, st.st_size))
+        except OSError:
+            if path is db:
+                return None
+            parts.append(None)
+    return tuple(parts)
+
+
+def _boards_signature() -> Optional[tuple]:
+    parts = []
+    for root in _boards_roots():
+        try:
+            parts.append((str(root), root.stat().st_mtime_ns, tuple(sorted(p.name for p in root.iterdir()))))
+        except OSError:
+            continue
+    return tuple(parts) or None
+
+
+def invalidate_cache() -> None:
+    """Forget every cached board; the next snapshot asks Hermes again."""
+    with _cache_lock:
+        _task_cache.clear()
+        _boards_cache[:] = [None, 0.0, None]
+
+
+def _list_tasks(binary: str, board: str, fresh: bool = False) -> list:
+    asked = time.monotonic()
+    with _lock_for(board):   # one Hermes run per board at a time; waiters reuse its result
+        signature = _db_signature(board)
+        cached = _task_cache.get(board)
+        if cached and cached[1] >= asked:
+            return cached[2]   # read by another request after this one arrived: fresh enough
+        if cached and not fresh:
+            sig, at, tasks = cached
+            age = time.monotonic() - at
+            if signature is not None:
+                valid = sig == signature and age < TASKS_MAX_AGE
+            else:   # no database file to check: only absorb a burst of requests
+                valid = sig is None and age < UNVERIFIED_MAX_AGE
+            if valid:
+                return tasks
+        raw = _run(binary, "kanban", "list", "--json", board=board)
+        data = json.loads(raw)
+        tasks = data if isinstance(data, list) else data.get("tasks", [])
+        # Signature taken before the run: a write during it makes the next request re-read.
+        _task_cache[board] = (signature, time.monotonic(), tasks)
+        return tasks
+
+
+def _cached_boards(binary: str, fresh: bool = False) -> list[dict[str, Any]]:
+    with _boards_lock:
+        signature = _boards_signature()
+        sig, at, boards = _boards_cache
+        if boards is not None and not fresh and sig == signature and time.monotonic() - at < BOARDS_MAX_AGE:
+            return boards
+        boards = list_boards(binary)
+        _boards_cache[:] = [signature, time.monotonic(), boards]
+        return boards
+
+
+def _add_latest_summaries(tasks: list, board: str) -> None:
+    """Give each card waiting on the owner (review or blocked) its agent's latest summary, as `latest_summary`.
+
+    The review pop-up approves cards straight from the board list, and without this it could show only the brief
+    the agent was given, not what the agent handed back."""
+    waiting = {t["id"]: t for t in tasks if isinstance(t, dict) and t.get("status") in ("review", "blocked") and t.get("id")}
+    if not waiting:
+        return
+    conn = _db_conn(board)
+    if not conn:
+        return
+    for t in waiting.values():
+        t["latest_summary"] = ""  # present even when empty: the page then knows not to ask for it card by card
+    try:
+        marks = ",".join("?" for _ in waiting)
+        rows = conn.execute(
+            f"SELECT task_id, summary FROM task_runs WHERE task_id IN ({marks}) AND summary IS NOT NULL AND summary != '' "
+            "ORDER BY id ASC", list(waiting)).fetchall()
+        for row in rows:  # ascending, so the newest run's summary wins
+            waiting[row["task_id"]]["latest_summary"] = row["summary"]
+        # A blocked card's note is its block reason, and that was not always written by its agent: the owner (or
+        # Claude for the owner) can park a card. Hermes keeps "BLOCKED: <reason>" as a note by whoever blocked it.
+        blocked = [tid for tid, t in waiting.items() if t.get("status") == "blocked"]
+        if blocked:
+            marks = ",".join("?" for _ in blocked)
+            for row in conn.execute(
+                    f"SELECT task_id, author, body FROM task_comments WHERE task_id IN ({marks}) AND body LIKE 'BLOCKED:%' "
+                    "ORDER BY created_at ASC, id ASC", blocked).fetchall():
+                waiting[row["task_id"]]["latest_by"] = row["author"]
+                waiting[row["task_id"]]["latest_summary"] = row["body"][len("BLOCKED:"):].strip()
+    except sqlite3.Error:
+        pass
+    finally:
+        conn.close()
+
+
+def snapshot(binary: str, board: str = "default", fresh: bool = False) -> dict[str, Any]:
+    """Complete board snapshot with tasks, missions, boards list, and dynamic agents.
+
+    Cards and the board list come from the cache above when still valid; when both need
+    Hermes, the two runs go in parallel. `fresh=True` (the Refresh button) skips the cache."""
+    board_slug = board if board and SLUG.fullmatch(board) else "default"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        boards_future = pool.submit(_cached_boards, binary, fresh)
+        try:
+            tasks = _list_tasks(binary, board_slug, fresh)
+        except Exception:
+            tasks = []
+        boards = boards_future.result()
+    # Callers annotate cards in place (mission_id, mission_role): give each a copy.
+    tasks = [dict(t) if isinstance(t, dict) else t for t in tasks]
+    _add_latest_summaries(tasks, board_slug)
     agents = _agents()
     profiles = sorted(_profiles())
 
@@ -239,6 +413,15 @@ def snapshot(binary: str, board: str = "default") -> dict[str, Any]:
         "profiles": profiles,
         "agents": agents,
     }
+
+
+def _blocked_by(data: dict) -> Optional[str]:
+    """Who wrote a blocked card's reason: the author of its latest "BLOCKED:" note, or None."""
+    task = data.get("task") if isinstance(data.get("task"), dict) else data
+    if (task or {}).get("status") != "blocked":
+        return None
+    notes = [c for c in data.get("comments") or [] if str(c.get("body") or "").startswith("BLOCKED:")]
+    return notes[-1].get("author") if notes else None
 
 
 def detail(binary: str, ident: str, board: str = "default") -> dict[str, Any]:
@@ -277,6 +460,7 @@ def detail(binary: str, ident: str, board: str = "default") -> dict[str, Any]:
         finally:
             conn.close()
 
+    data["latest_by"] = _blocked_by(data)
     if "attachments" not in data:
         data["attachments"] = []
     if "links" not in data:
@@ -297,7 +481,7 @@ def log(binary: str, ident: str, tail: int = 40000, board: str = "default") -> d
     except Exception as exc:
         # Check fallback directly in worker logs directory
         home = _hermes_home()
-        log_dir = home / "boards" / board_slug / "logs" if board_slug != "default" else home / "kanban" / "logs"
+        log_dir = _board_dir(board_slug) / "logs" if board_slug != "default" else home / "kanban" / "logs"
         log_file = log_dir / f"{task_id}.log"
         if log_file.is_file():
             try:
@@ -329,7 +513,20 @@ def download_attachment(binary: str, attachment_id: Any, board: str = "default")
 
 
 def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[str, Any]:
-    """Execute board actions: lifecycle, dependencies, attachments, bulk, and boards."""
+    """Execute board actions: lifecycle, dependencies, attachments, bulk, and boards.
+    Whatever happens, the snapshot cache is dropped so the next read shows the change."""
+    by = data.get("by", "owner") if isinstance(data, dict) else "owner"
+    if by not in ACTORS:
+        raise WorkError("Unknown actor")
+    _actor.name = ACTORS[by]
+    try:
+        return _mutate(binary, data, board)
+    finally:
+        _actor.name = OWNER_AUTHOR
+        invalidate_cache()
+
+
+def _mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[str, Any]:
     if not isinstance(data, dict):
         raise WorkError("Body must be an object")
 
@@ -376,7 +573,7 @@ def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[st
 
     elif action == "mission":
         goal = _text(data.get("goal"), "goal", 1000)
-        workers = data.get("workers", data.get("worker", "research"))
+        workers = data.get("workers", data.get("worker", "research" if "research" in _profiles() else "default"))
         workers = [workers] if isinstance(workers, str) else workers
         if (
             not isinstance(workers, list)
@@ -416,7 +613,15 @@ def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[st
         args = ["kanban", "block", "--kind", "needs_input", _ident(data.get("id")), _text(data.get("reason"), "reason", 4000)]
 
     elif action == "changes":
-        args = ["kanban", "request-changes", _ident(data.get("id")), _text(data.get("reason"), "changes", 4000)]
+        # The owner sending a card in review back is `reopen-review` (review -> ready, the reason kept as a
+        # "CHANGES REQUESTED" comment for the agent). `request-changes` is only the verdict of a reviewer
+        # agent mid-run, and for the owner Hermes refused it: "task is not in an active review run".
+        ident, reason = _ident(data.get("id")), _text(data.get("reason"), "changes", 4000)
+        try:
+            output = _run(binary, "kanban", "reopen-review", ident, "--reason", reason, board=board_slug)
+            return {"ok": True, "result": output.strip()[:1000]}
+        except WorkError:
+            args = ["kanban", "request-changes", ident, reason]
 
     elif action == "archive":
         ids = data.get("ids")
@@ -445,6 +650,8 @@ def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[st
             if not isinstance(body, str) or len(body) > 16000 or "\x00" in body:
                 raise WorkError("Invalid brief")
             args += ["--body", body]
+        if data.get("priority") is not None:
+            args += ["--priority", str(_priority(data["priority"]))]
         if len(args) == 3:
             raise WorkError("Nothing to change")
 
@@ -473,7 +680,7 @@ def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[st
             tmp.write(raw_bytes)
             tmp_path = Path(tmp.name)
         try:
-            attach_args = ["kanban", "attach", ident, str(tmp_path), "--name", filename, "--author", "Scylax"]
+            attach_args = ["kanban", "attach", ident, str(tmp_path), "--name", filename, "--author", "Atlas"]
             if data.get("mime_type"):
                 attach_args += ["--content-type", str(data["mime_type"])]
             output = _run(binary, *attach_args, board=board_slug)
@@ -531,13 +738,19 @@ def mutate(binary: str, data: dict[str, Any], board: str = "default") -> dict[st
                     _run(binary, "kanban", "assign", task_id, target_assignee or "none", board=board_slug)
                 if target_status:
                     if target_status == "done":
-                        _run(binary, "kanban", "complete", task_id, "--result", str(data.get("result") or "Completed in bulk"), board=board_slug)
+                        # Without a note of the owner's, the card keeps its agent's result.
+                        note = str(data.get("result") or "").strip()
+                        _run(binary, "kanban", "complete", task_id, *(["--result", note] if note else []), board=board_slug)
                     elif target_status == "blocked":
                         _run(binary, "kanban", "block", task_id, str(data.get("reason") or "Blocked in bulk"), board=board_slug)
                     elif target_status in ("todo", "ready", "triage"):
                         _run(binary, "kanban", "unblock", task_id, board=board_slug)
+                    elif target_status == "review":
+                        _run(binary, "kanban", "request-review", task_id, "--summary", str(data.get("result") or "Moved to review in bulk"), board=board_slug)
                     elif target_status == "archived":
                         _run(binary, "kanban", "archive", task_id, board=board_slug)
+                    else:
+                        raise WorkError(f"Cannot move tasks to {target_status}")
                 results.append({"id": task_id, "ok": True})
             except Exception as exc:
                 results.append({"id": tid, "ok": False, "error": str(exc)})

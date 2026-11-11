@@ -23,7 +23,7 @@
     return [owner(task.assignee), task.status || 'todo', date ? 'Due ' + new Date(date).toLocaleDateString([], {month:'short',day:'numeric'}) : ''].filter(Boolean).join(' · ');
   }
   function taskRow(task, n, badge = '') {
-    return `<button type="button" class="home-item" data-home-task="${escape(task.id)}">${n ? `<span class="home-number">0${n}</span>` : ''}<span class="home-item-main">${badge ? `<span class="home-badge">${escape(badge)}</span>` : ''}<span class="home-item-title">${escape(task.title || task.id)}</span><span class="home-item-meta">${escape(taskMeta(task))}</span></span><span class="home-item-arrow" aria-hidden="true">↗</span></button>`;
+    return `<button type="button" class="home-item" data-home-task="${escape(task.id)}">${n ? `<span class="home-number">0${n}</span>` : ''}<span class="home-item-main">${badge ? `<span class="home-badge"${badge === 'Needs unblocking' ? ' data-tone="bad"' : ''}>${escape(badge)}</span>` : ''}<span class="home-item-title">${escape(task.title || task.id)}</span><span class="home-item-meta">${escape(taskMeta(task))}</span></span><span class="home-item-arrow" aria-hidden="true">↗</span></button>`;
   }
   function ageText(minutes) {
     if (typeof minutes !== 'number') return '';
@@ -249,14 +249,17 @@
   function render() {
     const now = new Date();
     $('home-date').textContent = now.toLocaleDateString([], {weekday:'long',month:'long',day:'numeric'}).toUpperCase();
-    $('home-greeting').textContent = `Good ${now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'}.`;
+    $('home-greeting').textContent = `Good ${now.getHours() < 12 ? 'morning' : now.getHours() < 18 ? 'afternoon' : 'evening'}, Mubarak.`;
     const caps = snapshot?.capabilities || {}, calendar = caps.calendar || {}, mail = caps.mail || {};
     const reviews = tasks.filter(t => ['review','blocked'].includes(t.status));
     const active = tasks.filter(t => !['done','cancelled','canceled','archived'].includes(t.status));
     const summary = [];
     if (loaded && !workError) summary.push(active.length ? `${active.length} open task${active.length === 1 ? '' : 's'} across your crew` : 'Your crew’s task board is clear');
-    if (calendar.connected && typeof calendar.count === 'number') summary.push(`${calendar.count}${calendar.partial ? '+' : ''} upcoming meeting${calendar.count === 1 ? '' : 's'} in the next 7 days${calendar.stale ? ' (last calendar reading)' : ''}`);
-    if (mail.connected && typeof mail.count === 'number') summary.push(`${mail.count}${mail.partial ? '+' : ''} unread email${mail.count === 1 ? '' : 's'}${mail.stale ? ' (last inbox reading)' : ''}`);
+    const perAccount = cap => (cap.accounts || []).length > 1 ? cap.accounts.map(a => `${a.count}${a.partial ? '+' : ''} ${a.label}`).join(', ') : '';
+    if (perAccount(calendar)) summary.push(`Meetings in the next 7 days: ${perAccount(calendar)}`);
+    else if (calendar.connected && typeof calendar.count === 'number') summary.push(`${calendar.count}${calendar.partial ? '+' : ''} upcoming meeting${calendar.count === 1 ? '' : 's'} in the next 7 days${calendar.stale ? ' (last calendar reading)' : ''}`);
+    if (perAccount(mail)) summary.push(`Unread email: ${perAccount(mail)}`);
+    else if (mail.connected && typeof mail.count === 'number') summary.push(`${mail.count}${mail.partial ? '+' : ''} unread email${mail.count === 1 ? '' : 's'}${mail.stale ? ' (last inbox reading)' : ''}`);
     const gh = snapshot?.github || {};
     if (gh.connected && gh.failures) summary.push(`${gh.failures} failing build${gh.failures === 1 ? '' : 's'} on GitHub`);
     $('home-brief').textContent = summary.length ? summary.join(' · ') + '.' : 'Your day and your crew, together in one place.';
@@ -267,8 +270,10 @@
       el.title = el.hidden ? '' : `${value} ${label}`;
       el.parentElement.setAttribute('aria-label', el.parentElement.querySelector('.home-launch-name').textContent + (el.hidden ? '' : `, ${value} ${label}`));
     };
-    badge('home-launch-mail', mail.connected ? mail.count : null, 'unread');
-    badge('home-launch-calendar', calendar.connected ? calendar.today : null, 'today');
+    // With several accounts the badge follows the main one, since one total would hide it.
+    const mainMail = (mail.accounts || []).length > 1 ? mail.accounts[0] : null;
+    badge('home-launch-mail', mail.connected ? (mainMail ? mainMail.count : mail.count) : null, mainMail ? `${mainMail.label} unread` : 'unread');
+    badge('home-launch-kanban', loaded && !workError ? active.length : null, 'open');
 
     const rank = {urgent:0,high:1,normal:2,medium:2,low:3};
     const ordered = active.filter(t => !['blocked','review'].includes(t.status)).sort((a,b) =>
@@ -292,10 +297,10 @@
     const attentionEmpty = !loaded || !snapshot ? 'Checking reviews and alerts…' : workError ? 'Task reviews could not be checked.' :
       !reviews.length && !alerts.length ? 'Nothing waiting on you. We’ll surface reviews, blockers and alerts here.' :
         'Attention rows are dismissed locally from this view.';
-    html('home-attention', (workError ? empty(workError) : '') + visibleReviews.slice(0,3).map(t =>
+    html('home-attention', (workError ? empty(workError) : '') + visibleReviews.slice(0,5).map(t =>
       homeDismissRow(taskRow(t, null, t.status === 'blocked' ? 'Needs unblocking' : 'Ready for review'), taskDismissKey(t), t.title || t.id)).join('') +
       visibleAlerts.slice(0,2).map(a => {
-        const row = `<button type="button" class="home-item" data-home-action="alerts"><span class="home-item-main"><span class="home-badge">System alert</span><span class="home-item-title">${escape(a.text || a.title || 'System alert')}</span><span class="home-item-meta">Open alerts ↗</span></span></button>`;
+        const row = `<button type="button" class="home-item" data-home-action="alerts"><span class="home-item-main"><span class="home-badge" data-tone="info">System alert</span><span class="home-item-title">${escape(a.text || a.title || 'System alert')}</span><span class="home-item-meta">Open alerts ↗</span></span></button>`;
         return homeDismissRow(row, alertDismissKey(a), a.text || a.title || 'system alert');
       }).join('') +
       (!visibleReviews.length && !visibleAlerts.length ? empty(attentionEmpty) : ''));
@@ -497,4 +502,56 @@
       {rootMargin: '0px 0px -60px 0px'}).observe(deck);
     more.addEventListener('click', () => deck.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}));
   }
+
+  // Quick-launch dropdowns (Security Tools, Comms Channels). One open at a time; Escape, a click
+  // elsewhere, or choosing a link closes it. Arrow keys move through the items.
+  const launchGroups = [...root.querySelectorAll('.home-launch-group')];
+  const setLaunchMenu = (group, open, restoreFocus = false) => {
+    const trigger = group.querySelector('.home-launch-trigger'), menu = group.querySelector('.home-launch-menu');
+    group.classList.toggle('open', open);
+    menu.hidden = !open;
+    trigger.setAttribute('aria-expanded', String(open));
+    if (!open && restoreFocus) trigger.focus();
+  };
+  const closeLaunchMenus = () => launchGroups.forEach(group => setLaunchMenu(group, false));
+  launchGroups.forEach(group => {
+    const trigger = group.querySelector('.home-launch-trigger'), menu = group.querySelector('.home-launch-menu');
+    const items = () => [...menu.querySelectorAll('[role="menuitem"]')];
+    trigger.addEventListener('click', event => {
+      const open = menu.hidden;
+      launchGroups.forEach(other => setLaunchMenu(other, other === group && open));
+      if (open && event.detail === 0) items()[0]?.focus();   // keyboard-initiated: land on the first item
+    });
+    menu.addEventListener('click', event => { if (event.target.closest('a')) setLaunchMenu(group, false); });
+    group.addEventListener('keydown', event => {
+      const list = items(), at = list.indexOf(document.activeElement);
+      if (event.key === 'Escape' && !menu.hidden) { event.preventDefault(); setLaunchMenu(group, false, true); }
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (menu.hidden) { launchGroups.forEach(other => setLaunchMenu(other, other === group)); list[0]?.focus(); return; }
+        const next = event.key === 'ArrowDown' ? (at + 1) % list.length : (at <= 0 ? list.length - 1 : at - 1);
+        list[next]?.focus();
+      } else if (event.key === 'Tab' && !menu.hidden) {
+        // Leaving the list by Tab closes it rather than leaving a menu hanging open.
+        setTimeout(() => { if (!group.contains(document.activeElement)) setLaunchMenu(group, false); }, 0);
+      }
+    });
+  });
+  document.addEventListener('click', event => { if (!event.target.closest('.home-launch-group')) closeLaunchMenus(); });
+  document.addEventListener('scylax:view', closeLaunchMenus);
+
+  // Card spotlight: home.css paints a soft glow at --mx / --my on the card under the pointer.
+  // Mouse only - a finger has no hover, and one write per frame keeps it off the layout path.
+  let spotlightFrame = 0;
+  root.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || spotlightFrame) return;
+    const card = event.target.closest?.('.home-section');
+    if (!card) return;
+    spotlightFrame = requestAnimationFrame(() => {
+      spotlightFrame = 0;
+      const box = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${event.clientX - box.left}px`);
+      card.style.setProperty('--my', `${event.clientY - box.top}px`);
+    });
+  }, {passive: true});
 })();

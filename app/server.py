@@ -86,8 +86,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import avatars
+import dashboard_sections
 
 # --------------------------------------------------------------------------
 # Paths and constants
@@ -284,6 +287,8 @@ CONTENT_TYPES = {
     ".webp": "image/webp",
     ".ico": "image/x-icon",
     ".webmanifest": "application/manifest+json; charset=utf-8",
+    ".mp4": "video/mp4",
+    ".vtt": "text/vtt; charset=utf-8",
     ".mjs": "application/javascript; charset=utf-8",
     ".wasm": "application/wasm",
     ".task": "application/octet-stream",
@@ -297,6 +302,12 @@ PWA_PUBLIC = {
     "/icons/icon-512.png": "icons/icon-512.png",
     "/icons/icon-maskable-512.png": "icons/icon-maskable-512.png",
     "/icons/apple-touch-icon.png": "icons/apple-touch-icon.png",
+    "/logo.png": "logo.png",
+    "/favicon.png": "favicon.png",
+    "/splash.mp4": "splash.mp4",
+    "/splash-poster.jpg": "splash-poster.jpg",
+    "/logo-art.jpg": "logo-art.jpg",
+    "/logo-full.jpg": "logo-full.jpg",
 }
 IMAGE_MAX_AGE = 300         # short: a face should not re-download every render
 
@@ -309,9 +320,9 @@ IMAGE_MAX_AGE = 300         # short: a face should not re-download every render
 CREW = [
     {
         "key": "default",
-        "name": "Scylax",
+        "name": "Atlas",
         "code": "J-00",
-        "initials": "SC",
+        "initials": "AT",
         "role": "Chief of staff",
         "tagline": "Routes work to the crew, verifies results, owns outcomes.",
         # Declared home channel: each agent has its own topic in the Telegram
@@ -361,6 +372,8 @@ CREW = [
 # module that imported CREW sees the change without a restart.
 CORE_CREW = [dict(member) for member in CREW]
 CORE_KEYS = tuple(member["key"] for member in CORE_CREW)
+# Scylax is what everything else falls back to, so it is the one core agent that always stays.
+ARCHIVABLE_CORE = tuple(key for key in CORE_KEYS if key != "default")
 _SOUL_NAME = re.compile(r"^\s*Your name is\s+([^.\n]{1,60})\.", re.I)
 PROFILE_KEY = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 
@@ -399,6 +412,26 @@ def _short_role(description):
 
 
 _PROFILE_SNAPSHOT = {"names": None}
+
+
+def _open_tasks_for(profile):
+    """How many unfinished Work board cards an agent holds, across every board."""
+    import work_board
+    finished = {"done", "archived", "cancelled", "canceled"}
+    return sum(1 for board in work_board.list_boards(HERMES_BIN)
+               for task in work_board.snapshot(HERMES_BIN, board["slug"])["tasks"]
+               if isinstance(task, dict) and task.get("assignee") == profile
+               and str(task.get("status")) not in finished)
+
+
+def _restart_app_gateway():
+    """Make the app's gateway reload its agents and topic routes. Its supervisor starts it again."""
+    if not app_gateway_enabled():
+        return
+    pid = read_gateway([]).get("pid")
+    if pid and pid_is_hermes_gateway(pid):
+        with contextlib.suppress(OSError):
+            os.kill(pid, signal.SIGTERM)
 
 
 def maybe_refresh_crew():
@@ -442,10 +475,12 @@ def discover_specialists():
 
 
 def refresh_crew():
-    CREW[:] = [dict(member) for member in CORE_CREW] + discover_specialists()
+    import crew_archive
+    retired = crew_archive.retired_profiles(HERMES_HOME)
+    CREW[:] = [dict(member) for member in CORE_CREW if member["key"] not in retired] + discover_specialists()
     NAME_TO_KEY.clear()
     NAME_TO_KEY.update({member["name"]: member["key"] for member in CREW})
-    NAME_TO_KEY.update({"SCYLAX":"default", "Scylax":"default", "JARVIS":"default", "Jarvis":"default"})  # JARVIS/Jarvis: legacy log rows
+    NAME_TO_KEY.update({"ATLAS":"default", "SCYLAX":"default", "Scylax":"default", "JARVIS":"default", "Jarvis":"default"})  # Scylax, JARVIS: older log rows
     KEY_TO_NAME.clear()
     KEY_TO_NAME.update({member["key"]: member["name"] for member in CREW})
     return CREW
@@ -880,6 +915,8 @@ def read_activity_log(problems):
         problems.append("activity log agent-logs.db is missing")
         return result
 
+    import crew_archive
+    former = {name.casefold() for name in crew_archive.former_names(HERMES_HOME)}  # archived agents' history
     try:
         with ro_connect(ACTIVITY_DB) as conn:
             cursor = conn.execute(
@@ -892,7 +929,7 @@ def read_activity_log(problems):
             for row in cursor:
                 name = (row["agent_name"] or "").strip()
                 key = NAME_TO_KEY.get(name)
-                if key is None:
+                if key is None and name.casefold() not in former:
                     result["unmatched"] += 1
                     if name not in result["unmatched_names"]:
                         result["unmatched_names"].append(name or "(blank)")
@@ -1116,6 +1153,13 @@ def read_gateway(problems):
         gateway["packaged"] = True
         return gateway
 
+    # A local test copy with Telegram off that has never run a gateway is also not a fault. A gateway
+    # that ran and stopped leaves this file behind, so a real outage is still reported as one.
+    if (os.environ.get("MPA_RUNTIME") != "packaged" and os.environ.get("JMC_NO_TELEGRAM") == "1"
+            and not GATEWAY_STATE_FILE.exists()):
+        gateway["local_only"] = True
+        return gateway
+
     try:
         with open(GATEWAY_STATE_FILE, "r", encoding="utf-8") as handle:
             data = json.load(handle)
@@ -1226,6 +1270,10 @@ def _cap(kind, cache, payload, age):
         "last_attempt_at": payload.get("last_attempt_at"),
         "last_success_at": payload.get("last_success_at") or cache.get("checked_at"),
         "superseded": bool(payload.get("superseded")),
+        # one entry per account when there are several, so each can be shown on its own
+        "accounts": [{"label": str(label)[:30], "count": entry.get("unread" if kind == "mail" else "week") or 0,
+                      "partial": bool(entry.get("partial"))}
+                     for label, entry in (payload.get("by_account") or {}).items() if isinstance(entry, dict)],
         "coverage": [{"name": str(source.get("name") or key)[:120],
                       "state": str(source.get("refresh_state") or "unknown")[:30],
                       "partial": bool(source.get("partial")),
@@ -1233,6 +1281,20 @@ def _cap(kind, cache, payload, age):
                      for key, source in (payload.get("calendar_sources") or {}).items()
                      if isinstance(source, dict)] if kind == "calendar" and isinstance(payload.get("calendar_sources"), dict) else [],
     }
+
+
+def _hide_switched_off(out, blank):
+    """Home stops showing a paused or removed service at once, without waiting for the next fetch."""
+    try:
+        import connections
+        settings = connections.load()
+    except (OSError, ValueError):
+        return
+    for kind, provider, label in (("mail", "gmail", "Gmail"), ("calendar", "googlecalendar", "Calendar")):
+        row = settings.get(provider)
+        if isinstance(row, dict) and (row.get("paused") or row.get("removed")):
+            out[kind] = {**blank, "reason": f"{label} is paused or removed in Connections.",
+                         "refresh_state": "off", "connection_status": "off"}
 
 
 def read_capabilities():
@@ -1270,11 +1332,13 @@ def read_capabilities():
         selection = connections.calendar_selection()
         current_revision = selection["revision"]
         if (calendar.get("selection_revision") not in (None, current_revision)
-                or (selection["account"] and calendar.get("account_id") not in (None, selection["account"]))):
+                or (selection["account"] and calendar.get("account_id")
+                    not in (None, selection.get("account_key") or selection["account"]))):
             out["calendar"].update(items=[], count=None, superseded=True,
                                    refresh_state="pending")
     except (OSError, ValueError, TypeError):
         pass
+    _hide_switched_off(out, blank)
     return out
 
 
@@ -2225,7 +2289,7 @@ def build_state():
 
     # ---- alerts ----------------------------------------------------------
     alerts = []
-    if gateway["state"] != "running" and not gateway.get("packaged"):
+    if gateway["state"] != "running" and not gateway.get("packaged") and not gateway.get("local_only"):
         alerts.append({"level": "high", "text": "Hermes gateway is not confirmed running"})
     if log["unmatched"]:
         alerts.append(
@@ -2430,6 +2494,25 @@ def session_uses_profile_model(member, session_id):
         return True  # Preserve the existing session when its metadata is unreadable.
 
 
+def session_has_current_identity(member, session_id):
+    """Whether a session started after this agent's SOUL.md last changed.
+
+    Hermes freezes the system prompt when a session starts, so an older session keeps answering
+    with the identity it began with. Starting a new session keeps the older conversation intact.
+    """
+    try:
+        changed = (Path(member["home"]) / "SOUL.md").stat().st_mtime
+        with ro_connect(Path(member["home"]) / "state.db") as conn:
+            row = conn.execute("SELECT started_at FROM sessions WHERE id = ?", (session_id,)).fetchone()
+        return not row or not row["started_at"] or row["started_at"] >= changed
+    except (OSError, TypeError, sqlite3.Error):
+        return True  # Preserve the existing session when either side is unreadable.
+
+
+def session_can_resume(member, session_id):
+    return session_uses_profile_model(member, session_id) and session_has_current_identity(member, session_id)
+
+
 def chat_history(member):
     """That agent's newest conversation, in the shape the page reads.
 
@@ -2493,12 +2576,16 @@ def strip_cli_framing(raw):
         ╰─────────────────╯
     so the box is the primary parse. The line-filter below it is the fallback
     for any output that arrives without one.
+
+    A model that writes a line before calling a tool ("Step 1 of 1 - Searching…")
+    gets that line printed in a box of its own ahead of the answer's box, so the
+    LAST box is the answer; taking the first returned only the agent's plan.
     """
     text = (raw or "").replace("\r", "")
     lines = text.split("\n")
 
     top = next(
-        (i for i, line in enumerate(lines) if line.lstrip().startswith("╭")), None
+        (i for i in range(len(lines) - 1, -1, -1) if lines[i].lstrip().startswith("╭")), None
     )
     if top is not None:
         end = next(
@@ -2609,7 +2696,7 @@ def _routes_mode():
 def telegram_profile_routes():
     """The telegram entries of gateway.profile_routes, as plain dicts with string ids. Cached
     on the file's mtime and size, because /api/state reads it on every poll."""
-    if telegram_disabled():
+    if telegram_disabled() and not app_gateway_enabled():
         return []
     path = HERMES_HOME / "config.yaml"
     try:
@@ -2638,7 +2725,7 @@ def telegram_profile_routes():
 def telegram_group_id():
     """The group the crew's topics live in: the chat every existing topic route points at.
     None when there is no group, or when the routes disagree (no safe guess then)."""
-    if telegram_disabled():
+    if telegram_disabled() and not app_gateway_enabled():
         return None
     if _routes_mode() == "plugin":
         try:
@@ -2744,11 +2831,12 @@ def telegram_create_info():
     return info
 
 
-def _write_profile_routes(profile, routes):
+def _write_profile_routes(profile, routes, fallback_group=None):
     """Set one profile's Telegram routes (thread ids) in gateway.profile_routes. Keeps a copy of
     config.yaml in Agent setup's saved versions first. Raises ValueError with a readable reason."""
     import resource_files
-    group = telegram_group_id()
+    # The saved group is for restoring after every agent's routes were archived, leaving none to read it from.
+    group = telegram_group_id() or fallback_group
     if routes and not group:
         raise ValueError("there is no Telegram group to route to")
     config = HERMES_HOME / "config.yaml"
@@ -2862,7 +2950,7 @@ _CREW_ARCHIVE_LOCK = threading.RLock()
 
 def _telegram_profile_topics(profile):
     """Return topic routes owned by a profile without exposing unrelated routing config."""
-    if telegram_disabled():
+    if telegram_disabled() and not app_gateway_enabled():
         return {}
     if _routes_mode() == "profile_routes":
         return {r["thread_id"]: r["profile"] for r in telegram_profile_routes()
@@ -2879,15 +2967,15 @@ def _telegram_profile_topics(profile):
     return {str(topic): str(owner) for topic, owner in topics.items() if str(owner) == profile}
 
 
-def _update_telegram_profile_topics(profile, routes, restore=False):
+def _update_telegram_profile_topics(profile, routes, restore=False, group=None):
     """Remove a profile's routes, or restore saved topic ids when they remain available."""
     if _routes_mode() == "profile_routes":
         if restore:
             mine = [t for t, owner in (routes or {}).items() if str(owner) == profile]
-            if mine and not telegram_group_id():
+            if mine and not (telegram_group_id() or group):
                 raise ValueError("Telegram topic routing is no longer configured")
             if mine:
-                _write_profile_routes(profile, mine)   # refuses a topic now routed to someone else
+                _write_profile_routes(profile, mine, group)   # refuses a topic now routed to someone else
         elif _telegram_profile_topics(profile):
             _write_profile_routes(profile, [])
         return
@@ -3111,7 +3199,7 @@ def run_agent_turn(member, text, route_out=None):
     and appends to the same session.
     """
     session_id, _ = newest_session(member)
-    if session_id and not session_uses_profile_model(member, session_id):
+    if session_id and not session_can_resume(member, session_id):
         session_id = None
     route = _jev_route_for(member, session_id, text)
     if route_out is not None and route:
@@ -3136,6 +3224,13 @@ def run_agent_turn(member, text, route_out=None):
         if "HERMES_HOME" not in env:
             env["HERMES_HOME"] = str(HERMES_HOME)
         env["HERMES_ACCEPT_HOOKS"] = "1"
+        library = _with_library(member)
+        if library:
+            env["HERMES_EPHEMERAL_SYSTEM_PROMPT"] = library
+        # Same stall retry as the streaming path: Hermes otherwise waits 180 s on a silent Gemini stream, which
+        # used most of CHAT_TIMEOUT_SECONDS and left no time for the retry that usually answers quickly.
+        import voice_runtime
+        env["HERMES_STREAM_STALE_TIMEOUT"] = voice_runtime.STALL_RETRY_SECONDS
         completed = subprocess.run(
             command,
             capture_output=True,
@@ -3213,25 +3308,56 @@ _voice_approvals = {}
 _voice_approval_lock = threading.Lock()
 
 
-def _voice_api_key(member):
-    # The packaged app runs no gateway, so whatever answers on the API port belongs to another Hermes install.
-    # Its copied key would be accepted there. No key means every turn uses the app's own bundled Hermes.
-    if os.environ.get("MPA_RUNTIME") == "packaged":
-        return ""
+def _env_file_value(home, wanted):
     try:
-        for line in (Path(member['home']) / '.env').read_text().splitlines():
+        for line in (Path(home) / '.env').read_text().splitlines():
             name, sep, value = line.partition('=')
-            if sep and name.strip() == 'API_SERVER_KEY':
+            if sep and name.strip() == wanted:
                 return value.strip().strip("\"'")
     except OSError:
         pass
-    return os.environ.get('API_SERVER_KEY', '').strip() if member['key'] == 'default' else ''
+    return ''
+
+
+# GatewaySupervisor.swift picks from this range and rewrites the port and keys at every gateway launch.
+PACKAGED_GATEWAY_PORTS = range(8931, 8941)
+
+
+def _packaged_gateway_port():
+    """The port of this app's own gateway API, or None when it has none."""
+    if os.environ.get("MPA_GATEWAY") != "1" or not os.environ.get("MPA_RUNTIME_ROOT"):
+        return None
+    try:
+        port = int(_env_file_value(HERMES_HOME, 'API_SERVER_PORT'))
+    except ValueError:
+        return None
+    return port if port in PACKAGED_GATEWAY_PORTS else None
+
+
+def _voice_api_key(member):
+    # A packaged home starts with keys copied from another Hermes install, whose API would accept them. Only a
+    # port the app assigned means the key in this home is the app's own; without one, turns use the bundled CLI.
+    if os.environ.get("MPA_RUNTIME") == "packaged" and _packaged_gateway_port() is None:
+        return ""
+    # A source run with no gateway of its own must not answer through whichever Hermes holds the default port.
+    if os.environ.get("MPA_RUNTIME") != "packaged" and read_gateway([]).get("state") != "running":
+        return ""
+    return _env_file_value(member['home'], 'API_SERVER_KEY') or (
+        os.environ.get('API_SERVER_KEY', '').strip() if member['key'] == 'default' else '')
 
 
 def _voice_api_url(member, path):
-    base = os.environ.get('HERMES_API_BASE_URL', 'http://127.0.0.1:8642').rstrip('/')
+    port = _packaged_gateway_port() if os.environ.get("MPA_RUNTIME") == "packaged" else None
+    base = f'http://127.0.0.1:{port}' if port else os.environ.get('HERMES_API_BASE_URL', 'http://127.0.0.1:8642').rstrip('/')
     prefix = '' if member['key'] == 'default' else '/p/' + urllib.parse.quote(member['key'], safe='')
     return base + prefix + path
+
+
+def _voice_api_opener():
+    """Packaged: open requests only to the app's own gateway. Source runs keep using urllib directly."""
+    import voice_runtime
+    port = _packaged_gateway_port() if os.environ.get("MPA_RUNTIME") == "packaged" else None
+    return voice_runtime.proven_opener(port, voice_runtime.gateway_command(os.environ["MPA_RUNTIME_ROOT"])) if port else None
 
 
 def stream_agent_turn(member, text):
@@ -3239,16 +3365,28 @@ def stream_agent_turn(member, text):
     import voice_runtime
     session_id, _ = newest_session(member)
     key = _voice_api_key(member)
-    if not key or not session_id or not session_uses_profile_model(member, session_id):
+    if not key:
         yield from _stream_cli_agent_turn(member, text)
         return
+    # Nothing to resume: open the new conversation on the running Hermes, not by starting another one.
+    new_conversation = not session_id or not session_can_resume(member, session_id)
+    if new_conversation:
+        session_id = None
     route = _jev_route_for(member, session_id, text)
     if route:
         yield from _stream_cli_agent_turn(member, text, prepared=(session_id, route))
         return
+    if new_conversation:
+        try:
+            session_id = voice_runtime.create_session(_voice_api_url(member, '/api/sessions'), key,
+                                                      opener=_voice_api_opener())
+        except voice_runtime.Unavailable:
+            yield from _stream_cli_agent_turn(member, text, prepared=(None, None))
+            return
     events = voice_runtime.session_events(_voice_api_url(member,
         '/api/sessions/' + urllib.parse.quote(session_id, safe='') + '/chat/stream'), key, text,
-        timeout=CHAT_TIMEOUT_SECONDS)
+        timeout=CHAT_TIMEOUT_SECONDS, instructions=_with_library(member, voice_runtime.VOICE_INSTRUCTION),
+        opener=_voice_api_opener())
     tokens = []
     try:
         for kind, data in events:
@@ -3268,7 +3406,7 @@ def stream_agent_turn(member, text):
                 threading.Thread(target=mirror_to_telegram, args=(member, text, data['reply']), daemon=True).start()
             yield kind, data
     except voice_runtime.Unavailable:
-        yield from _stream_cli_agent_turn(member, text, prepared=(session_id, route))
+        yield from _stream_cli_agent_turn(member, text, prepared=(None if new_conversation else session_id, route))
     finally:
         events.close()
         with _voice_approval_lock:
@@ -3278,9 +3416,10 @@ def stream_agent_turn(member, text):
 
 def _stream_cli_agent_turn(member, text, prepared=None):
     """Yield safe voice-turn events from the same Hermes profile and session as chat/send."""
+    import voice_runtime
     if prepared is None:
         session_id, _ = newest_session(member)
-        if session_id and not session_uses_profile_model(member, session_id):
+        if session_id and not session_can_resume(member, session_id):
             session_id = None
         route = _jev_route_for(member, session_id, text)
     else:
@@ -3299,6 +3438,8 @@ def _stream_cli_agent_turn(member, text, prepared=None):
     env = dict(os.environ)
     env.setdefault("HERMES_HOME", str(HERMES_HOME))
     env["HERMES_ACCEPT_HOOKS"] = "1"
+    env["HERMES_EPHEMERAL_SYSTEM_PROMPT"] = _with_library(member, voice_runtime.VOICE_INSTRUCTION)
+    env["HERMES_STREAM_STALE_TIMEOUT"] = voice_runtime.STALL_RETRY_SECONDS
     with tempfile.TemporaryFile(mode="w+t") as stderr:
         try:
             proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=stderr,
@@ -3340,6 +3481,8 @@ def _stream_cli_agent_turn(member, text, prepared=None):
                     if first_ms is None:
                         first_ms = round((time.monotonic() - started) * 1000)
                     yield "delta", {"text": event["text"]}
+                elif event.get("type") == "tool_use":
+                    yield "tool", {"phrase": voice_runtime.tool_phrase(event.get("name"), event.get("input"))}
                 elif event.get("type") == "result":
                     final = event
             try:
@@ -3488,7 +3631,7 @@ NAME_PATTERN = re.compile(r"[A-Za-z][a-zA-Z'’\-]{1,19}")   # lowercase unix us
 # Reading that literally would return an empty name on a machine where the name
 # is plainly on disk — the same failure as caching a key's absence. The label is
 # skipped, then the next token is validated as a name like any other.
-OWNER_LABEL = re.compile(r"^\s*(?:owner|user|name|about)\s*[:\-]\s*(.*)$", re.I)
+OWNER_LABEL = re.compile(r"^\s*(?:(?:owner|user)\s+name(?:\s+confirmed)?|owner|user|name|about)\s*[:\-]\s*(.*)$", re.I)
 # Capitalisation alone is not enough: an unlabelled first line like "The crew is
 # configured for production use." yields "The", and "Hey The, Scylax here" is
 # precisely the greeting-the-wrong-person failure this is meant to prevent.
@@ -3508,7 +3651,7 @@ NOT_A_NAME = {w.casefold() for w in (
     "Have", "Prefers", "Runs", "Uses", "Works", "Timezone", "Working",
     # the accounts a machine is often set up under: a name, but never the buyer's
     "root", "ubuntu", "admin", "administrator", "debian", "ec2-user", "pi",
-    "vagrant", "centos", "fedora", "azureuser", "opc", "hermes", "Scylax",
+    "vagrant", "centos", "fedora", "azureuser", "opc", "hermes", "Scylax", "Atlas",
 )}
 
 
@@ -4108,6 +4251,7 @@ def load_voice_config():
     return {"scenario": scenario, "el_voice": str(stored.get("el_voice") or ""),
             "local_engine": stored.get("local_engine", "kokoro") if stored.get("local_engine") in ("kokoro", "piper") else "kokoro",
             "speed": speed, "auto_greet": bool(stored.get("auto_greet", False)),
+            "always_listen": bool(stored.get("always_listen", False)),
             "input_mode": stored.get("input_mode") if stored.get("input_mode") in ("browser", "studio", "google") else ("studio" if scenario == 3 else "browser"),
             "interaction_mode": stored.get("interaction_mode", "manual") if stored.get("interaction_mode") in ("manual", "hands_free") else "manual",
             "cast": stored.get("cast", {}) if isinstance(stored.get("cast", {}), dict) else {}}
@@ -4166,10 +4310,10 @@ def voice_config_payload():
         "google_key_present": bool(google_key),
         "google_stt_ready": __import__("voice_input").google_stt_ready(),
         "local_engine": stored["local_engine"],
-        "speed": stored["speed"], "auto_greet": stored["auto_greet"],
+        "speed": stored["speed"], "auto_greet": stored["auto_greet"], "always_listen": stored["always_listen"],
         "input_mode": stored["input_mode"], "interaction_mode": stored["interaction_mode"],
         "cast": stored["cast"],
-        "cast_defaults": {key: {engine: str(value.get(engine) or "") for engine in ("kokoro", "elevenlabs")}
+        "cast_defaults": {key: {engine: str(value.get(engine) or "") for engine in ("kokoro", "elevenlabs", "google")}
                          for key, value in (load_voices().get("agents") or {}).items()},
     }
 
@@ -4233,6 +4377,53 @@ def el_say(text, key, voice_id):
     return body, ctype or "audio/mpeg", None
 
 
+GOOGLE_TTS_HOST = "texttospeech.googleapis.com"
+GOOGLE_TTS_IDLE_SECONDS = 60     # older connections may have been dropped silently, so do not reuse them
+GOOGLE_TTS_MAX_IDLE = 3          # the voice queue renders at most two sentences ahead
+_google_tts_idle = []
+_google_tts_idle_lock = threading.Lock()
+
+
+def _google_tts_connection():
+    """A recently used connection if one is free, else None. Stale ones are closed on the way past."""
+    with _google_tts_idle_lock:
+        while _google_tts_idle:
+            connection, used_at = _google_tts_idle.pop()
+            if time.monotonic() - used_at <= GOOGLE_TTS_IDLE_SECONDS:
+                return connection
+            connection.close()
+    return None
+
+
+def _google_tts_post(payload, key):
+    """POST one synthesis, keeping the TLS connection for the next sentence. Returns (status, body).
+
+    Synthesis changes nothing on Google's side, so a reused connection that has died is retried once
+    on a new one."""
+    headers = {"Content-Type": "application/json", "X-Goog-Api-Key": key}
+    for attempt in (1, 2):
+        reused = _google_tts_connection() if attempt == 1 else None
+        connection = reused or http.client.HTTPSConnection(GOOGLE_TTS_HOST, timeout=20)
+        try:
+            connection.request("POST", "/v1/text:synthesize", body=payload, headers=headers)
+            response = connection.getresponse()
+            body = response.read()
+        except (OSError, http.client.HTTPException):
+            connection.close()
+            if reused is not None:
+                continue
+            raise
+        keep = not response.will_close
+        if keep:
+            with _google_tts_idle_lock:
+                keep = len(_google_tts_idle) < GOOGLE_TTS_MAX_IDLE
+                if keep:
+                    _google_tts_idle.append((connection, time.monotonic()))
+        if not keep:
+            connection.close()
+        return response.status, body
+
+
 def google_say(text, voice_id):
     import base64
     key = _google_tts_key()
@@ -4242,11 +4433,11 @@ def google_say(text, voice_id):
     payload = json.dumps({"input": {"text": text},
                           "voice": {"languageCode": "-".join(voice_id.split("-")[:2]), "name": voice_id},
                           "audioConfig": {"audioEncoding": "MP3"}}).encode()
-    request = urllib.request.Request("https://texttospeech.googleapis.com/v1/text:synthesize",
-        data=payload, headers={"Content-Type": "application/json", "X-Goog-Api-Key": key})
     try:
-        with urllib.request.urlopen(request, timeout=60) as response:
-            audio = base64.b64decode(json.loads(response.read()).get("audioContent", ""))
+        status, body = _google_tts_post(payload, key)
+        if status >= 400:
+            return None, None, f"Google Cloud TTS failed: HTTP {status}"
+        audio = base64.b64decode(json.loads(body).get("audioContent", ""))
         return (audio, "audio/mpeg", None) if audio else (None, None, "Google returned no audio")
     except Exception as exc:
         return None, None, f"Google Cloud TTS failed: {type(exc).__name__}"
@@ -4317,6 +4508,11 @@ def _spoken_clock(h, m):
 _CLOCK = re.compile(r"\b([01]?\d|2[0-3]):([0-5]\d)\b")
 
 
+def say_names(text):
+    """Spell names the way they are said, for the speech engines only. The screen keeps "Scylax"."""
+    return re.sub(r"\bScylax\b", "Silax", text or "", flags=re.IGNORECASE)
+
+
 def say_numbers(text):
     """Rewrite clock times into spoken form before any engine sees them.
 
@@ -4343,8 +4539,7 @@ def speak(text, agent_key, voice, speed):
     scenario = voice_config_payload()["scenario"]
 
     if scenario == 4:
-        voice_id = (load_voice_config().get("cast", {}).get(agent_key, {}) or {}).get("google")
-        audio, ctype, error = google_say(text, voice_id)
+        audio, ctype, error = google_say(text, agent_voice(agent_key, "google")[0])
         if audio:
             return audio, ctype, "google", None
         # Google failures use the known local voice as a graceful fallback.
@@ -4367,6 +4562,13 @@ def speak(text, agent_key, voice, speed):
                 note = el_voices_error()
         else:
             note = "no ElevenLabs key on the server"
+
+        # ElevenLabs is out (credits, key, outage). Google is the closer match, in this agent's own voice.
+        if _google_tts_key():
+            audio, ctype, google_error = google_say(text, agent_voice(agent_key, "google")[0])
+            if audio:
+                return audio, ctype, "google-fallback", note
+            note = f"{note}; {google_error}"
 
         # Fall back to the agent's LOCAL-voice equivalent, not a house voice.
         kokoro_voice = voice or agent_voice(agent_key, "kokoro")[0] or KOKORO_VOICE
@@ -4403,7 +4605,7 @@ def build_greeting(agent_key, text, engine, force=False):
     if engine == "elevenlabs":
         voice, voice_note = agent_voice(agent_key, "elevenlabs")
     elif engine == "google":
-        voice = (load_voice_config().get("cast", {}).get(agent_key, {}) or {}).get("google") or "en-GB-Neural2-B"
+        voice = agent_voice(agent_key, "google")[0]
         voice_note = None
     else:
         voice, voice_note = agent_voice(agent_key, "kokoro")
@@ -4804,7 +5006,7 @@ def starting_soul(name, role, instructions):
         f"Your name is {name}. You are a specialist on {owner}'s personal AI crew"
         + (f": {role}." if role else "."),
         "",
-        "Scylax (default profile) is the chief of staff. It routes work to you and checks what "
+        "Atlas (default profile) is the chief of staff. It routes work to you and checks what "
         "comes back. When something is outside your job, say so in one line and name who should "
         "do it instead of attempting it.",
     ]
@@ -4843,6 +5045,8 @@ def create_specialist(payload):
     if result.get("error") or not result.get("ok"):
         return 400, {"ok": False, "error": str(result.get("error") or "Hermes did not create the profile.")}
     refresh_crew()
+    # The new profile's config is cloned from Atlas's, managed Library note included; give it its own now.
+    sync_agent_configs()
     member = member_by_key(key)
     print(f"specialist created: {key} ({name})", flush=True)
     out = {"ok": True, "key": key, "name": member["name"] if member else name}
@@ -4853,6 +5057,28 @@ def create_specialist(payload):
         if error:
             out["telegram_error"] = error
     return 200, out
+
+
+def _create_job_agent(key, description, soul):
+    spec = json.dumps({"name": key, "description": description, "soul": soul})
+    completed = subprocess.run([hermes_python(), MODEL_BRIDGE, "create", spec], capture_output=True, text=True,
+                               timeout=180, cwd=str(PROJECT_DIR), env=_bridge_env())
+    result = json.loads(completed.stdout or "{}")
+    if not result.get("ok"):
+        raise ValueError(str(result.get("error") or "Hermes did not create the profile."))
+
+
+def _install_job_agents():
+    """Headhunter, Job Reader and CV Adapter, and the Jobs Manager tools. See job_agents.py."""
+    try:
+        import job_agents
+        created = job_agents.ensure(HERMES_HOME, DATA_DIR, _create_job_agent)
+        if created:
+            refresh_crew()
+            sync_agent_configs()
+            print("job agents created: " + ", ".join(created), flush=True)
+    except Exception as exc:  # noqa: BLE001 - the dashboard runs fine without them
+        print(f"job agents not installed: {type(exc).__name__}: {exc}", flush=True)
 
 
 # --------------------------------------------------------------------------
@@ -5221,6 +5447,186 @@ def content_shelves(problems):
     return {"total": total, "shelves": shelves}
 
 
+LIBRARY_BRIEF_TITLES = 25
+
+
+def library_brief(member, index=True):
+    """Note telling an agent where its Library shelf is.
+
+    Without it an agent asked about "the library" or "my documents" has no idea the dashboard keeps a
+    shelf of Markdown files for it, and answers about its skills instead. The note carries absolute paths
+    (the native API gateway and Kanban workers do not run in this folder). With `index` it also gives the
+    count and newest titles, for the per-turn note on dashboard chats; without, it is the fixed text kept in
+    the agent's config for Kanban, cron and Telegram runs (see agent_configs)."""
+    shelf = CONTENT_DIR / member["key"]
+    files = []
+    if index:
+        try:
+            files = [p for p in shelf.iterdir() if p.is_file() and p.suffix.lower() == ".md"] if shelf.is_dir() else []
+            files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            files = []
+    count = f"the {len(files)} Markdown files" if index else "the Markdown files"
+    lines = [
+        f"Your Library shelf: the owner's dashboard has a Library page of documents, and the ones tagged to you "
+        f"({member['name']}) are {count} in {shelf}/ . When the owner or a task mentions the library, the "
+        f"documents, the files or records on the system, they mean these folders, not your skills. You have read "
+        f"and write access: use your file and terminal tools to list, search, read and edit these files, and save "
+        f"any new document or report there as one .md file whose first line is '# Title'. The owner's own "
+        f"documents are in {CONTENT_DIR / OWNER_SHELF}/ and other crew members' shelves are the other folders in "
+        f"{CONTENT_DIR}/ . Search inside that folder (give your search tool its path), because searches of the "
+        f"whole disk are refused.",
+        # Unattended runs (Kanban cards, scheduled jobs) refuse inline scripts because nobody is there to approve
+        # them; an agent that reached for `python3 -c` to list its shelf blocked its card and asked the owner to
+        # run the script. Plain commands and the file tools are not refused.
+        "Work with these files using your file tools (search_files, read_file, write_file, patch) or plain "
+        "commands such as ls -t \"<folder>\" | head, cat and grep, quoting paths because they contain spaces. Do "
+        "not run inline scripts (python3 -c, bash -c, node -e): a run without the owner present, such as a Kanban "
+        "card or a scheduled job, refuses them and your task stops. To add a line to a log file, use write_file or "
+        "patch, or printf '<line>\\n' >> \"<path>\".",
+        # A name search matches whole file names as a glob: Watch searched its shelf for "DET-" and for a
+        # regex, found nothing, and reported three detections missing that were all there.
+        "File names are long (for example 'DET-1029 Repeated MFA prompts denied then approved.md'), and a search "
+        "by file name matches the whole name as a glob, so give it a wildcard: DET-1029* or *ransomware*, not "
+        "DET- or a regular expression. Use a content search to find text inside files. If a name search returns "
+        "nothing, try a wildcard, a content search or ls before you report a file as missing.",
+        # Seen in a vulnerability-triage mission: Patch stopped to ask where a finding was when it sat on Proof's
+        # shelf, and Proof searched "Critical" and "Open" separately and reported 8 open Criticals where 2 files
+        # matched both.
+        "If a document you need is not on your shelf, search the other shelves in that folder before you stop "
+        "to ask the owner. When you count or combine records, work from the actual lists of matching files (the "
+        "files that meet every condition, not each condition searched alone), list the IDs you counted, and "
+        "never estimate a number.",
+    ]
+    if files:
+        lines.append(f"Newest {min(len(files), LIBRARY_BRIEF_TITLES)} on your shelf:")
+        for path in files[:LIBRARY_BRIEF_TITLES]:
+            summary = doc_summary(path)
+            title = summary["title"] if summary else path.stem
+            lines.append(f"- {path.name}: {title}")
+    return "\n".join(lines)
+
+
+VAULT_WRITE_RULES = {
+    "approval": "To create or change a note, call scylax_connection_request_action with provider 'obsidian', slug "
+                "OBSIDIAN_WRITE_NOTE and arguments path, text and version (the version from your latest read; null "
+                "for a new note); the owner approves it in Integrations before it is saved.",
+    "full": "To create or change a note, call scylax_connection_request_action with provider 'obsidian', slug "
+            "OBSIDIAN_WRITE_NOTE and arguments path, text and version (the version from your latest read; null for "
+            "a new note); it is saved straight away.",
+}
+
+
+def vault_brief(member):
+    """Per-turn note for an agent assigned to the Obsidian vault, or "" when it is not.
+
+    The connection tools only call it "obsidian" with "notes"/"note" operations, so an agent asked about the
+    knowledge base did not connect the two. Reads and writes stay on those tools, which enforce the owner's
+    access level; this note never hands out the vault's folder for direct file access."""
+    import connections
+    row = connections.load().get("obsidian") or {}
+    if (member["key"] not in row.get("agents", []) or row.get("paused") or row.get("removed")
+            or not row.get("vault")):
+        return ""
+    name = connections.vault_name(row["vault"])
+    access = row.get("access", "read_only")
+    write = VAULT_WRITE_RULES.get(access, "The connection is read only for you, so you cannot change notes; "
+                                          "tell the owner what you would change instead.")
+    return (
+        f"Knowledge base: you are assigned the owner's Obsidian vault \"{name}\". When the owner mentions the "
+        f"knowledge base, the wiki, the vault or their notes, they mean this vault, not your skills and not your "
+        f"Library shelf. Use the scylax_connection_read tool with provider 'obsidian': operation 'notes' with a "
+        f"query of one word or phrase finds up to 50 notes whose path or text contains it (an empty query lists "
+        f"notes), and operation 'note' with the note's relative path as the query reads it. {write} Use these "
+        f"tools for the vault rather than file or terminal tools."
+    )
+
+
+ACTIVITY_LOG = DATA_DIR / "activity.log"
+
+
+def log_brief(member):
+    """The owner's activity-log rule, for every agent. It used to live only in Atlas's SOUL.md, so the
+    specialists never logged and Atlas's check failed a mission for the missing lines."""
+    return (
+        f"Activity log: after finishing any piece of real work, append one line to {ACTIVITY_LOG} in the format "
+        f"TIMESTAMP | {member['name']} | what was done | how long it took, with an ISO-8601 timestamp that has an "
+        f"offset, read from the clock with date -u +%Y-%m-%dT%H:%M:%S+00:00 (never typed or guessed). One plain "
+        f"line, no essays. Append it with "
+        f"printf '<line>\\n' >> \"{ACTIVITY_LOG}\" or your file tools, and never rewrite or trim the file."
+    )
+
+
+def board_brief(member):
+    """How to post figures on a mission's shared board so a reviewer can trust them.
+
+    In the end-to-end test Scout retried a count four times, each attempt left its totals on the board, and Atlas's
+    check rightly failed on the conflicting figures. A corrected result now says it replaces the earlier ones, and
+    the checker reads each agent's latest final note as its answer."""
+    lines = [
+        "Shared board (missions): when you post figures on a mission's shared board and later correct them, post one "
+        "note that starts \"FINAL - replaces my earlier figures\" with the complete corrected result, so your earlier "
+        "notes read as history, not as conflicting answers.",
+        "Counts and totals from a connection: use scylax_connection_execute_read with count_by rather than tallying "
+        "records yourself. For a time range it counts a day at a time and returns each window's start, end, records "
+        "and complete flag; put that table and counted_at in your handoff as the evidence for your totals.",
+    ]
+    if member.get("key") == "default":
+        lines.append(
+            "When you check a mission's work, take each agent's latest note marked FINAL (or else its latest note) as "
+            "its answer; earlier notes it replaced are history. Ask for a recount only when that answer itself lacks "
+            "evidence or is inconsistent.")
+    return "\n".join(lines)
+
+
+def managed_prompt(member):
+    """The fixed Library, knowledge-base, activity-log and shared-board text kept in the agent's config.yaml (agent_configs)."""
+    return "\n\n".join(text for text in (library_brief(member, index=False), vault_brief(member), log_brief(member),
+                                         board_brief(member)) if text)
+
+
+def _owner_system_prompt(member):
+    """What the owner wrote in the agent's own `agent.system_prompt`, without the managed block.
+
+    Dashboard turns set HERMES_EPHEMERAL_SYSTEM_PROMPT, which Hermes uses INSTEAD of that setting, so the
+    owner's text is carried over here; the managed block is left out because the per-turn note replaces it."""
+    try:
+        import agent_configs
+        import yaml
+        config = yaml.safe_load((Path(member["home"]) / "config.yaml").read_text(encoding="utf-8")) or {}
+        text = (config.get("agent") or {}).get("system_prompt") or ""
+        return agent_configs.owner_prompt(text) if isinstance(text, str) else ""
+    except Exception:
+        return ""
+
+
+def sync_agent_configs():
+    """Repair every crew config (app paths, the Composio lock hook, the managed prompt). Never raises."""
+    try:
+        import agent_configs
+        runtime = os.environ.get("MPA_RUNTIME_ROOT") if os.environ.get("MPA_RUNTIME") == "packaged" else None
+        changed = agent_configs.sync(list(CREW), managed_prompt, HERMES_HOME, runtime, data_dir=DATA_DIR)
+        if changed:
+            print("agent configs updated: " + ", ".join(changed), flush=True)
+        return changed
+    except Exception as exc:
+        print(f"agent configs not updated: {exc}", flush=True)
+        return []
+
+
+def _with_library(member, instruction=None):
+    """`instruction` followed by the agent's Library and knowledge-base notes; the notes alone without one."""
+    parts = [text for text in (_owner_system_prompt(member), instruction) if text]
+    for brief in (library_brief, vault_brief, log_brief):
+        try:
+            text = brief(member)
+        except Exception:
+            continue
+        if text:
+            parts.append(text)
+    return "\n\n".join(parts) or instruction
+
+
 # --------------------------------------------------------------------------
 # Uploads — receiving the prebuilt design file through the browser
 # --------------------------------------------------------------------------
@@ -5586,6 +5992,43 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _send_avatar(self, path):
+        subject = avatars.subject_from_image(path)
+        target = avatars.file_for(DATA_DIR, subject) if subject else None
+        if not target or not target.is_file():
+            self._send(404, {"error": "not found"})
+            return
+        image = target.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "image/png")
+        self.send_header("Content-Length", str(len(image)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # A versioned address never changes meaning, because a new picture gets a new version.
+        versioned = "v=" in self.path.partition("?")[2]
+        self.send_header("Cache-Control", "public, max-age=31536000, immutable" if versioned else "no-store")
+        self.end_headers()
+        self.wfile.write(image)
+
+    def _change_avatar(self, path):
+        """POST stores a picture and DELETE goes back to the built-in one. See avatars.py."""
+        subject = avatars.subject_from_api(path)
+        maybe_refresh_crew()
+        if not subject or (subject != avatars.OWNER and not member_by_key(avatars.agent_key(subject))):
+            self._send(404, {"error": "There is no such profile."})
+            return
+        if self.command == "DELETE":
+            avatars.remove(DATA_DIR, subject)
+            self._send(200, {"ok": True, "url": None})
+            return
+        body, problem = self._read_body()
+        if problem:
+            self._send(400, {"error": problem})
+            return
+        try:
+            self._send(200, {"ok": True, "url": avatars.save(DATA_DIR, subject, body)})
+        except ValueError as exc:
+            self._send(400, {"error": str(exc)})
+
     def _send_static(self, rel, roots):
         """Serve a file from one of a few fixed folders under the project (Spatial mode's scripts and
         its self-hosted MediaPipe bundle). `rel` comes from the URL, so it is resolved and then
@@ -5635,6 +6078,9 @@ class Handler(BaseHTTPRequestHandler):
         """
         path = PROJECT_DIR / filename
         extension = path.suffix.lower()
+        if extension == ".mp4":
+            self._send_video(path)
+            return
         try:
             payload = path.read_bytes()
         except OSError:
@@ -5667,6 +6113,57 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(key, value)
         self.end_headers()
         self.wfile.write(payload)
+
+    def _send_video(self, path):
+        """Serve a video with byte ranges. WebKit, which the desktop app runs on, will not play a
+        video from a server that cannot answer a Range request with 206, however small the file."""
+        try:
+            size = path.stat().st_size
+        except OSError:
+            self._send(404, {"error": f"{path.name} not found", "version": VERSION})
+            return
+        start, end, status = 0, size - 1, 200
+        wanted = (self.headers.get("Range") or "").strip()
+        if wanted:
+            import re as _re
+            found = _re.fullmatch(r"bytes=(\d*)-(\d*)", wanted)
+            if not found or not (found.group(1) or found.group(2)):
+                status = 416
+            elif found.group(1):
+                start = int(found.group(1))
+                end = min(int(found.group(2)), size - 1) if found.group(2) else size - 1
+                status = 206 if start <= end and start < size else 416
+            else:
+                start, status = max(0, size - int(found.group(2))), 206
+        if status == 416:
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", CONTENT_TYPES[".mp4"])
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            with open(path, "rb") as handle:
+                handle.seek(start)
+                remaining = length
+                while remaining > 0:
+                    chunk = handle.read(min(65536, remaining))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    remaining -= len(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass   # the player stopped asking, which it does on every seek and when it has enough
 
     def _serve_events(self):
         """Server-Sent Events: push the /api/state snapshot every few seconds.
@@ -5793,12 +6290,42 @@ class Handler(BaseHTTPRequestHandler):
             return
         if GATE_ON and not self._gate():
             return
+        if self._jobsmgr("DELETE"):
+            return
         path = self.path.split('?', 1)[0].rstrip('/')
-        if path == '/api/integrations/wingman':
+        if path.startswith('/api/avatars/'):
+            self._change_avatar(path)
+        elif path == '/api/integrations/wingman':
             import connections
             connections.handle(self, 'DELETE', path)
         else:
             self._send(404, {'error': 'Unknown connection route.'})
+
+    def _jobsmgr(self, method):
+        """True when the request belonged to Jobs Manager, which has then answered it."""
+        import jobsmgr_bridge
+        if not jobsmgr_bridge.owns(self.path):
+            return False
+        jobsmgr_bridge.handle(self, method, GATE_ON)
+        return True
+
+    def _jobsmgr_only(self, method):
+        """PATCH and PUT exist only for the Jobs Manager API."""
+        if self._refused_as_foreign():
+            return
+        if GATE_ON and not self._gate():
+            return
+        if not self._jobsmgr(method):
+            self._send(404, {"error": "Unknown route."})
+
+    def do_PATCH(self):
+        self._jobsmgr_only("PATCH")
+
+    def do_PUT(self):
+        self._jobsmgr_only("PUT")
+
+    def do_HEAD(self):
+        self._jobsmgr_only("HEAD")
 
     def do_POST(self):
         # Pairing uses a single-use code; relay calls authenticate the device.
@@ -5811,6 +6338,8 @@ class Handler(BaseHTTPRequestHandler):
         if self._refused_as_foreign():
             return
         if GATE_ON and not self._gate():
+            return
+        if self._jobsmgr("POST"):
             return
         try:
             self._do_POST()
@@ -5856,6 +6385,22 @@ class Handler(BaseHTTPRequestHandler):
                        200 if result.get("ok") else 503, result)
             return
 
+        if path == "/api/admin/sections":
+            raw, problem = self._read_body()
+            if problem:
+                self._send(400, {"ok": False, "error": problem})
+                return
+            try:
+                payload = json.loads((raw or b"{}").decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("body must be an object")
+                sections = dashboard_sections.set_enabled(DATA_DIR, payload.get("id"), payload.get("enabled"))
+            except ValueError as exc:
+                self._send(400, {"ok": False, "error": str(exc)})
+                return
+            self._send(200, {"ok": True, "sections": sections})
+            return
+
         if path in ("/api/crew/archive/archive", "/api/crew/archive/restore"):
             origin = self.headers.get("Origin")
             host = self.headers.get("Host", "")
@@ -5877,13 +6422,22 @@ class Handler(BaseHTTPRequestHandler):
                         maybe_refresh_crew()
                         key = str(payload.get("key") or "")
                         member = member_by_key(key)
-                        if not member or not member.get("specialist"):
+                        core = key in ARCHIVABLE_CORE
+                        if key == "default":
+                            raise ValueError("Atlas always stays active, so it cannot be archived")
+                        if not member or not (member.get("specialist") or core):
                             raise ValueError("only specialist agents can be archived")
                         confirm = str(payload.get("confirm") or "").strip().casefold()
                         if confirm not in {key.casefold(), member["name"].strip().casefold()}:
                             self._send(400, {"ok": False, "error": "confirm the agent name before archiving"})
                             return
+                        open_tasks = _open_tasks_for(key)
+                        if open_tasks:
+                            raise ValueError(f"{member['name']} has {open_tasks} open "
+                                             f"task{'' if open_tasks == 1 else 's'} on the Work board. "
+                                             "Reassign or finish them first.")
                         routes = _telegram_profile_topics(key)
+                        group = telegram_group_id()
 
                         def delete_profile(profile):
                             completed = subprocess.run(
@@ -5894,19 +6448,28 @@ class Handler(BaseHTTPRequestHandler):
                                 detail = (completed.stderr or completed.stdout or "profile could not be disabled").strip()
                                 raise RuntimeError(detail[-300:])
 
+                        import connections
+                        grants = None
                         try:
                             _update_telegram_profile_topics(key, routes)
+                            grants = connections.release_agent(key)
+                            # A core agent's name can also be a profile of the original Hermes install, and
+                            # `hermes profile delete` clears machine-wide aliases, so core agents skip it.
                             record = crew_archive.archive_profile(
                                 HERMES_HOME, key, member["name"], member["code"], routes=routes,
-                                delete_profile=delete_profile,
+                                delete_profile=None if core else delete_profile, core=core,
+                                extra={"grants": grants, "telegram_group": group},
                             )
                         except Exception:
-                            try:
-                                _update_telegram_profile_topics(key, routes, restore=True)
-                            except Exception:
-                                pass
+                            for undo in (lambda: _update_telegram_profile_topics(key, routes, restore=True, group=group),
+                                         lambda: connections.regrant_agent(key, grants)):
+                                try:
+                                    undo()
+                                except Exception:
+                                    pass
                             raise
-                        maybe_refresh_crew()
+                        refresh_crew()
+                        _restart_app_gateway()
                         self._send(200, {"ok": True, "agent": record})
                         return
 
@@ -5914,10 +6477,17 @@ class Handler(BaseHTTPRequestHandler):
                     record = crew_archive.restore_profile(HERMES_HOME, archive_id)
                     route_warning = ""
                     try:
-                        _update_telegram_profile_topics(record["profile"], record.get("routes"), restore=True)
+                        _update_telegram_profile_topics(record["profile"], record.get("routes"), restore=True,
+                                                        group=record.get("telegram_group"))
                     except ValueError as exc:
                         route_warning = str(exc)
-                    maybe_refresh_crew()
+                    refresh_crew()
+                    try:
+                        import connections
+                        connections.regrant_agent(record["profile"], record.get("grants"))
+                    except (ValueError, OSError) as exc:
+                        route_warning = route_warning or f"its connections could not be restored: {exc}"
+                    _restart_app_gateway()
                     # Its old topic may have been deleted in Telegram while it was archived: then
                     # make a fresh one, so the restored agent is reachable again.
                     telegram = None
@@ -6034,10 +6604,11 @@ class Handler(BaseHTTPRequestHandler):
                 '/v1/runs/' + urllib.parse.quote(str(run_id), safe='') + '/approval'),
                 data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json',
                 'Authorization': 'Bearer ' + _voice_api_key(member)}, method='POST')
+            import voice_runtime
             try:
-                with urllib.request.urlopen(request, timeout=20) as response:
+                with (_voice_api_opener() or urllib.request.urlopen)(request, timeout=20) as response:
                     response.read()
-            except (OSError, urllib.error.URLError):
+            except (OSError, urllib.error.URLError, voice_runtime.Unavailable):
                 self._send(502, {'error': 'Hermes could not resolve the approval'})
                 return
             self._send(200, {'ok': True})
@@ -6165,6 +6736,11 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(400, {"error": "auto_greet must be boolean"})
                     return
                 stored["auto_greet"] = payload["auto_greet"]
+            if "always_listen" in payload:
+                if not isinstance(payload["always_listen"], bool):
+                    self._send(400, {"error": "always_listen must be boolean"})
+                    return
+                stored["always_listen"] = payload["always_listen"]
             if "input_mode" in payload:
                 input_mode = payload["input_mode"]
                 if input_mode not in ("browser", "studio", "google"):
@@ -6205,6 +6781,25 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, voice_config_payload())
             return
 
+        if path == "/api/voice/timing":
+            body, problem = self._read_body()
+            if problem:
+                self._send(400, {"error": problem})
+                return
+            try:
+                record = json.loads(body.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError):
+                self._send(400, {"error": "invalid JSON"})
+                return
+            import voice_runtime
+            try:
+                voice_runtime.append_timing(DATA_DIR / "voice-timings.jsonl", record)
+            except OSError:
+                self._send(500, {"error": "could not save the timing"})
+                return
+            self._send(200, {"ok": True})
+            return
+
         if path == "/api/voice":
             body, problem = self._read_body()
             if problem:
@@ -6220,7 +6815,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, {"error": "no text"})
                 return
             # "09:30" is read out as digits by whichever engine is speaking.
-            text = say_numbers(text)
+            text = say_names(say_numbers(text))
             try:
                 speed = float((payload or {}).get("speed") or 1.0)
             except (TypeError, ValueError):
@@ -6314,6 +6909,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, {"ok": False, "error": error})
                 return
             self._send(200, {"ok": True, "key": key, "name": member["name"], "telegram": topic})
+            return
+
+        if path.startswith("/api/avatars/"):
+            self._change_avatar(path)
             return
 
         if path == "/api/crew/create":
@@ -6637,6 +7236,8 @@ class Handler(BaseHTTPRequestHandler):
             print(f"do_GET failed: {type(exc).__name__}: {exc}", flush=True)
 
     def _do_GET(self):
+        if self._jobsmgr("GET"):
+            return
         path = self.path.split("?", 1)[0].rstrip("/") or "/"
         if path.startswith('/preview/'):
             import development
@@ -6656,6 +7257,22 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, {"error": "Preview integrations are disabled"})
             return
 
+        if path == "/sections-map.js":
+            self._send(200, dashboard_sections.startup_script(DATA_DIR),
+                       content_type="application/javascript; charset=utf-8")
+            return
+        if path == "/api/admin/sections":
+            self._send(200, {"sections": dashboard_sections.listing(DATA_DIR)})
+            return
+        if path == "/avatars-map.js":
+            maybe_refresh_crew()
+            self._send(200, avatars.startup_script(DATA_DIR, [member["key"] for member in CREW]),
+                       content_type="application/javascript; charset=utf-8")
+            return
+        if path.startswith("/avatars/"):
+            self._send_avatar(path)
+            return
+
         if path == "/api/crew/telegram":
             # For the Create a specialist dialog: can it also make a Telegram topic, and where.
             # No token, no ids beyond the group's own: just what the checkbox needs.
@@ -6672,7 +7289,7 @@ class Handler(BaseHTTPRequestHandler):
                 with _CREW_ARCHIVE_LOCK:
                     maybe_refresh_crew()
                     active = [{"key": agent["key"], "name": agent["name"], "code": agent["code"]}
-                              for agent in CREW if agent.get("specialist")]
+                              for agent in CREW if agent.get("specialist") or agent["key"] in ARCHIVABLE_CORE]
                     archived = crew_archive.list_archives(HERMES_HOME)
                 self._send(200, {"ok": True, "agents": active, "archived": archived})
             except (OSError, ValueError) as exc:
@@ -6731,6 +7348,24 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(502, {"error": str(exc)[:300]})
             return
 
+        if path == "/api/work/suggest":
+            import agent_suggest
+            query = (self._query().get("q") or [""])[0][:1000]
+            crew = [{"key": m["key"], "name": m["name"], "role": m.get("role"), "tagline": m.get("tagline")} for m in CREW]
+            self._send(200, {"agents": agent_suggest.suggest(query, crew, CONTENT_DIR)})
+            return
+
+        if path == "/api/work/mission":
+            import mission_activity
+            try:
+                board = (self._query().get("board") or ["default"])[0]
+                self._send(200, mission_activity.activity(board, (self._query().get("id") or [""])[0]))
+            except ValueError as exc:   # ActivityError and work_board.WorkError are both ValueErrors
+                self._send(404, {"error": str(exc)[:300]})
+            except (sqlite3.Error, OSError) as exc:
+                self._send(502, {"error": str(exc)[:300]})
+            return
+
         if path == "/api/work/log":
             import work_board
             try:
@@ -6765,8 +7400,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/work":
             import work_board
             try:
-                board = (self._query().get("board") or ["default"])[0]
-                self._send(200, work_board.snapshot(HERMES_BIN, board=board))
+                query = self._query()
+                board = (query.get("board") or ["default"])[0]
+                fresh = (query.get("fresh") or ["0"])[0] == "1"
+                self._send(200, work_board.snapshot(HERMES_BIN, board=board, fresh=fresh))
             except (ValueError, OSError) as exc:
                 self._send(502, {"error": str(exc)[:300]})
             return
@@ -6787,7 +7424,7 @@ class Handler(BaseHTTPRequestHandler):
         # styles.css deliberately: the Docs tab fetches it, and without the route
         # the fetch 404s and the tab falls back to the copy baked into the page —
         # so the file you edit never appears and nothing tells you why.
-        if path in ("/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/favicon.svg", "/sw.js", "/docs.md"):
+        if path in ("/agent-call.js", "/admin.js", "/admin.css", "/avatars.js", "/home.js", "/home.css", "/approval-center.js", "/approval-center.css", "/network.js", "/core_connections.js", "/connection_actions.js", "/connections.js", "/connections.css", "/conversation-shell.js", "/conversation-shell.css", "/resources.js", "/resources.css", "/knowledge.js", "/knowledge.css", "/settings.js", "/settings.css", "/jev.js", "/jev.css", "/links.js", "/agentsetup.js", "/agentsetup.css", "/crew.js", "/crew.css", "/office.js", "/office.css", "/agent-watch.js", "/agent-watch.css", "/styles.css", "/script.js", "/work.js", "/work.css", "/mission-activity.js", "/mission-activity.css", "/agent-suggest.js", "/terminal.js", "/xterm.js", "/xterm-fit.js", "/xterm.css", "/team-intro.js", "/team-intro.css", "/favicon.svg", "/sw.js", "/docs.md"):
             name = path.lstrip("/")
             if name == "docs.md" and not (PROJECT_DIR / "docs.md").exists():
                 # No file written yet: serve the manual the design carries, so the
@@ -6803,6 +7440,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(body)
                     return
             self._send_file(name)
+            return
+
+        # "Meet your AI security team" intro on the Agents page: the video (served with byte
+        # ranges by _send_file) and its captions. The poster is a .jpg, served by the image route.
+        if path in ("/team-intro.mp4", "/team-intro.vtt"):
+            self._send_file(path.lstrip("/"))
             return
 
         # Spatial mode: its scripts and styles, and the self-hosted hand-tracking bundle.
@@ -6920,7 +7563,7 @@ class Handler(BaseHTTPRequestHandler):
             if key:
                 studios = el_voices(key) or []
             self._send(200, {"kokoro": local, "elevenlabs": studios,
-                "google": ["en-GB-Neural2-B", "en-GB-Neural2-A", "en-US-Neural2-D", "en-US-Neural2-C", "en-AU-Neural2-B", "en-AU-Neural2-A"],
+                "google": ["en-GB-Neural2-B", "en-GB-Neural2-A", "en-GB-Neural2-C", "en-GB-Neural2-D", "en-GB-Neural2-F", "en-GB-Neural2-N", "en-GB-Neural2-O", "en-US-Neural2-A", "en-US-Neural2-C", "en-US-Neural2-D", "en-US-Neural2-E", "en-US-Neural2-F", "en-US-Neural2-G", "en-US-Neural2-H", "en-US-Neural2-I", "en-US-Neural2-J", "en-AU-Neural2-B"],
                 "google_available": bool(_google_tts_key())})
             return
 
@@ -7076,10 +7719,14 @@ def main():
         signal.signal(signal.SIGTERM, _stop_children_then_exit)
     server = DashboardHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
+    if os.environ.get("JMC_PREVIEW") != "1":
+        sync_agent_configs()
     if os.environ.get('JMC_PREVIEW') != '1':
         import development
         development.start_dispatcher(HERMES_BIN)
     threading.Thread(target=_crew_archive_cleanup_loop, name="crew-archive-cleanup", daemon=True).start()
+    if os.environ.get("MPA_RUNTIME") == "packaged" and not GATE_ON and os.environ.get("JMC_PREVIEW") != "1":
+        threading.Thread(target=_install_job_agents, name="job-agents", daemon=True).start()
     # Pre-generate the greetings now, off the request path, so the endpoint
     # only ever serves from the cache. Background so startup is not delayed.
     threading.Thread(target=pregenerate_greetings, daemon=True).start()

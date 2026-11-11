@@ -173,7 +173,7 @@ PY
       # Is the "before" copy actually theirs? A .pre-jarvis left by an EARLIER cycle can be one
       # of OURS, and restoring it printed "restored the identity your default agent had before
       # SCYLAX" over a file that reads "Your name is SCYLAX". Check before asserting.
-      if [ -s "$SOUL.pre-jarvis" ] && grep -qiE "jarvis-managed|Your name is (jarvis|scylax)" "$SOUL.pre-jarvis" 2>/dev/null; then
+      if [ -s "$SOUL.pre-jarvis" ] && grep -qiE "jarvis-managed|Your name is (jarvis|scylax|atlas)" "$SOUL.pre-jarvis" 2>/dev/null; then
         rm -f "$SOUL" "$SOUL.pre-jarvis"
         say "removed the SCYLAX identity from your default agent"
         say "  (the saved 'before' copy was one of ours too, so it went with it - Hermes uses"

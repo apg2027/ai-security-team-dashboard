@@ -178,15 +178,14 @@ const pillClass = (state) => ({
 (function bootOverlay() {
   const boot = document.getElementById("boot");
   if (!boot) return;
-  const finish = () => boot.remove();
+  const finish = () => { boot.querySelector("video")?.pause(); boot.remove(); };
   // Switched off in Control? Do not wait out the timeline - take it out now, before it
   // paints a frame. The class is set by the inline script at the top of the body.
   if (document.documentElement.classList.contains("m-no-boot") ||
       document.documentElement.classList.contains("m-off")) { finish(); return; }
-  // MUST outlast the CSS. The sequence runs 0 -> 4.60s and then dissolves over 700ms, so
-  // it finishes at 5.30s. Removing the node earlier would cut the animation off mid-fade,
-  // which is exactly what a 2050ms timeout did when the boot was shorter.
-  setTimeout(finish, 5350);
+  // The splash video ends and removes itself (the script after #boot in index.html). This is only
+  // the backstop, so it must outlast the video: 10s of it, 700ms of fade, and time to load.
+  setTimeout(finish, 20000);
   // A click or key still skips it - nobody should be held hostage by an animation.
   window.addEventListener("click", finish, { once: true });
   window.addEventListener("keydown", finish, { once: true });
@@ -1508,15 +1507,15 @@ let HOME_AGENT = "default";
 
 function homeAgentName() {
   const c = CREW.find((x) => x.key === HOME_AGENT);
-  return c ? c.name : "Scylax";
+  return c ? c.name : "Atlas";
 }
 
-function setHomeAgent(key) {
+function setHomeAgent(key, { greet = true, alwaysGreet = false } = {}) {
   if (!CREW.some((c) => c.key === key)) return;
   HOME_AGENT = key;
   const img = document.getElementById("globe-portrait-img");
-  if (img) img.setAttribute("href", key === "default" ? "/avatar-default-cutout.png" : AV(key));
-  greetAsAgent(key);
+  if (img) img.setAttribute("href", key === "default" && !window.__CUSTOM_PORTRAITS__?.default ? "/avatar-default-cutout.png" : AV(key));
+  if (greet) greetAsAgent(key, alwaysGreet);
   renderHomeCrew();
 }
 
@@ -1541,7 +1540,7 @@ fetch("/api/owner", { cache: "no-store" })
   .catch(() => {});
 
 const GREETINGS = {
-  default:   (n) => `${n}Scylax here. What do you need?`,
+  default:   (n) => `${n}Atlas here. What do you need?`,
   dev:       (n) => `${n}DEV here. What are we building?`,
   research:  (n) => `${n}RESEARCH here. What should I look into?`,
   assistant: (n) => `${n}ASSISTANT here. What can I take off your plate?`,
@@ -1551,8 +1550,8 @@ let GREET_AUDIO = null;
 let GREET_SEQ = 0;              // which greeting is current; a newer one cancels an older one
 let GREET_MIC_TIMER = null;
 
-function greetAsAgent(key) {
-  if (!VOICE_CFG.auto_greet) return;
+function greetAsAgent(key, alwaysGreet = false) {
+  if (!VOICE_CFG.auto_greet && !alwaysGreet) return;   // being called by name is always answered
   const card = document.getElementById("globe-greet");
   const txt = document.getElementById("globe-greet-text");
   if (!card || !txt) return;
@@ -1644,10 +1643,15 @@ function renderHomeCrew() {
   const sig = CREW.map((c) => c.key).join("|") + "::" + HOME_AGENT;
   if (sig === HOME_CREW_SIG) return;
   HOME_CREW_SIG = sig;
-  host.innerHTML = CREW.map((c, i) => {
+  // A redraw after the first is an agent switch: the entrance must not play again.
+  if (host.children.length) host.classList.add("arrived");
+  // Whoever is in the globe is the focus, so the ring is everyone else. Each keeps their CREW
+  // position for the number key, whichever slot they land in.
+  const ring = CREW.map((c, i) => ({ c, i })).filter(({ c }) => c.key !== HOME_AGENT);
+  host.innerHTML = ring.map(({ c, i }, slot) => {
     const accent = ACCENTS[i % ACCENTS.length];
-    const on = c.key === HOME_AGENT;
-    return `<button type="button" class="home-face${on ? " active" : ""}" style="color:${accent}"
+    const angle = (slot / ring.length) * 360 - 90;   // first slot at 12 o'clock
+    return `<button type="button" class="home-face" style="color:${accent};--a:${angle.toFixed(2)}deg;--i:${slot}"
               data-homeagent="${esc(c.key)}" title="Talk to ${esc(c.name)} (${i + 1})"
               aria-label="Talk to ${esc(c.name)}">
               <span class="ring"></span>
@@ -1938,16 +1942,26 @@ let ptt = { rec: null, listening: false, said: "", busy: false, latched: false,
              abort: false,      // conversation ended while a reply was in flight: do not speak it
              replyTurn: 0, finishReply: null, chatAbort: null,
              heard: false,      // this turn has picked up actual speech
+             saidFinal: false,  // the recogniser has closed the latest phrase
+             silenceWaitMs: null,
              lastVoiceAt: 0, turnStartedAt: 0, watch: null };
 
 /* How long a pause has to be before it counts as "I am done".
 
    This is the number a user will feel most, and it has history: recognition used to run with
    continuous=false, which cut the turn at the FIRST pause: the moment you paused for breath it
-   cut the audio and sent what it had. That was ~0.5s and mid-sentence. 2.2s is longer than a
-   thinking pause and shorter than an awkward wait. Tapping still sends instantly, so being
-   wrong here costs a tap, never a sentence. */
-const CONVO_SILENCE_MS = 2200;
+   cut the audio and sent what it had. That was ~0.5s and mid-sentence. A single 2.2s wait fixed
+   that but added 2.2s to every reply, so the wait now depends on what was said. It is measured
+   from the recogniser's last update, which itself lands a little after the last word. */
+const CONVO_SILENCE_MS = 2200;              // mid-thought, or no transcript to judge
+const CONVO_SILENCE_FINISHED_MS = 800;      // the recogniser closed the phrase, or it ends in . ? !
+const CONVO_SILENCE_UNSURE_MS = 1400;       // the words look complete but are still provisional
+const CONVO_TRAILING_WORD = /\b(and|or|but|so|because|if|then|the|a|an|to|of|for|with|from|in|on|at|my|your|is|are|was|that|um|uh|er|like)$/i;
+function convoSilenceMs(text, phraseFinal) {
+  const said = String(text || "").trim();
+  if (!said || CONVO_TRAILING_WORD.test(said.replace(/[.,!?;:…]+$/, ""))) return CONVO_SILENCE_MS;
+  return phraseFinal || /[.?!]$/.test(said) ? CONVO_SILENCE_FINISHED_MS : CONVO_SILENCE_UNSURE_MS;
+}
 const CONVO_IDLE_MS    = 30000;   // heard nothing at all: close the mic rather than sit open
 const CONVO_VOICE_LVL  = 0.055;   // scenario 3 only, where there are no interim results
 
@@ -2230,14 +2244,14 @@ function vsBeginTurn(keepReply) {
   VS.open = true;
   VS.said = "how is the crew doing";
   VS.reply = demo === "long"
-    ? "All four are healthy. Scylax has handled thirty-one events today, mostly your own voice "
+    ? "All four are healthy. Atlas has handled thirty-one events today, mostly your own voice "
     + "turns and the messaging thread. RESEARCH ran five, including the research sweep you asked "
     + "for this morning, which finished cleanly and is in the library. DEV and ASSISTANT have one "
     + "apiece and have been idle since. Nothing has failed and nothing is blocked. Disk is at "
     + "two percent and memory at eleven, so the machine is barely breathing. The only thing I "
     + "would flag is that the gateway heartbeat is over an hour old, which is normal for a "
     + "quiet day but worth knowing."
-    : "The crew is quiet: Scylax has run 31 events today, RESEARCH 5, DEV and ASSISTANT one each. "
+    : "The crew is quiet: Atlas has run 31 events today, RESEARCH 5, DEV and ASSISTANT one each. "
     + "Nothing has failed.";
   VS.state = "tap the globe to talk again";
   VS.cls = "";
@@ -2324,6 +2338,11 @@ function renderVoiceSettings() {
   const interaction = document.getElementById("voice-interaction");
   if (speed) { speed.value = VOICE_CFG.speed || 1; if (speedLabel) speedLabel.textContent = Number(speed.value).toFixed(1) + "×"; }
   if (auto) auto.checked = !!VOICE_CFG.auto_greet;
+  document.querySelectorAll?.("[data-voice-start]")?.forEach((option) => {
+    const chosen = (option.dataset.voiceStart === "name") === !!VOICE_CFG.always_listen;
+    option.classList.toggle("active", chosen);
+    option.setAttribute("aria-pressed", String(chosen));
+  });
   if (interaction) interaction.value = VOICE_CFG.interaction_mode || "manual";
   const localEngine = document.getElementById("voice-local-engine");
   if (localEngine) localEngine.value = VOICE_CFG.local_engine || "kokoro";
@@ -2335,7 +2354,8 @@ function renderVoiceSettings() {
   }
   const castHost = document.getElementById("voice-cast");
   if (castHost) {
-    const labels = {default:"Scylax",dev:"DEV",research:"RESEARCH",assistant:"ASSISTANT"};
+    // The live crew, so agents added or retired later appear here without a code change.
+    const labels = Object.fromEntries((typeof CREW !== "undefined" ? CREW : []).map((member) => [member.key, member.name]));
     castHost.innerHTML = `<div class="meter-label">Agent voices</div>` + Object.entries(labels).map(([key,label]) => {
       const chosen = (VOICE_CFG.cast || {})[key] || {};
       const defaults = (VOICE_CFG.cast_defaults || {})[key] || {};
@@ -2397,6 +2417,9 @@ document.getElementById("voice-speed")?.addEventListener("input", event => {
 });
 document.getElementById("voice-speed")?.addEventListener("change", event => saveVoicePreference({speed:Number(event.target.value)}).catch(e => toast(e.message, "bad")));
 document.getElementById("voice-auto-greet")?.addEventListener("change", event => saveVoicePreference({auto_greet:event.target.checked}).catch(e => toast(e.message, "bad")));
+document.querySelectorAll?.("[data-voice-start]")?.forEach((option) => option.addEventListener("click", () => {
+  saveVoicePreference({ always_listen: option.dataset.voiceStart === "name" }).catch((e) => toast(e.message, "bad"));
+}));
 document.getElementById("voice-interaction")?.addEventListener("change", event => saveVoicePreference({interaction_mode:event.target.value}).catch(e => toast(e.message, "bad")));
 document.getElementById("voice-cast")?.addEventListener("change", event => {
   const input = event.target.closest("[data-cast-agent]"); if (!input) return;
@@ -2417,6 +2440,14 @@ function setScenario(n) {
     // Say it out loud on the new setting: the fastest way to judge is to hear it.
     speak("Scenario " + n + " active.");
   }).catch(() => {});
+}
+
+// Refresh whenever the Voice settings come into view, so a key added after this page loaded shows up.
+if (window.IntersectionObserver && typeof document.querySelector === "function") {
+  const voiceSection = document.querySelector(".voice-settings.ctl-voice");
+  if (voiceSection) new IntersectionObserver((seen) => {
+    if (seen.some((entry) => entry.isIntersecting)) loadVoiceConfig();
+  }).observe(voiceSection);
 }
 
 function loadVoiceConfig() {
@@ -2614,7 +2645,9 @@ function convoTick() {
   if (VOICE_CFG.input_mode !== "browser" && convoLevel() > CONVO_VOICE_LVL) {
     ptt.heard = true; ptt.lastVoiceAt = now;
   }
-  if (VOICE_CFG.interaction_mode === "hands_free" && ptt.heard && now - ptt.lastVoiceAt > CONVO_SILENCE_MS) {
+  const silenceMs = VOICE_CFG.input_mode === "browser" ? convoSilenceMs(ptt.said, ptt.saidFinal) : CONVO_SILENCE_MS;
+  if (VOICE_CFG.interaction_mode === "hands_free" && ptt.heard && now - ptt.lastVoiceAt > silenceMs) {
+    ptt.silenceWaitMs = silenceMs;
     convoDisarm();
     ptt.latched = false;
     pttStop();                       // deliberate stop: onend sends what it heard
@@ -2638,12 +2671,23 @@ function convoNext() {
 const CONVO_REST_MS = 1100;
 let convoRestTimer = null;
 
-function convoRest() {
+function convoRest(tries = 0) {
   clearTimeout(convoRestTimer);
   convoRestTimer = setTimeout(() => {
     // Someone may have started talking again while this was waiting - vsBeginTurn owns the
     // stage in that case, and wiping it here would erase a live turn.
-    if (ptt.convo || ptt.listening) return;
+    if (ptt.convo) return;
+    if (ptt.listening) {
+      // The conversation is over but a stopped recogniser can be slow to report that it has
+      // ended, or never report it. Giving up here froze the globe on "conversation ended".
+      if (tries < 2) { convoRest(tries + 1); return; }
+      const rec = ptt.rec;
+      ptt.rec = null;                 // its handlers check this and ignore anything it says later
+      try { if (rec && rec.abort) rec.abort(); } catch (e) { /* already stopped */ }
+      ptt.listening = false; ptt.latched = false; ptt.stopping = false; ptt.cancelled = false;
+      globeLive(false);
+      vwStopMic(); vwStop();
+    }
     VS.open = false; VS.said = ""; VS.reply = "";
     // The greeting card runs on its own 5.2s timer from when it appeared, so after a short
     // conversation it sat on the globe for seconds after everything else had reset. It belongs
@@ -2740,6 +2784,12 @@ function voiceStopCommand(text) {
   return /^(?:please\s+)?(stop|cancel|interrupt)(?:\s+\1)?(?:\s+(?:now|please))?$/.test(value);
 }
 
+// wake:true needs "Hey Gate" or "Talk to Gate", so a sentence in a reply that opens with a name cannot match.
+function voiceCallsAnotherAgent(words) {
+  const call = agentCallIn(words, CREW, HOME_AGENT, { wake: true });
+  return !!call && call.key !== HOME_AGENT;
+}
+
 function stopInterruptRecognition() {
   clearTimeout(ptt.interruptTimer);
   ptt.interruptTimer = null;
@@ -2773,11 +2823,16 @@ function watchSpokenInterrupt(restarts = 0, localOnly = true) {
   let rec;
   try {
     rec = new SR();
-    if (!("processLocally" in rec)) { fallbackToConfiguredInput(); return; }
+    // Chrome recognises from an echo-cancelled microphone track. The desktop app's web view cannot, so
+    // the agent's own voice reaches the recogniser, and only a stop command or a call by name may interrupt.
+    const hearsOnlyTheOwner = "processLocally" in rec;
+    if (localOnly && !hearsOnlyTheOwner) { fallbackToConfiguredInput(); return; }
     rec.lang = "en-US";
     rec.quality = VOICE_CFG.input_mode === "browser" ? "dictation" : "command";
-    rec.processLocally = localOnly;
-    if (localOnly && !rec.processLocally) { fallbackToConfiguredInput(); return; }
+    if (hearsOnlyTheOwner) {
+      rec.processLocally = localOnly;
+      if (localOnly && !rec.processLocally) { fallbackToConfiguredInput(); return; }
+    }
     rec.continuous = true;
     rec.interimResults = true;
     ptt.interruptRec = rec;
@@ -2788,7 +2843,7 @@ function watchSpokenInterrupt(restarts = 0, localOnly = true) {
         const words = voiceWithoutEcho(event.results[i]?.[0]?.transcript);
         if (!words) continue;
         if (voiceStopCommand(words)) { pttInterrupt(); return; }
-        if (VOICE_CFG.input_mode === "browser") {
+        if (VOICE_CFG.input_mode === "browser" && (hearsOnlyTheOwner || voiceCallsAnotherAgent(words))) {
           pttInterrupt(true, { rec, event, from: i, echoText: VOICE.echoText.slice(), stream: ptt.interruptStream });
           return;
         }
@@ -2808,7 +2863,7 @@ function watchSpokenInterrupt(restarts = 0, localOnly = true) {
         if (active()) watchSpokenInterrupt(attempts + 1);
       }, 100);
     };
-    if (navigator.mediaDevices?.getUserMedia) {
+    if (hearsOnlyTheOwner && navigator.mediaDevices?.getUserMedia) {
       // Feed processed microphone audio into recognition so the browser can remove the
       // reply coming from the speakers. The same live track follows an adopted utterance.
       navigator.mediaDevices.getUserMedia({ audio: {
@@ -2822,7 +2877,7 @@ function watchSpokenInterrupt(restarts = 0, localOnly = true) {
   } catch (e) { fallbackToConfiguredInput() || stopInterruptRecognition(); }
 }
 
-async function streamVoiceReply(who, text, signal, onDelta, onTiming) {
+async function streamVoiceReply(who, text, signal, onDelta, onTiming, onTool) {
   const payload = JSON.stringify({ agent: who, text });
   const response = await fetch('/api/chat/stream', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal,
@@ -2845,6 +2900,7 @@ async function streamVoiceReply(who, text, signal, onDelta, onTiming) {
     if (!kind || !data) return;
     const value = JSON.parse(data);
     if (kind === 'delta') onDelta(value.text || '');
+    else if (kind === 'tool') { if (onTool) onTool(value.phrase || ''); }
     else if (kind === 'done') { reply = value.reply || ''; if (onTiming) onTiming(value.timing); }
     else if (kind === 'approval') {
       const choice = window.JarvisApprovalCenter
@@ -2901,6 +2957,18 @@ function firstVoiceSentence(text) {
   return '';
 }
 
+// The few fixed "Checking your calendar." lines come back often, so render each only once.
+const TOOL_PHRASE_AUDIO = new Map();
+function fetchToolPhrase(text, who) {
+  const key = [who, VOICE.speed, text].join('|');
+  if (!TOOL_PHRASE_AUDIO.has(key)) {
+    const pending = fetchSpeech(text, who);
+    TOOL_PHRASE_AUDIO.set(key, pending);
+    pending.catch(() => TOOL_PHRASE_AUDIO.delete(key));
+  }
+  return TOOL_PHRASE_AUDIO.get(key);
+}
+
 // One cancellable playback queue for the whole streamed turn. Keep at most two
 // synthesis requests ahead of playback so long answers do not flood the provider.
 function createVoiceQueue(who, signal, current, reveal, timing) {
@@ -2909,6 +2977,7 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
   const turn = ++VOICE.turn;
   const entries = [];
   let offset = 0, source = '', cursor = 0, finished = false, cancelled = false, wake = null;
+  let phraseUsed = false, answering = false;
   const active = () => !cancelled && !signal.aborted && current() && VOICE.turn === turn;
   const notify = () => { if (wake) { const done = wake; wake = null; done(); } };
   const cancel = () => { cancelled = true; notify(); };
@@ -2919,9 +2988,11 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
       const entry = entries[i];
       if (entry.pending || !active()) continue;
       const at = performance.now();
-      if (timing.first_synthesis_ms === undefined) timing.first_synthesis_ms = at - timing.started;
-      entry.pending = fetchSpeech(entry.text, who).then(blob => {
-        if (i === 0 && timing.first_audio_ready_ms === undefined) {
+      // A tool phrase is cover for a wait, so the timings below stay about the answer itself.
+      const firstAnswer = !entry.phrase && entries.find(item => !item.phrase) === entry;
+      if (firstAnswer && timing.first_synthesis_ms === undefined) timing.first_synthesis_ms = at - timing.started;
+      entry.pending = (entry.phrase ? fetchToolPhrase : fetchSpeech)(entry.text, who).then(blob => {
+        if (firstAnswer && timing.first_audio_ready_ms === undefined) {
           timing.first_audio_ready_ms = performance.now() - timing.started;
           timing.first_synthesis_duration_ms = performance.now() - at;
         }
@@ -2930,16 +3001,26 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
       entry.pending.catch(() => {});
     }
   };
-  const enqueue = text => {
+  const enqueue = (text, phrase = false) => {
     if (!text.trim() || !active()) return;
     if (!entries.length) {
       ptt.speaking = true;
-      pttState('', '');
       watchSpokenInterrupt();
     }
-    entries.push({ text });
+    if (!phrase && !answering) {
+      answering = true;
+      pttState('', '');
+    }
+    entries.push({ text, phrase });
     prefetch();
     notify();
+  };
+  // Covers the silence before a first tool only: once per turn, never over words already coming.
+  const toolStarted = text => {
+    if (phraseUsed || entries.length || source.trim() || !text || !active()) return;
+    phraseUsed = true;
+    timing.tool_phrase_ms = performance.now() - timing.started;
+    enqueue(text, true);
   };
   const feed = (text, final = false) => {
     if (!active()) return;
@@ -2951,6 +3032,7 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
         // any complete sentences already queued from its unchanged prefix.
         let remainder = next;
         for (const entry of entries) {
+          if (entry.phrase) continue;
           if (!remainder.startsWith(entry.text)) break;
           remainder = remainder.slice(entry.text.length).trimStart();
         }
@@ -2992,12 +3074,12 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
           VOICE.ok = false;
         }
         if (!active()) return;
-        reveal(entries.slice(0, cursor + 1).map(item => item.text).join(' '));
+        if (!entry.phrase) reveal(entries.slice(0, cursor + 1).filter(item => !item.phrase).map(item => item.text).join(' '));
         rememberSpokenText(entry.text);
         if (blob) {
           VOICE.ok = true;
           await playBlob(blob, () => {
-            if (timing.first_playback_ms === undefined) timing.first_playback_ms = performance.now() - timing.started;
+            if (!entry.phrase && timing.first_playback_ms === undefined) timing.first_playback_ms = performance.now() - timing.started;
           });
         } else await speakBrowser(entry.text);
         cursor++;
@@ -3009,11 +3091,22 @@ function createVoiceQueue(who, signal, current, reveal, timing) {
     }
   })();
   done.catch(() => {});
-  return { feed, async finish(text) { feed(text, true); finished = true; notify(); await done; } };
+  return { feed, toolStarted, async finish(text) { feed(text, true); finished = true; notify(); await done; } };
 }
 
 function pttSend(text) {
   if (!text) { pttState("did not catch that", "bad"); return; }
+  const call = agentCallIn(text, CREW, HOME_AGENT);
+  if (call) {
+    chatLiveDrop();     // what was just said belongs to the agent being called, not the one left behind
+    if (!call.rest) {
+      pttSaid(""); pttState("", "");
+      setHomeAgent(call.key, { alwaysGreet: true });
+      return;
+    }
+    setHomeAgent(call.key, { greet: false });
+    text = call.rest;
+  }
   const turn = ++ptt.replyTurn;
   const current = () => ptt.replyTurn === turn;
   let agentEntry = null;
@@ -3043,8 +3136,10 @@ function pttSend(text) {
   const timing = { started: performance.now(), input_mode: VOICE_CFG.input_mode,
     pause_wait_ms: ptt.heard && ptt.lastVoiceAt
       ? Math.max(0, Date.now() - ptt.lastVoiceAt - (ptt.transcriptionMs || 0)) : null,
+    silence_wait_ms: ptt.silenceWaitMs,
     transcription_ms: ptt.transcriptionMs ?? null };
   ptt.transcriptionMs = null;
+  ptt.silenceWaitMs = null;
   let partial = '';
   const speech = createVoiceQueue(who, controller.signal, current, (spoken) => {
     if (!agentEntry) {
@@ -3059,7 +3154,8 @@ function pttSend(text) {
     partial += delta;
     speech.feed(partial);
   };
-  streamVoiceReply(who, text, controller.signal, onDelta, backend => { timing.backend = backend; }).then(async (reply) => {
+  const onTool = (phrase) => { if (current()) speech.toolStarted(phrase); };
+  streamVoiceReply(who, text, controller.signal, onDelta, backend => { timing.backend = backend; }, onTool).then(async (reply) => {
     if (!current()) return;
     const clean = (reply || '').trim() || '(no reply)';
     if (!agentEntry) {
@@ -3082,6 +3178,11 @@ function pttSend(text) {
       if (!timing.outcome) timing.outcome = controller.signal.aborted ? 'cancelled' : 'failed';
       const { started, ...record } = timing;
       window.__jarvisVoiceTimings = [...(window.__jarvisVoiceTimings || []), record].slice(-50);
+      // Measurement must never disturb the conversation, so any failure here is ignored.
+      try {
+        fetch('/api/voice/timing', { method: 'POST', keepalive: true,
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(record) }).catch(() => {});
+      } catch (error) { /* measurement only */ }
       if (ptt.chatAbort === controller) ptt.chatAbort = null;
       if (!current()) return;
       stopInterruptRecognition();
@@ -3209,8 +3310,119 @@ function recStart() {
   });
 }
 
+/* ---------- ALWAYS LISTEN ----------
+   Optional, off by default. While nobody is being talked to, the mic listens for an agent being
+   called. Everything heard is only compared against agent calls here: nothing is kept or sent on
+   by this page. It stands aside whenever a conversation, dictation or spoken reply needs the mic. */
+const WAKE = { rec: null, blocked: false, refused: 0, failures: 0, startedAt: 0, retryAt: 0, guesses: [], pause: null, notes: 0 };
+const WAKE_PAUSE_MS = 900;
+const WAKE_REFUSALS_BEFORE_BLOCK = 3;
+
+// Event names only, and a limited number per page, so a silent failure can be diagnosed from the
+// timings file. Words never go here: the server keeps only known labels.
+function wakeNote(wake) {
+  if (WAKE.notes++ >= 40) return;
+  try {
+    fetch("/api/voice/timing", { method: "POST", keepalive: true,
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wake }) }).catch(() => {});
+  } catch (e) { /* diagnostics must never disturb listening */ }
+}
+
+function wakeStop() {
+  const rec = WAKE.rec;
+  clearTimeout(WAKE.pause);
+  if (!rec) return;
+  WAKE.rec = null;
+  rec.onresult = rec.onerror = rec.onend = null;
+  try { rec.abort(); } catch (e) { /* it had already stopped */ }
+}
+
+function wakeAnswer(call) {
+  wakeStop();
+  if (!call.rest) { setHomeAgent(call.key, { alwaysGreet: true }); return; }
+  setHomeAgent(call.key, { greet: false });
+  convoBegin();
+  renderConvoMic();
+  renderConvoPanel();
+  pttSend(call.rest);
+}
+
+function wakeStart() {
+  const rec = new SR();
+  rec.lang = "en-GB";
+  rec.continuous = true;
+  // A continuous recogniser may not close a phrase until it is stopped, so results are read as
+  // they build up and judged at the first pause, the same way a conversation turn is.
+  rec.interimResults = true;
+  rec.maxAlternatives = 3;            // a name the first guess got wrong is often in the second
+  rec.onresult = (e) => {
+    if (WAKE.rec !== rec || !e.results.length) return;
+    WAKE.refused = 0;                 // it is hearing, so access is fine
+    const earlier = Array.from(e.results).slice(0, -1).map((r) => r[0].transcript).join(" ");
+    WAKE.guesses = Array.from(e.results[e.results.length - 1]).map((a) => (earlier + " " + a.transcript).trim());
+    clearTimeout(WAKE.pause);
+    WAKE.pause = setTimeout(() => wakeJudge(rec), WAKE_PAUSE_MS);
+  };
+  rec.onerror = (e) => {
+    wakeNote("error-" + (e.error || "unknown"));
+    if (e.error !== "not-allowed" && e.error !== "service-not-allowed") return;
+    wakeStop();
+    // The speech system can refuse one start while access is granted, so retry quietly. Refusals in
+    // a row with nothing heard between them mean access really is off.
+    WAKE.refused += 1;
+    if (WAKE.refused < WAKE_REFUSALS_BEFORE_BLOCK) { WAKE.retryAt = Date.now() + 2000 * WAKE.refused; return; }
+    WAKE.blocked = true;              // no retrying into a refusal until the owner next clicks
+    pttState("always listen needs microphone and speech access", "bad");
+  };
+  rec.onend = () => {
+    // Speech services end a long listen on their own, so restart, backing off if it keeps failing.
+    wakeNote("ended");
+    clearTimeout(WAKE.pause);
+    WAKE.rec = null;
+    WAKE.failures = Date.now() - WAKE.startedAt < 1000 ? WAKE.failures + 1 : 0;
+    WAKE.retryAt = Date.now() + Math.min(30000, 500 * 2 ** WAKE.failures);
+  };
+  WAKE.rec = rec;
+  WAKE.startedAt = Date.now();
+  WAKE.guesses = [];
+  wakeNote("started");
+  try { rec.start(); } catch (e) { wakeNote("start-failed"); WAKE.rec = null; WAKE.retryAt = Date.now() + 2000; }
+}
+
+// The speaker paused. A call is answered; anything else is dropped, and listening starts afresh
+// so the next sentence is judged on its own rather than added to what came before.
+function wakeJudge(rec) {
+  if (WAKE.rec !== rec) return;
+  wakeNote("heard");
+  for (const guess of WAKE.guesses) {
+    const call = agentCallIn(guess, CREW, HOME_AGENT, { wake: true });
+    if (call) { wakeNote("matched"); wakeAnswer(call); return; }
+  }
+  wakeStop();
+  WAKE.retryAt = Date.now() + 300;
+}
+
+function wakeTick() {
+  const free = VOICE_CFG.always_listen && SR && CREW.length && !WAKE.blocked
+    && !ptt.convo && !ptt.listening && !ptt.busy && !ptt.speaking && !DICT.on && !VOICE.audio;
+  if (!free) wakeStop();
+  else if (!WAKE.rec && Date.now() >= WAKE.retryAt) wakeStart();
+}
+setInterval(wakeTick, 1000);
+
+// A browser that refuses the mic until the owner has touched the page gets another try on that touch.
+document.addEventListener("pointerdown", () => {
+  if (!WAKE.blocked) return;
+  WAKE.blocked = false;
+  WAKE.refused = 0;
+  WAKE.retryAt = 0;
+  pttState("", "");                   // the warning no longer applies; a tap that opens the mic sets its own
+  wakeTick();
+}, true);
+
 function pttStart(keepReply, capture = null) {
   if (ptt.busy || ptt.listening) return;
+  wakeStop();                         // the browser only lets one listener hold the mic
   convoBegin();                       // every start opens a conversation, not a single turn
   ptt.abort = false;
   vsBeginTurn(keepReply);             // wipes the previous exchange off the globe
@@ -3226,6 +3438,7 @@ function pttStart(keepReply, capture = null) {
     // second tap ends it now.
     rec.continuous = true;
     ptt.said = "";
+    ptt.saidFinal = false;
     ptt.finalText = "";
     ptt.stopping = false;
     ptt.restarts = 0;
@@ -3250,6 +3463,7 @@ function pttStart(keepReply, capture = null) {
       const pieces = [...results.entries()].sort((a, b) => a[0] - b[0]).map((item) => item[1]);
       ptt.finalText = [completedText, ...pieces.filter((item) => item.final).map((item) => item.text)].filter(Boolean).join(" ");
       ptt.said = [completedText, ...pieces.map((item) => item.text)].filter(Boolean).join(" ");
+      ptt.saidFinal = pieces.length > 0 && pieces[pieces.length - 1].final;
       if (ptt.said) {
         ptt.heard = true;
         ptt.lastVoiceAt = Date.now();   // this IS the silence detector for scenarios 1 and 2
@@ -3668,6 +3882,10 @@ function gatewayStatus(gateway = {}) {
     return { level: "healthy", text: "Local",
       detail: "Running on this Mac. Telegram and scheduled jobs need a Hermes gateway, which this app does not run." };
   }
+  if (gateway.local_only) {
+    return { level: "healthy", text: "Gateway off by design",
+      detail: "This local test copy runs without a gateway. Typed chat and voice still work." };
+  }
   if (gateway.state !== "running") {
     return { level: "down", text: "Gateway down", detail: "Gateway is not running." };
   }
@@ -3864,6 +4082,7 @@ function dictBase() {
 function dictStart() {
   const box = dictBox();
   if (!box || DICT.on || DICT.busy) return;
+  wakeStop();
   DICT.base = dictBase();
   const sentAt = DICT.sent;        // anything sent after this point invalidates what follows
   box.focus();
@@ -4021,6 +4240,18 @@ function sendChat(text, forKey) {
     });
 }
 
+/* Typed chat: "Hey Gate" moves the conversation to Gate, and anything after the name goes to Gate. */
+function sendChatOrCallAgent(text) {
+  const call = agentCallIn(text, CREW, CHAT_AGENT);
+  if (!call) return sendChat(text, CHAT_AGENT);
+  if (ptt.convo) {
+    if (ptt.listening) pttCancel();
+    setHomeAgent(call.key, call.rest ? { greet: false } : { alwaysGreet: true });
+  }
+  loadChat(call.key);
+  if (call.rest) return sendChat(call.rest, call.key);
+}
+
 document.addEventListener("click", function (e) {
   const pick = e.target.closest("[data-chat]");
   if (pick) { loadChat(pick.dataset.chat); return; }
@@ -4033,7 +4264,7 @@ document.addEventListener("submit", function (e) {
     if (!input) return;
     const text = input.value.trim();
     input.value = "";
-    sendChat(text);
+    sendChatOrCallAgent(text);
   }
 });
 
@@ -4043,7 +4274,7 @@ document.addEventListener("submit", function (e) {
    crew list becomes cards in each agent's colour. */
 let DOCS_LOADED = false;
 const DOCS_CREW = {
-  Scylax:    { accent: "#D5B37B", icon: "M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM3 22a9 9 0 0 1 18 0" },
+  Atlas:     { accent: "#D5B37B", icon: "M12 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM3 22a9 9 0 0 1 18 0" },
   DEV:       { accent: "#72D7FF", icon: "m8 6-6 6 6 6M16 6l6 6-6 6" },
   RESEARCH:  { accent: "#9BE8B0", icon: "M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16ZM21 21l-4.35-4.35" },
   ASSISTANT: { accent: "#C9A6FF", icon: "M4 5h16v14H4zM4 6l8 6 8-6" },
@@ -4209,9 +4440,31 @@ function mdLite(src) {
   var tabs  = Array.prototype.slice.call(document.querySelectorAll("[data-nav]"));
   if (!views.length || !tabs.length) return;
 
+  // Loads the embedded app on first visit only, so moving between tabs keeps its place.
+  var jobsManagerRequested = false;
+  function openJobsManager() {
+    var frame = document.getElementById("jobsmgr-frame");
+    var note = document.getElementById("jobsmgr-note");
+    if (!frame || !note || jobsManagerRequested) return;
+    jobsManagerRequested = true;
+    function explain(text) { note.textContent = text; note.hidden = false; jobsManagerRequested = false; }
+    note.textContent = "Starting Jobs Manager…";
+    note.hidden = false;
+    fetch("/auth/jobsmgr/status", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (status) {
+      if (!status.available) return explain("Jobs Manager is only available from the dashboard running on this Mac.");
+      if (!status.built) return explain("Jobs Manager hasn't been built yet. Run scripts/build-jobsmgr.sh, then come back to this page.");
+      if (!status.backend) return explain("Jobs Manager's local backend didn't start. Check that Postgres is running and that ~/LinkedIn-Job-Scout/backend is set up, then try this page again.");
+      note.hidden = true;
+      frame.hidden = false;
+      frame.src = "/jobsmgr/dashboard/";
+    }).catch(function () { explain("Jobs Manager couldn't be loaded. Try this page again."); });
+  }
+
   function show(name) {
     // Control was renamed Settings; old #control links and bookmarks still land there.
     if (name === "control") name = "settings";
+    // A section switched off in Admin stays closed to old links and bookmarks too.
+    if ((window.__SECTIONS_OFF__ || []).indexOf(name) >= 0) name = "home";
     var officeWasVisible = !!document.querySelector('[data-view="agents"]:not([hidden])');
     var found = false;
     views.forEach(function (v) {
@@ -4230,13 +4483,14 @@ function mdLite(src) {
       t.classList.toggle("active", navName === name);
     });
     var controlButton = document.getElementById("nav-tools-toggle");
-    if (controlButton) controlButton.classList.toggle("active", name === "terminal" || name === "agent-setup" || name === "spatial");
+    if (controlButton) controlButton.classList.toggle("active", name === "terminal" || name === "agent-setup" || name === "spatial" || name === "jobsmgr");
     // Settings and its Help item: the Settings tab is active on its page, and Help lights up on its own page.
     var helpItem = document.querySelector('#nav-settings-menu [data-nav="docs"]');
     if (helpItem) helpItem.classList.toggle("active", name === "docs");
     var settingsToggle = document.getElementById("nav-settings-toggle");
-    if (settingsToggle) settingsToggle.classList.toggle("active", name === "settings" || name === "docs");
+    if (settingsToggle) settingsToggle.classList.toggle("active", name === "settings" || name === "docs" || name === "admin");
     if (name === "agent-setup" && window.agentSetupEnter) window.agentSetupEnter();
+    if (name === "jobsmgr") openJobsManager();
     // re-run the entry animation so a swap feels deliberate, not instant
     var el = document.querySelector('[data-view="' + name + '"]');
     if (el) { el.classList.remove("view-in"); void el.offsetWidth; el.classList.add("view-in"); }
@@ -4385,6 +4639,16 @@ function applyState(d) {
          connection goes dim now; a connection still waiting on its first reading says so. */
       const pending = !!cap.connected && !has;
       el.textContent = has ? String(cap.count) : (pending ? "loading" : "\u2014");
+      const perAccount = has && Array.isArray(cap.accounts) && cap.accounts.length > 1
+        ? cap.accounts.map((a) => `${a.count}${a.partial ? "+" : ""} ${a.label}`) : [];
+      el.classList.toggle("multi", perAccount.length > 0);
+      if (perAccount.length) {
+        el.replaceChildren(...perAccount.map((text) => {
+          const line = document.createElement("span");
+          line.textContent = text;
+          return line;
+        }));
+      }
       const chip = el.closest(".chip");
       if (!chip) return;
       chip.classList.toggle("off", !cap.connected);
@@ -4401,7 +4665,7 @@ function applyState(d) {
       } else if (name === "mail") {
         // "partial" means we stopped counting, so the figure is a floor and must not pretend
         // to be exact.
-        tip = `${cap.count}${cap.partial ? "+" : ""} unread in inbox`;
+        tip = perAccount.length ? `Unread in inbox: ${perAccount.join(", ")}` : `${cap.count}${cap.partial ? "+" : ""} unread in inbox`;
       } else {
         tip = cap.count === 1 ? "1 upcoming meeting in the next 7 days" : `${cap.count}${cap.partial ? "+" : ""} upcoming meetings in the next 7 days`;
         if (cap.next && cap.next.at) {
@@ -4608,10 +4872,14 @@ function chipRows(kind) {
     const items = cap.items || [];
     if (!cap.connected) return { title: "Mail", note: cap.reason || "not connected", rows: [] };
     if (!items.length) return { title: "Mail", note: "nothing unread in your inbox", rows: [] };
+    const accountOrder = (cap.accounts || []).map((a) => a.label);
+    const split = accountOrder.length > 1;
+    const listed = split ? [...items].sort((a, b) => accountOrder.indexOf(a.account_label) - accountOrder.indexOf(b.account_label)) : items;
     return {
       title: `Unread in inbox${cap.capped ? ` · showing ${items.length} of ${cap.count}` : ""}`,
       note: cap.age_min != null ? `checked ${cap.age_min < 1 ? "just now" : Math.round(cap.age_min) + " min ago"}` : "",
-      rows: items.map((m) => ({
+      rows: listed.map((m) => ({
+        group: split ? m.account_label : undefined,
         when: fmtTime(m.at), who: m.from, what: m.subject, sub: m.snippet, href: m.url,
         // subjects are ellipsised in the row, so the tooltip carries the full one
         tip: m.addr ? `${m.subject}\n${m.addr}` : m.subject,
@@ -5021,7 +5289,7 @@ function modelsSet(agent, provider, model, done) {
   }).then((r) => r.json()).then((res) => {
     if (res.ok) {
       delete MODELS.pick[agent];        // stop overriding: follow what the agent actually is
-      toast(`${agent === "default" ? "Scylax" : agent.toUpperCase()} now runs on ${model}`);
+      toast(`${agent === "default" ? "Atlas" : agent.toUpperCase()} now runs on ${model}`);
       if (done) done(true);
     } else {
       toast(res.error || "could not change the model", "bad");

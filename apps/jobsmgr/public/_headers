@@ -1,0 +1,6 @@
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://*.auth0.com https://challenges.cloudflare.com https://*.sentry.io https://static.cloudflareinsights.com https://apis.google.com https://www.gstatic.com https://*.firebaseapp.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.auth0.com https://*.ingest.sentry.io https://*.sentry.io https://ljs-api.wonderfulplant-2c65ce57.japaneast.azurecontainerapps.io https://forge-jobsmgr-app.ashywater-d837f0bd.eastus.azurecontainerapps.io https://jobsmgr.pro https://*.jobsmgr.pro https://static.cloudflareinsights.com https://cloudflareinsights.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.firebaseapp.com; frame-src https://challenges.cloudflare.com https://*.auth0.com https://*.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'self';

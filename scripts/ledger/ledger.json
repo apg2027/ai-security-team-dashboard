@@ -1,0 +1,12 @@
+{
+  "page": "~/LLM Wiki/wiki/scylax-security-dashboard-ledger.md",
+  "app": "~/Applications/SCYLAX - AI Security Dashboard.app",
+  "dashboard": "http://127.0.0.1:8911",
+  "connections": ["azure_monitor_activity_log", "microsoft_entra_id", "azure_devops", "obsidian", "github", "gmail", "googlecalendar"],
+  "azure_apps": [
+    {"name": "Scylax Composio (read-only)", "id": "bcbff0c2-294a-4d6b-b814-2c86c0722141"}
+  ],
+  "manual_expiries": [
+    {"what": "Azure DevOps token scylax-agents (devsecopslabz)", "expires": "2026-12-11"}
+  ]
+}

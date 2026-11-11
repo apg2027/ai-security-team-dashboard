@@ -72,7 +72,7 @@ def logout():
 
 def disconnect(body):
     provider, account = body.get('provider'), body.get('account')
-    if provider not in c.providers() or provider == 'obsidian':
+    if provider not in c.providers() or provider in c.LOCAL_PROVIDERS:
         raise c.ConnectionError('Choose an online service account.')
     if not isinstance(account, str) or not any(row['id'] == account for row in c.safe_accounts(provider, c.accounts(True))):
         raise c.ConnectionError('Choose an existing account for this service.')

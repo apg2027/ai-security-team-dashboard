@@ -1,5 +1,6 @@
 # Written by the running dashboard, not source.
 data/
+content/
 logs/
 backups/
 greetings/

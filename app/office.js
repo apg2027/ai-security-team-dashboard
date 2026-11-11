@@ -72,7 +72,9 @@
           }
         };
       }),
-      fleet: { links: [], handoffs_recent: [] }
+      // The links are worked out from the board by the missions poll below, not sent with the crew state:
+      // keep them, or every state update would clear the couriers a second after they set off.
+      fleet: (S.agents && S.agents.fleet) || { links: [], handoffs_recent: [] }
     };
     window.NX.applyAll();
     if (rebuildScene && window.__cityUnbind && window.__cityBind) {
@@ -535,6 +537,68 @@
         make('⤒', 'Tilt toward a top view', () => orbit(0, -0.18)),
         make('⤓', 'Tilt toward the horizon', () => orbit(0, 0.18)),
       );
+      const office = host.closest('.city3d-shell');
+      if (office) {
+        const expanded = () => document.fullscreenElement === office || office.classList.contains('office-expanded');
+        const movePanels = destination => {
+          const focused = document.activeElement;
+          for (const panel of document.querySelectorAll('#conversation-shell, .agent-watch')) {
+            if (panel.parentElement === destination) continue;
+            const restoreFocus = panel.contains(focused);
+            destination.append(panel);
+            if (restoreFocus) focused.focus({ preventScroll: true });
+          }
+        };
+        const syncFullscreen = () => {
+          const label = expanded() ? 'Exit fullscreen' : 'Fullscreen';
+          fullscreenButton.textContent = label;
+          fullscreenButton.setAttribute('aria-label', label);
+          fullscreenButton.title = label;
+          movePanels(expanded() ? office : document.body);
+        };
+        const closeExpanded = () => {
+          if (office.matches(':popover-open')) office.hidePopover();
+          office.removeAttribute('popover');
+          office.classList.remove('office-expanded');
+          syncFullscreen();
+        };
+        const fullscreenButton = make('Fullscreen', 'Fullscreen', async () => {
+          if (document.fullscreenElement === office) {
+            await document.exitFullscreen();
+          } else if (expanded()) {
+            closeExpanded();
+          } else {
+            try {
+              await office.requestFullscreen();
+            } catch {
+              // Embedded browsers may decline native fullscreen.
+              office.classList.add('office-expanded');
+              if (office.showPopover) {
+                office.setAttribute('popover', 'manual');
+                office.showPopover();
+              }
+            }
+          }
+          syncFullscreen();
+          fullscreenButton.focus({ preventScroll: true });
+        });
+        const exitOnEscape = event => {
+          if (event.key !== 'Escape' || !office.classList.contains('office-expanded')) return;
+          closeExpanded();
+          fullscreenButton.focus({ preventScroll: true });
+        };
+        document.addEventListener('fullscreenchange', syncFullscreen);
+        document.addEventListener('keydown', exitOnEscape);
+        group.append(fullscreenButton);
+        window.__olvCityDrop.push(() => {
+          document.removeEventListener('fullscreenchange', syncFullscreen);
+          document.removeEventListener('keydown', exitOnEscape);
+          closeExpanded();
+          movePanels(document.body);
+          if (document.fullscreenElement === office) document.exitFullscreen().catch(() => {});
+          fullscreenButton.remove();
+        });
+      }
     }
     const resetButton = document.querySelector('[data-city3d="reset"]');
     if (resetButton) resetButton.onclick = reset;
@@ -607,6 +671,420 @@
 
 
 /* scripts/city.js */
+/* scripts/desk-screens.js */
+/* Desk screens: free-standing panes of light, one set of scenes per agent, each lit in the colour of
+ * that agent's portrait. Everything here is decorative and draws on plain 2D canvases; the office
+ * decides when to redraw. Scenes are drawn on a 640 x 400 sheet and own the area below the header.
+ */
+(() => {
+  'use strict';
+
+  const TAU = Math.PI * 2, MONO = '"IBM Plex Mono",monospace', ICE = '#e6f8ff', SKY = '#86dcff';
+  const hash = (i, k = 0) => { const v = Math.sin((i + 1) * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
+  // Accepts a colour that is already faded, so scene code can dim what the line helpers dim again.
+  const fade = (hex, a) => hex.slice(0, 7) + Math.round(Math.max(0, Math.min(1, a * (hex.length > 7 ? parseInt(hex.slice(7), 16) / 255 : 1))) * 255).toString(16).padStart(2, '0');
+  const label = (x, s, px, py, size = 11, color = ICE, weight = 500, align = 'left') => {
+    x.font = `${weight} ${size}px ${MONO}`; x.textAlign = align; x.fillStyle = color; x.fillText(s, px, py);
+  };
+  const path = (x, pts) => { x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); };
+  // Every lit line is a wide faint stroke under a thin bright one, which reads as glow without blur.
+  const beam = (x, pts, color, width = 1.5) => {
+    path(x, pts); x.lineJoin = 'round';
+    x.strokeStyle = fade(color, 0.22); x.lineWidth = width * 4; x.stroke();
+    x.strokeStyle = color; x.lineWidth = width; x.stroke();
+  };
+  const dot = (x, px, py, r, color) => {
+    x.fillStyle = fade(color, 0.25); x.beginPath(); x.arc(px, py, r * 2.3, 0, TAU); x.fill();
+    x.fillStyle = color; x.beginPath(); x.arc(px, py, r, 0, TAU); x.fill();
+  };
+  const arc = (x, cx, cy, r, color, width = 1.5, from = 0, to = TAU) => {
+    x.beginPath(); x.arc(cx, cy, r, from, to);
+    x.strokeStyle = fade(color, 0.2); x.lineWidth = width * 4; x.stroke();
+    x.strokeStyle = color; x.lineWidth = width; x.stroke();
+  };
+  const fill = (x, px, py, w, h, color) => { x.fillStyle = color; x.fillRect(px, py, w, h); };
+
+  /* ------------------------------------------------------------ main scenes, one per agent */
+  const CREW = ['SCOUT', 'GATE', 'PATCH', 'PROOF', 'RELAY', 'WATCH', 'SIGNAL', 'TRACE', 'LEDGER', 'STEWARD', 'DEV', 'RESEARCH'];
+  const orbit = (x, t, c) => {
+    const cx = 320, cy = 212, rx = [120, 200, 278], ry = [52, 94, 134];
+    rx.forEach((r, k) => { x.beginPath(); x.ellipse(cx, cy, r, ry[k], 0, 0, TAU); x.strokeStyle = fade(SKY, 0.34); x.lineWidth = 1; x.stroke(); });
+    CREW.forEach((name, i) => {
+      const k = i % 3, a = i * 2.4 + t * (0.3 - k * 0.07), px = cx + Math.cos(a) * rx[k], py = cy + Math.sin(a) * ry[k];
+      beam(x, [[cx, cy], [px, py]], fade(c, 0.4), 0.6);
+      const f = (t * 0.7 + hash(i)) % 1;
+      dot(x, cx + (px - cx) * f, cy + (py - cy) * f, 2, ICE);
+      dot(x, px, py, 4, c); label(x, name, px + 9, py + 3, 9.5);
+    });
+    arc(x, cx, cy, 24 + Math.sin(t * 2) * 2, c, 2); arc(x, cx, cy, 34, fade(c, 0.5), 1, t, t + 4);
+    label(x, 'ATLAS', cx, cy + 4, 11, ICE, 700, 'center');
+  };
+  const SOURCE = ['export async function dispatch(agent, task) {', '  const plan = await agent.think(task);', '  for (const step of plan.steps) {', '    const result = await run(step);',
+    '    if (result.failed) return retry(step);', '    memory.write(step.id, result);', '  }', '  return summarize(plan);', '}', '', 'const queue = new Channel("work");', 'queue.on("task", dispatch);',
+    'function retry(step, tries = 3) {', '  return backoff(() => run(step), tries);', '}', ''];
+  const editor = (x, t, c) => {
+    const start = Math.floor(t * 0.9), typed = (t * 0.9 - start) * 44;
+    fill(x, 22, 62, 44, 300, fade(SKY, 0.06));
+    for (let row = 0; row < 15; row++) {
+      const n = (start + row) % SOURCE.length, s = SOURCE[n], y = 80 + row * 19.5, last = row === 14;
+      label(x, String(start + row + 100), 58, y, 10, fade(SKY, 0.55), 500, 'right');
+      const shown = last ? s.slice(0, typed) : s;
+      let px = 76;
+      shown.split(/(\s+|[(){}.,;])/).forEach(token => {
+        const color = /^(export|async|function|const|await|for|of|if|return|new)$/.test(token) ? c : /^"/.test(token) ? SKY : ICE;
+        label(x, token, px, y, 12, color); px += token.length * 7.2;
+      });
+      if (last && t % 1 < 0.6) fill(x, px, y - 11, 7, 14, c);
+    }
+    for (let i = 0; i < 48; i++) fill(x, 566, 64 + i * 6.2, 12 + hash(i, (start / 9) | 0) * 38, 3, fade(i % 5 ? SKY : c, 0.55));
+    fill(x, 562, 64 + (start % 16) * 18, 58, 62, fade(ICE, 0.09));
+  };
+  const SOURCES = ['Primary study', 'Field report', 'Vendor brief', 'Survey 2026', 'Standards draft', 'Case history', 'Expert note', 'Data appendix', 'Peer review'];
+  const citations = (x, t, c) => {
+    const nodes = SOURCES.map((s, i) => [64 + (i % 3) * 196 + Math.sin(t * 0.6 + i) * 9 + (i % 2) * 28, 86 + Math.floor(i / 3) * 96 + Math.cos(t * 0.5 + i * 2) * 7, s]);
+    const hot = Math.floor(t * 0.8) % nodes.length;
+    nodes.forEach(([ax, ay], i) => [(i + 1) % 9, (i + 4) % 9].forEach(j => {
+      const [bx, by] = nodes[j]; beam(x, [[ax + 62, ay + 26], [bx + 62, by + 26]], fade(i === hot || j === hot ? c : SKY, i === hot || j === hot ? 0.9 : 0.25), 0.8);
+    }));
+    nodes.forEach(([px, py, s], i) => {
+      fill(x, px, py, 124, 54, fade(i === hot ? c : SKY, i === hot ? 0.28 : 0.1));
+      x.strokeStyle = fade(i === hot ? c : SKY, 0.8); x.lineWidth = 1; x.strokeRect(px, py, 124, 54);
+      label(x, s.toUpperCase(), px + 8, py + 16, 9, ICE, 600);
+      for (let k = 0; k < 3; k++) fill(x, px + 8, py + 25 + k * 8, 50 + hash(i, k) * 56, 2, fade(SKY, 0.6));
+    });
+  };
+  const AGENDA = ['Inbox sweep', 'Prep briefing', 'Book travel', 'Draft reply', 'Review notes', 'Plan tomorrow'];
+  const dayDial = (x, t, c) => {
+    const cx = 170, cy = 212;
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU - TAU / 4, r = i % 6 ? 128 : 122; beam(x, [[cx + Math.cos(a) * r, cy + Math.sin(a) * r], [cx + Math.cos(a) * 134, cy + Math.sin(a) * 134]], fade(SKY, 0.7), 0.8); }
+    AGENDA.forEach((_, i) => { const a = (i * 3.4 + 7) / 24 * TAU - TAU / 4; arc(x, cx, cy, 106 - i * 12, i % 2 ? c : SKY, 5, a, a + 0.5 + hash(i) * 0.9); });
+    const hand = t * 0.12 - TAU / 4; beam(x, [[cx, cy], [cx + Math.cos(hand) * 132, cy + Math.sin(hand) * 132]], ICE, 1.4); dot(x, cx, cy, 5, c);
+    const hot = Math.floor(t * 0.5) % AGENDA.length;
+    AGENDA.forEach((s, i) => {
+      const y = 88 + i * 46;
+      fill(x, 342, y, 276, 38, fade(i === hot ? c : SKY, i === hot ? 0.3 : 0.08));
+      fill(x, 342, y, 3, 38, i === hot ? c : SKY);
+      label(x, `${String(8 + i * 2).padStart(2, '0')}:00`, 356, y + 23, 11, SKY); label(x, s, 412, y + 23, 13, ICE, 600);
+    });
+  };
+  const biometric = (x, t, c) => {
+    const cx = 178, cy = 212, scan = cy + Math.sin(t * 1.1) * 118;
+    for (let r = 16; r < 136; r += 10) for (let k = 0; k < 7; k++) {
+      const from = hash(r, k) * TAU + r * 0.03, len = 0.35 + hash(k, r) * 0.65;
+      const near = Math.abs(cy + Math.sin(from + len / 2) * r - scan) < 34;
+      arc(x, cx, cy + r * 0.05, r, fade(near ? c : SKY, near ? 1 : 0.42), near ? 1.8 : 1, from, from + len);
+    }
+    beam(x, [[32, scan], [324, scan]], c, 1.4);
+    [['HUMAN ACCOUNTS', 0.82], ['SERVICE PRINCIPALS', 0.56], ['AGENT IDENTITIES', 0.71], ['PRIVILEGED', 0.28], ['DORMANT', 0.14]].forEach(([s, v], i) => {
+      const y = 96 + i * 56, now = v + Math.sin(t + i) * 0.04;
+      label(x, s, 360, y, 11, ICE, 600); label(x, `${Math.round(now * 100)}%`, 618, y, 11, c, 600, 'right');
+      fill(x, 360, y + 10, 258, 8, fade(SKY, 0.14)); fill(x, 360, y + 10, 258 * now, 8, c);
+    });
+  };
+  const chain = (x, t, c) => {
+    const step = 170, shift = (t * 26) % step, base = Math.floor(t * 26 / step);
+    for (let i = -1; i < 5; i++) {
+      const n = base + 4 - i, px = 30 + i * step + shift, y = 104;
+      if (i < 4) beam(x, [[px + 128, y + 58], [px + step, y + 58]], c, 1.6);
+      fill(x, px, y, 128, 116, fade(SKY, 0.11)); x.strokeStyle = fade(c, 0.85); x.lineWidth = 1.2; x.strokeRect(px, y, 128, 116);
+      label(x, `BLOCK ${4200 + n}`, px + 10, y + 20, 10, ICE, 700);
+      for (let k = 0; k < 4; k++) label(x, Math.floor(hash(n, k) * 0xfffffff).toString(16).padStart(7, '0') + Math.floor(hash(k, n) * 0xfffff).toString(16), px + 10, y + 40 + k * 14, 9, fade(SKY, 0.85));
+      arc(x, px + 108, y + 98, 9, c, 1.4); beam(x, [[px + 103, y + 98], [px + 107, y + 102], [px + 114, y + 94]], ICE, 1.2);
+    }
+    ['SOC 2', 'ISO 27001', 'PCI DSS', 'NIST CSF'].forEach((s, i) => {
+      const px = 30 + i * 148, v = 0.62 + hash(i) * 0.36;
+      label(x, s, px, 262, 11, ICE, 600); fill(x, px, 272, 130, 6, fade(SKY, 0.16)); fill(x, px, 272, 130 * v, 6, c); label(x, `${Math.round(v * 100)}% EVIDENCED`, px, 296, 9, fade(SKY, 0.85));
+    });
+    for (let i = 0; i < 90; i++) fill(x, 30 + i * 6.5, 346 - hash(i, 3) * 28, 3, hash(i, 3) * 28, fade(i === Math.floor(t * 8) % 90 ? ICE : c, 0.6));
+  };
+  const STAGES = ['LINT', 'BUILD', 'TEST', 'SCAN', 'SIGN', 'SHIP'];
+  const gear = (x, cx, cy, r, spin, color) => {
+    const pts = []; for (let i = 0; i < 40; i++) { const a = i / 40 * TAU + spin, tooth = (i % 5) < 2 ? 1.22 : 1; pts.push([cx + Math.cos(a) * r * tooth, cy + Math.sin(a) * r * tooth]); }
+    pts.push(pts[0]); beam(x, pts, color, 1.4); arc(x, cx, cy, r * 0.45, color, 1.2);
+  };
+  const pipeline = (x, t, c) => {
+    const active = Math.floor(t * 0.45) % STAGES.length, within = (t * 0.45) % 1, gap = 102;
+    beam(x, [[60, 130], [570, 130]], fade(SKY, 0.5), 1); beam(x, [[60, 130], [60 + (active + within) * gap, 130]], c, 2.4);
+    STAGES.forEach((s, i) => {
+      const px = 60 + i * gap, done = i < active, on = i === active;
+      if (on) gear(x, px, 130, 25, t * 1.6, c); else { arc(x, px, 130, 20, done ? c : fade(SKY, 0.5), done ? 2 : 1); if (done) beam(x, [[px - 8, 130], [px - 2, 137], [px + 9, 123]], ICE, 2); }
+      label(x, s, px, 178, 11, on ? c : ICE, 700, 'center');
+      for (let k = 0; k < 7; k++) fill(x, px - 34, 194 + k * 9, (done ? 68 : on ? 68 * Math.min(1, within * 2 - k * 0.14) : 18) * (0.5 + hash(i, k) * 0.5), 4, fade(on ? c : SKY, done ? 0.75 : 0.5));
+    });
+    ['PR #482 merged to main', 'image sha256 verified', '0 critical findings', 'canary at 12% traffic'].forEach((s, i) => label(x, `> ${s}`, 34 + (i % 2) * 300, 306 + (i >> 1) * 24, 12, i === active % 4 ? c : ICE));
+  };
+  const testGrid = (x, t, c) => {
+    const lx = 322 + Math.cos(t * 0.55) * 225, ly = 214 + Math.sin(t * 0.9) * 112;
+    for (let r = 0; r < 11; r++) for (let q = 0; q < 22; q++) {
+      const px = 30 + q * 26.8, py = 74 + r * 26.6, bad = hash(q, r) > 0.9, pend = hash(r, q) > 0.8, near = Math.hypot(px + 11 - lx, py + 11 - ly) < 66;
+      fill(x, px, py, 22, 22, bad ? fade('#ff5a6e', near ? 0.95 : 0.6) : pend ? fade(SKY, near ? 0.4 : 0.14) : fade(c, near ? 0.9 : 0.4));
+    }
+    x.fillStyle = 'rgba(0,10,28,.55)'; x.beginPath(); x.arc(lx, ly, 68, 0, TAU); x.fill();
+    arc(x, lx, ly, 68, ICE, 2); beam(x, [[lx + 48, ly + 48], [lx + 88, ly + 88]], ICE, 4);
+    const id = Math.floor(lx + ly * 7) % 900;
+    label(x, `CASE ${id}`, lx, ly - 12, 13, ICE, 700, 'center'); label(x, hash(id) > 0.2 ? 'PASS' : 'FAIL', lx, ly + 14, 20, hash(id) > 0.2 ? c : '#ff5a6e', 700, 'center');
+    label(x, `${(hash(id, 2) * 900).toFixed(0)} ms`, lx, ly + 34, 10, SKY, 500, 'center');
+  };
+  const LANES = ['EDGE', 'IDENTITY', 'WORKLOAD', 'DATA', 'COMMS'];
+  const incident = (x, t, c) => {
+    LANES.forEach((s, i) => {
+      const y = 96 + i * 44; label(x, s, 30, y + 4, 10, SKY, 600); beam(x, [[106, y], [618, y]], fade(SKY, 0.3), 0.6);
+      for (let k = 0; k < 16; k++) {
+        const px = 618 - ((t * 22 + hash(i, k) * 512) % 512), hot = hash(k, i) > 0.74;
+        if (hot) { fill(x, px - 13, y - 9, 26, 18, fade(c, 0.5)); x.strokeStyle = c; x.strokeRect(px - 13, y - 9, 26, 18); } else dot(x, px, y, 2.2, ICE);
+      }
+    });
+    const pulse = (t * 0.8) % 1; beam(x, [[360, 74], [360, 300]], ICE, 1.5); arc(x, 360, 184, pulse * 90, fade(c, 1 - pulse), 2);
+    label(x, 'T-ZERO', 360, 68, 10, ICE, 700, 'center');
+    ['DETECT', 'TRIAGE', 'CONTAIN', 'ERADICATE', 'RECOVER'].forEach((s, i) => {
+      const on = i <= Math.floor(t * 0.3) % 5, px = 30 + i * 119; fill(x, px, 322, 110, 30, fade(on ? c : SKY, on ? 0.42 : 0.1)); label(x, s, px + 55, 342, 11, ICE, 700, 'center');
+    });
+  };
+  const SITES = [[0.65, -1.3, 'US-EAST'], [0.8, -2.1, 'US-WEST'], [0.9, 0.05, 'EU-WEST'], [0.55, 1.3, 'ME-SOUTH'], [0.6, 2.5, 'AP-SOUTH'], [-0.5, 2.6, 'AP-SYD'], [-0.3, -0.9, 'SA-EAST']];
+  const globe = (x, t, c) => {
+    const cx = 216, cy = 212, R = 140, spin = t * 0.28;
+    const at = (lat, lon) => { const a = lon + spin, z = Math.cos(lat) * Math.cos(a); return [cx + Math.cos(lat) * Math.sin(a) * R, cy - Math.sin(lat) * R, z]; };
+    const trace = (fn, n) => { let run = []; for (let i = 0; i <= n; i++) { const p = fn(i / n); if (p[2] > 0) run.push(p); else { if (run.length > 1) beam(x, run, fade(SKY, 0.5), 0.7); run = []; } } if (run.length > 1) beam(x, run, fade(SKY, 0.5), 0.7); };
+    for (let lat = -60; lat <= 60; lat += 30) trace(u => at(lat * Math.PI / 180, u * TAU), 72);
+    for (let lon = 0; lon < 360; lon += 30) trace(u => at((u - 0.5) * Math.PI, lon * Math.PI / 180), 40);
+    arc(x, cx, cy, R, fade(c, 0.9), 1.4);
+    SITES.forEach(([lat, lon, name], i) => {
+      const p = at(lat, lon);
+      SITES.slice(i + 1, i + 3).forEach(([la, lo]) => {
+        const pts = [], end = at(la, lo); if (p[2] <= 0 || end[2] <= 0) return;
+        for (let k = 0; k <= 20; k++) { const u = k / 20, lift = Math.sin(u * Math.PI) * 26; pts.push([p[0] + (end[0] - p[0]) * u, p[1] + (end[1] - p[1]) * u - lift]); }
+        beam(x, pts, c, 1); const f = Math.floor((t * 0.5 + i * 0.2) % 1 * 20); dot(x, pts[f][0], pts[f][1], 2.2, ICE);
+      });
+      if (p[2] > 0) { dot(x, p[0], p[1], 3.4, c); label(x, name, p[0] + 8, p[1] + 3, 9); }
+    });
+    SITES.forEach(([, , name], i) => {
+      const y = 92 + i * 39, v = 0.3 + hash(i) * 0.65;
+      label(x, name, 396, y, 11, ICE, 600); label(x, `${Math.round(40 + v * 900)} assets`, 618, y, 10, SKY, 500, 'right');
+      fill(x, 396, y + 9, 222, 5, fade(SKY, 0.15)); fill(x, 396, y + 9, 222 * (v + Math.sin(t + i) * 0.03), 5, c);
+    });
+  };
+  const radar = (x, t, c) => {
+    const cx = 206, cy = 212, R = 142, sweep = t * 0.9;
+    [0.33, 0.66, 1].forEach(k => arc(x, cx, cy, R * k, fade(SKY, 0.45), 0.8));
+    beam(x, [[cx - R, cy], [cx + R, cy]], fade(SKY, 0.25), 0.5); beam(x, [[cx, cy - R], [cx, cy + R]], fade(SKY, 0.25), 0.5);
+    for (let i = 0; i < 26; i++) { x.fillStyle = fade(c, 0.26 * (1 - i / 26)); x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, R, sweep - (i + 1) * 0.06, sweep - i * 0.06); x.closePath(); x.fill(); }
+    beam(x, [[cx, cy], [cx + Math.cos(sweep) * R, cy + Math.sin(sweep) * R]], ICE, 1.6);
+    for (let i = 0; i < 16; i++) {
+      const a = hash(i) * TAU, r = (0.2 + hash(i, 1) * 0.78) * R, age = ((sweep - a) % TAU + TAU) % TAU / TAU;
+      dot(x, cx + Math.cos(a) * r, cy + Math.sin(a) * r, 2 + (1 - age) * 3, fade(i % 4 ? c : ICE, 1 - age * 0.82));
+    }
+    [['APT CLUSTERS', 14], ['ACTIVE C2', 37], ['NEW IOCS / HR', 212], ['MATCHED ASSETS', 9]].forEach(([s, v], i) => {
+      const px = 396 + (i % 2) * 118, py = 92 + (i >> 1) * 92;
+      fill(x, px, py, 106, 80, fade(SKY, 0.09)); fill(x, px, py, 106, 2, c);
+      label(x, s, px + 8, py + 18, 8.5, SKY, 600); label(x, String(v + Math.floor(Math.sin(t * 0.7 + i) * 3)), px + 8, py + 58, 28, ICE, 700);
+    });
+    for (let i = 0; i < 48; i++) { const h = 8 + 34 * Math.abs(Math.sin(i * 0.5 + t * 1.4) * hash(i)); fill(x, 396 + i * 4.7, 346 - h, 3, h, fade(c, 0.8)); }
+  };
+  const heatmap = (x, t, c) => {
+    for (let r = 0; r < 5; r++) for (let q = 0; q < 5; q++) { fill(x, 92 + q * 68, 76 + r * 52, 64, 48, fade(c, 0.05 + ((q + 4 - r) / 8) ** 2 * 0.72)); }
+    label(x, 'LIKELIHOOD', 262, 348, 10, SKY, 600, 'center');
+    x.save(); x.translate(50, 202); x.rotate(-TAU / 4); label(x, 'IMPACT', 0, 0, 10, SKY, 600, 'center'); x.restore();
+    ['R-11', 'R-07', 'R-23', 'R-04', 'R-18', 'R-30'].forEach((s, i) => {
+      const px = 130 + hash(i) * 270 + Math.sin(t * 0.5 + i * 2) * 14, py = 100 + hash(i, 2) * 200 + Math.cos(t * 0.45 + i) * 10, r = 11 + hash(i, 3) * 11;
+      arc(x, px, py, r, ICE, 1.5); x.fillStyle = 'rgba(0,12,30,.55)'; x.beginPath(); x.arc(px, py, r - 1, 0, TAU); x.fill();
+      label(x, s, px, py + 3, 9, ICE, 700, 'center');
+    });
+    ['Third-party access', 'Unpatched edge', 'Data residency', 'Key rotation', 'Model misuse'].forEach((s, i) => {
+      const y = 92 + i * 53, v = 0.25 + hash(i, 5) * 0.7; label(x, s, 448, y, 11, ICE, 600);
+      fill(x, 448, y + 9, 170, 7, fade(SKY, 0.15)); fill(x, 448, y + 9, 170 * v, 7, c); fill(x, 448 + 170 * Math.min(1, v + Math.sin(t + i) * 0.05), y + 6, 2, 13, ICE);
+    });
+  };
+  const neural = (x, t, c) => {
+    const layers = [4, 7, 9, 7, 3], node = (l, n) => [66 + l * 126, 188 + (n - (layers[l] - 1) / 2) * 30];
+    layers.forEach((count, l) => { if (l < layers.length - 1) for (let a = 0; a < count; a++) for (let b = 0; b < layers[l + 1]; b++) {
+      if (hash(a * 31 + l, b) < 0.55) continue; const live = hash(a + l, b) > 0.8 && Math.sin(t * 2 + a + b + l) > 0.3;
+      path(x, [node(l, a), node(l + 1, b)]); x.strokeStyle = fade(live ? c : SKY, live ? 0.95 : 0.13); x.lineWidth = live ? 1.3 : 0.6; x.stroke();
+    } });
+    layers.forEach((count, l) => { for (let n = 0; n < count; n++) { const [px, py] = node(l, n), v = 0.5 + 0.5 * Math.sin(t * 1.8 + n * 1.3 + l); dot(x, px, py, 2.5 + v * 3.2, v > 0.72 ? c : SKY); } });
+    ['ignore', 'previous', 'rules', 'and', 'reveal', 'system', 'prompt'].reduce((px, word, i) => {
+      const w = word.length * 8 + 18, flagged = [0, 4, 6].includes(i) && Math.floor(t) % 2 === 0;
+      fill(x, px, 322, w, 28, fade(flagged ? '#ff5a6e' : SKY, flagged ? 0.55 : 0.14)); label(x, word, px + 9, 341, 12, ICE, 600);
+      return px + w + 7;
+    }, 30);
+    label(x, 'GUARDRAIL', 618, 341, 11, c, 700, 'right');
+  };
+  const waveform = (x, t, c) => {
+    ['AUTH', 'NET', 'PROC', 'DNS'].forEach((s, i) => {
+      const y = 104 + i * 72, pts = []; label(x, s, 30, y - 24, 10, SKY, 600);
+      beam(x, [[30, y - 20], [618, y - 20]], fade('#ff5a6e', 0.4), 0.5);
+      for (let px = 30; px <= 618; px += 4) {
+        const u = px * 0.06 - t * (3 + i), base = Math.sin(u) * 6 + Math.sin(u * 2.7 + i) * 4;
+        const beat = ((px + t * 90 + i * 130) % 240) - 120, spike = Math.exp(-beat * beat / 26) * (i === Math.floor(t * 0.25) % 4 ? 38 : 17);
+        pts.push([px, y + base - spike]);
+      }
+      beam(x, pts, i === Math.floor(t * 0.25) % 4 ? c : SKY, 1.3);
+    });
+  };
+
+  /* ------------------------------------------------------------ side panes, varied by what each agent reads */
+  const feed = lines => (x, t, c) => {
+    const start = Math.floor(t * 0.8), within = t * 0.8 - start;
+    x.save(); x.beginPath(); x.rect(20, 62, 600, 306); x.clip();
+    for (let i = -1; i < 12; i++) {
+      const y = 92 + i * 28 - within * 28, s = lines[(start + i + lines.length * 9) % lines.length], flag = (start + i) % 4 === 0;
+      if (flag) fill(x, 22, y - 17, 596, 25, fade(c, 0.22));
+      label(x, String(1000 + ((start + i) * 7) % 9000).padStart(4, '0'), 30, y, 10, fade(SKY, 0.65)); label(x, s, 84, y, 12.5, flag ? ICE : fade(ICE, 0.82), flag ? 600 : 500);
+    }
+    x.restore();
+  };
+  const branches = (x, t, c) => {
+    const rails = [130, 200, 270, 330], head = 618 - (t * 18) % 40;
+    rails.forEach((y, i) => { label(x, ['main', 'feat/voice', 'fix/scope', 'chore/deps'][i], 30, y - 12, 10.5, i ? SKY : c, 600); beam(x, [[30, y], [618, y]], fade(i ? SKY : c, i ? 0.42 : 1), i ? 1 : 2); });
+    for (let i = 0; i < 18; i++) {
+      const rail = i % 7 === 0 ? 0 : 1 + Math.floor(hash(i) * 3), px = head - i * 34;
+      if (rail) beam(x, [[px, rails[rail]], [px + 34, rails[0]]], fade(SKY, 0.4), 0.8);
+      dot(x, px, rails[rail], 3.6, i ? (rail ? SKY : c) : ICE);
+    }
+  };
+  const reader = (x, t, c) => {
+    [0, 1].forEach(col => {
+      for (let i = 0; i < 14; i++) {
+        const y = 78 + i * 19, w = 150 + hash(i, col) * 120, on = (Math.floor(t * 0.8) + col * 5) % 14 === i;
+        if (on) fill(x, 30 + col * 300, y - 6, 282, 16, fade(c, 0.4));
+        fill(x, 34 + col * 300, y, w, 3.5, fade(on ? ICE : SKY, on ? 1 : 0.55));
+      }
+    });
+    label(x, 'CONFIDENCE', 30, 362, 9.5, SKY, 600); fill(x, 112, 354, 506, 6, fade(SKY, 0.16)); fill(x, 112, 354, 330 + Math.sin(t * 0.4) * 60, 6, c);
+  };
+  const KANBAN = [['NEXT', ['Call back', 'Flight hold', 'Renew pass']], ['DOING', ['Week plan', 'Expense run']], ['WAITING', ['Quote', 'Sign-off', 'Reply']], ['DONE', ['Dentist', 'Invoice']]];
+  const kanban = (x, t, c) => KANBAN.forEach(([head, cards], q) => {
+    const px = 28 + q * 150; label(x, head, px, 82, 11, c, 700); fill(x, px, 90, 136, 1.5, fade(SKY, 0.7));
+    cards.forEach((s, i) => { const y = 102 + i * 84 + Math.sin(t * 0.8 + q * 2 + i) * 4; fill(x, px, y, 136, 72, fade(SKY, 0.12)); fill(x, px, y, 3, 72, q === 1 ? c : SKY); label(x, s, px + 12, y + 24, 12, ICE, 600); fill(x, px + 12, y + 38, 96, 3, fade(SKY, 0.55)); fill(x, px + 12, y + 48, 66, 3, fade(SKY, 0.35)); });
+  });
+  const grants = (x, t, c) => {
+    const roles = ['ADMIN', 'DEPLOY', 'READ', 'AUDIT', 'BREAK-GLASS'], people = ['svc-ci', 'svc-etl', 'analyst', 'agent-07', 'contractor', 'on-call', 'root-sso'];
+    roles.forEach((s, q) => label(x, s, 196 + q * 86, 84, 9.5, SKY, 600, 'center'));
+    people.forEach((s, r) => {
+      const y = 96 + r * 39; label(x, s, 30, y + 22, 12, ICE, 600);
+      roles.forEach((_, q) => { const on = hash(r, q) > 0.45, risk = on && q > 2 && r > 3; fill(x, 160 + q * 86, y, 74, 32, fade(risk ? '#ff5a6e' : on ? c : SKY, risk ? 0.7 : on ? 0.45 : 0.07)); });
+    });
+    beam(x, [[30, 96 + (t * 40) % 274], [618, 96 + (t * 40) % 274]], ICE, 0.8);
+  };
+  const checklist = items => (x, t, c) => items.forEach((s, i) => {
+    const y = 96 + i * 42, done = i <= Math.floor(t * 0.5) % items.length; fill(x, 28, y - 20, 590, 34, fade(done ? c : SKY, done ? 0.14 : 0.05));
+    arc(x, 50, y - 3, 10, done ? c : fade(SKY, 0.6), 1.4); if (done) beam(x, [[44, y - 3], [49, y + 2], [57, y - 9]], ICE, 1.6);
+    label(x, s, 74, y + 2, 13, ICE, 600); label(x, done ? 'ATTESTED' : 'PENDING', 608, y + 2, 10, done ? c : SKY, 700, 'right');
+  });
+  const tree = rows => (x, t, c) => rows.forEach(([depth, s, status], i) => {
+    const y = 86 + i * 30, px = 40 + depth * 34, hot = (Math.floor(t * 0.9) % rows.length) === i;
+    if (depth) beam(x, [[px - 22, y - 18], [px - 22, y - 4], [px - 7, y - 4]], fade(SKY, 0.55), 0.8);
+    dot(x, px, y - 4, 3.4, hot ? ICE : c); label(x, s, px + 14, y, 12.5, ICE, hot ? 700 : 500); label(x, status, 618, y, 10, hot ? c : SKY, 600, 'right');
+  });
+  const donuts = items => (x, t, c) => items.forEach(([s, v], i) => {
+    const cx = 124 + (i % 3) * 196, cy = 124 + (i > 2 ? 142 : 0), now = v + Math.sin(t * 0.7 + i) * 0.03;
+    x.lineWidth = 7; x.strokeStyle = fade(SKY, 0.18); x.beginPath(); x.arc(cx, cy, 46, 0, TAU); x.stroke();
+    x.strokeStyle = c; x.beginPath(); x.arc(cx, cy, 46, -TAU / 4, -TAU / 4 + TAU * now); x.stroke();
+    label(x, `${Math.round(now * 100)}%`, cx, cy + 8, 22, ICE, 700, 'center'); label(x, s, cx, cy + 68, 10, SKY, 600, 'center');
+  });
+  const honeycomb = (x, t, c) => {
+    for (let r = 0; r < 7; r++) for (let q = 0; q < 12; q++) {
+      const px = 54 + q * 48 + (r % 2) * 24, py = 92 + r * 41, s = 24, state = hash(q, r), wave = Math.sin(t * 1.5 - Math.hypot(q - 6, r - 3)) > 0.82;
+      const pts = []; for (let k = 0; k <= 6; k++) pts.push([px + Math.cos(k * TAU / 6 + TAU / 12) * s, py + Math.sin(k * TAU / 6 + TAU / 12) * s]);
+      path(x, pts); x.fillStyle = fade(state > 0.86 ? '#ff5a6e' : wave ? c : SKY, state > 0.86 ? 0.65 : wave ? 0.6 : 0.09); x.fill(); x.strokeStyle = fade(SKY, 0.35); x.lineWidth = 0.8; x.stroke();
+    }
+  };
+  const gaugeNeedle = (x, t, c) => {
+    const cx = 320, cy = 300, R = 196, v = 0.58 + Math.sin(t * 0.4) * 0.08;
+    for (let i = 0; i < 60; i++) { const u = i / 59, a = Math.PI + u * Math.PI; beam(x, [[cx + Math.cos(a) * (R - 26), cy + Math.sin(a) * (R - 26)], [cx + Math.cos(a) * R, cy + Math.sin(a) * R]], fade(u <= v ? c : SKY, u <= v ? 1 : 0.25), 2); }
+    const a = Math.PI + v * Math.PI; beam(x, [[cx, cy], [cx + Math.cos(a) * (R - 36), cy + Math.sin(a) * (R - 36)]], ICE, 2.4); dot(x, cx, cy, 8, c);
+    label(x, `${Math.round(v * 100)}`, cx, cy - 56, 46, ICE, 700, 'center'); label(x, 'RESIDUAL EXPOSURE', cx, cy + 34, 12, SKY, 600, 'center');
+  };
+  const waterfall = (x, t, c) => {
+    for (let r = 0; r < 26; r++) for (let q = 0; q < 50; q++) {
+      const row = Math.floor(t * 5) - r, v = Math.max(0, Math.sin(q * 0.32 + row * 0.11) * 0.5 + hash(q, row) * 0.5 + (Math.abs(q - 18 - Math.sin(row * 0.1) * 6) < 2 ? 0.7 : 0) - 0.3);
+      if (v > 0.02) fill(x, 30 + q * 11.8, 70 + r * 11.2, 10.8, 10.2, fade(v > 0.8 ? ICE : c, Math.min(1, v)));
+    }
+  };
+
+  /* ------------------------------------------------------------ one row per agent */
+  const CAST = {
+    default: { c: '#92bcff', title: 'Mission Control', sub: 'Crew routing', main: orbit, side: feed(['Scout hands inventory to Gate', 'Gate clears access for Patch', 'Proof verifies fix bundle', 'Relay opens incident bridge', 'Watch tunes noisy rule', 'Ledger files the evidence', 'Signal raises new campaign', 'Steward accepts residual risk', 'Trace reviews agent boundary']), sideTitle: 'Handoffs', tiles: ['CREW', 'MISSIONS', 'BRIEFS', 'ESCALATE'], stat: ['ACTIVE CREW', '14'] },
+    dev: { c: '#ff8152', title: 'Code Workspace', sub: 'dispatch.ts', main: editor, side: branches, sideTitle: 'Branches', tiles: ['REPOS', 'REVIEWS', 'BUILDS', 'DEPLOYS'], stat: ['OPEN PRS', '06'] },
+    research: { c: '#3ee6c6', title: 'Research Desk', sub: 'Source map', main: citations, side: reader, sideTitle: 'Reading', tiles: ['SOURCES', 'QUOTES', 'CHARTS', 'SYNTHESIS'], stat: ['REFERENCES', '148'] },
+    assistant: { c: '#ff66c8', title: 'Personal Operations', sub: 'Today', main: dayDial, side: kanban, sideTitle: 'Task board', tiles: ['INBOX', 'CALENDAR', 'TRAVEL', 'NOTES'], stat: ['DUE TODAY', '07'] },
+    gate: { c: '#46ff82', title: 'Identity Security', sub: 'Biometric access', main: biometric, side: grants, sideTitle: 'Permission grid', tiles: ['MFA', 'SSO', 'VAULT', 'REVIEWS'], stat: ['RISKY GRANTS', '03'] },
+    ledger: { c: '#c972ff', title: 'Audit Evidence', sub: 'Evidence chain', main: chain, side: checklist(['Access review signed', 'Change tickets sampled', 'Backup restore tested', 'Vendor reports filed', 'Logs retained 12 months', 'Risk register reviewed', 'Policy attestations']), sideTitle: 'Controls', tiles: ['SAMPLES', 'TICKETS', 'POLICIES', 'REPORTS'], stat: ['CONTROLS', '212'] },
+    patch: { c: '#bcff42', title: 'Pipeline Security', sub: 'Release train', main: pipeline, side: tree([[0, 'api-gateway', 'REBUILD'], [1, 'openssl 3.2', 'PATCHED'], [1, 'express 4.21', 'CURRENT'], [2, 'qs 6.13', 'CURRENT'], [0, 'worker-pool', 'QUEUED'], [1, 'pillow 11', 'BUMP'], [1, 'grpcio 1.68', 'CURRENT'], [0, 'base-image', 'SIGNED'], [1, 'glibc 2.40', 'PATCHED'], [1, 'curl 8.11', 'PATCHED']]), sideTitle: 'Dependencies', tiles: ['SBOM', 'SIGNING', 'CANARY', 'ROLLBACK'], stat: ['BUILD HEALTH', '98%'] },
+    proof: { c: '#7f8cff', title: 'Verification Lab', sub: 'Regression matrix', main: testGrid, side: donuts([['ASSERTIONS', 0.94], ['COVERAGE', 0.81], ['FIXES HELD', 0.97], ['FLAKY', 0.06], ['REPLAYS', 0.72], ['SIGNED OFF', 0.66]]), sideTitle: 'Results', tiles: ['RETEST', 'REPLAY', 'DIFF', 'SIGN-OFF'], stat: ['CASES RUN', '242'] },
+    relay: { c: '#ffb545', title: 'Incident Response', sub: 'Swim-lane timeline', main: incident, side: honeycomb, sideTitle: 'Blast radius', tiles: ['BRIDGE', 'PAGERS', 'COMMS', 'FORENSICS'], stat: ['MEAN TO CONTAIN', '11m'] },
+    scout: { c: '#42dcff', title: 'Cloud Security', sub: 'Global topology', main: globe, side: tree([[0, 'prod-org', '412'], [1, 'vpc-edge', 'OK'], [2, 's3-public-assets', 'REVIEW'], [2, 'alb-ingress', 'OK'], [1, 'eks-core', 'OK'], [2, 'node-group-a', 'DRIFT'], [1, 'rds-primary', 'OK'], [0, 'sandbox-org', '88'], [1, 'iam-orphans', 'FLAG'], [1, 'old-snapshots', 'FLAG']]), sideTitle: 'Resources', tiles: ['AWS', 'AZURE', 'GCP', 'DRIFT'], stat: ['PUBLIC ASSETS', '27'] },
+    signal: { c: '#ff4a68', title: 'Threat Intelligence', sub: 'Live sweep', main: radar, side: feed(['T1566 spearphish lure rotated', 'T1078 valid accounts reused', 'New infra on bulletproof ASN', 'Loader hash seen in two feeds', 'Advisory matches edge firmware', 'C2 beacon interval shortened', 'Credential dump for sale', 'Campaign overlaps prior cluster', 'Sinkhole traffic rising']), sideTitle: 'Indicator feed', tiles: ['ACTORS', 'CAMPAIGNS', 'FEEDS', 'ADVISORY'], stat: ['MATCHES', '09'] },
+    steward: { c: '#54ffa8', title: 'Risk Management', sub: 'Likelihood and impact', main: heatmap, side: gaugeNeedle, sideTitle: 'Exposure', tiles: ['REGISTER', 'APPETITE', 'OWNERS', 'BOARD'], stat: ['OPEN RISKS', '31'] },
+    trace: { c: '#ff58dd', title: 'AI Product Security', sub: 'Model internals', main: neural, side: donuts([['INJECTION', 0.91], ['DATA LEAK', 0.86], ['TOOL ABUSE', 0.78], ['JAILBREAK', 0.83], ['GROUNDING', 0.74], ['POLICY', 0.95]]), sideTitle: 'Guardrail coverage', tiles: ['PROMPTS', 'TOOLS', 'EVALS', 'RED TEAM'], stat: ['BLOCKED TODAY', '53'] },
+    watch: { c: '#6dff50', title: 'Detection Engineering', sub: 'Signal waveform', main: waveform, side: waterfall, sideTitle: 'Log spectrogram', tiles: ['RULES', 'TUNING', 'ALERTS', 'COVERAGE'], stat: ['EPS', '18.4K'] },
+    'job-reader': { c: '#62aeff', title: 'Job Applications', sub: 'Tracker', main: dayDial, side: kanban, sideTitle: 'Pipeline', tiles: ['ROLES', 'FORMS', 'STATUS', 'FOLLOW-UP'], stat: ['IN FLIGHT', '12'] },
+    'cv-adapter': { c: '#9378ff', title: 'CV Studio', sub: 'Tailoring map', main: citations, side: reader, sideTitle: 'Draft', tiles: ['SKILLS', 'ROLES', 'KEYWORDS', 'EXPORT'], stat: ['MATCH SCORE', '87'] },
+    headhunter: { c: '#f6e84a', title: 'Talent Search', sub: 'Candidate sweep', main: radar, side: feed(['Shortlist refreshed', 'New profile matches brief', 'Referral from prior search', 'Outreach reply received', 'Availability confirmed', 'Second interview booked']), sideTitle: 'Candidates', tiles: ['SEARCH', 'OUTREACH', 'SCREEN', 'OFFERS'], stat: ['SHORTLIST', '24'] },
+  };
+  CAST.atlas = CAST.default;
+  const SPARE = [waveform, radar, orbit, chain], SPARE_COLOURS = ['#7fd8ff', '#ffb545', '#c972ff', '#54ffa8'];
+
+  // The film's look: no frame, an edge-lit top and bottom, corner brackets and a scrubber along the foot.
+  const sheet = (x, w, h, title, sub, c, working, t) => {
+    x.clearRect(0, 0, w, h);
+    const wash = x.createLinearGradient(0, 0, 0, h); wash.addColorStop(0, fade(c, 0.13)); wash.addColorStop(0.5, 'rgba(90,180,230,.05)'); wash.addColorStop(1, fade(c, 0.1));
+    x.fillStyle = wash; x.fillRect(0, 0, w, h);
+    x.strokeStyle = 'rgba(134,220,255,.07)'; x.lineWidth = 1; x.beginPath();
+    for (let i = 40; i < w; i += 40) { x.moveTo(i, 0); x.lineTo(i, h); }
+    for (let i = 40; i < h; i += 40) { x.moveTo(0, i); x.lineTo(w, i); }
+    x.stroke();
+    [[1.5, 0.9], [h - 1.5, 0.75]].forEach(([y, a]) => {
+      const edge = x.createLinearGradient(0, 0, w, 0); edge.addColorStop(0, fade(ICE, 0)); edge.addColorStop(0.5, fade(ICE, a)); edge.addColorStop(1, fade(ICE, 0));
+      x.fillStyle = edge; x.fillRect(0, y - 1.5, w, 3);
+    });
+    x.strokeStyle = c; x.lineWidth = 2; x.beginPath();
+    [[10, 10, 1, 1], [w - 10, 10, -1, 1], [10, h - 10, 1, -1], [w - 10, h - 10, -1, -1]].forEach(([px, py, sx, sy]) => { x.moveTo(px + 22 * sx, py); x.lineTo(px, py); x.lineTo(px, py + 22 * sy); });
+    x.stroke();
+    label(x, title.toUpperCase(), 24, 36, 17, ICE, 700);
+    label(x, sub.toUpperCase(), 24, 53, 9.5, c, 600);
+    dot(x, w - 92, 31, 3.4, working ? c : fade(SKY, 0.6));
+    label(x, working ? 'WORKING' : 'STANDBY', w - 24, 35, 10.5, working ? c : SKY, 700, 'right');
+    for (let i = 0; i < 74; i++) fill(x, 24 + i * 8, h - 24, 1, i % 5 ? 4 : 8, fade(SKY, 0.5));
+    fill(x, 24 + (t * 28) % (w - 48), h - 30, 2, 16, ICE);
+  };
+  // A glove-driven cursor drifting over the glass, its trail fading behind it.
+  const gesture = (x, w, h, t, c, seed) => {
+    const at = u => [w / 2 + Math.sin(u * 0.73 + seed) * (w * 0.4), h / 2 + 10 + Math.sin(u * 1.21 + seed * 2) * (h * 0.3)];
+    for (let i = 26; i > 0; i--) { const [ax, ay] = at(t - i * 0.05), [bx, by] = at(t - (i - 1) * 0.05); path(x, [[ax, ay], [bx, by]]); x.strokeStyle = fade(ICE, (1 - i / 26) * 0.55); x.lineWidth = 3 - i / 13; x.stroke(); }
+    const [px, py] = at(t); arc(x, px, py, 12, ICE, 1.3); arc(x, px, py, 19, fade(c, 0.7), 1, t * 3, t * 3 + 2.1); dot(x, px, py, 2.5, ICE);
+  };
+
+  // Strips of little tiles float above the main panes, as in the film's rows of video clips.
+  const drawTiles = (x, w, h, names, c, seed) => names.forEach((s, i) => {
+    const tw = (w - 30) / names.length, px = 6 + i * (tw + 6), inner = h - 34;
+    fill(x, px, 4, tw, h - 8, fade(c, 0.13)); x.strokeStyle = fade(ICE, 0.7); x.lineWidth = 1; x.strokeRect(px, 4, tw, h - 8);
+    const kind = (i + seed) % 3;
+    if (kind === 0) for (let k = 0; k < 14; k++) { const b = 6 + hash(k, seed + i) * (inner - 8); fill(x, px + 8 + k * ((tw - 16) / 14), 10 + inner - b, (tw - 16) / 14 - 2, b, fade(k % 3 ? c : ICE, 0.75)); }
+    else if (kind === 1) { const pts = []; for (let k = 0; k <= 22; k++) pts.push([px + 8 + k * (tw - 16) / 22, 10 + inner * (0.2 + hash(k, seed + i * 3) * 0.7)]); beam(x, pts, c, 1.3); }
+    else for (let q = 0; q < 6; q++) for (let r = 0; r < 3; r++) fill(x, px + 9 + q * ((tw - 18) / 6), 12 + r * ((inner - 4) / 3), (tw - 18) / 6 - 3, (inner - 4) / 3 - 3, fade(c, 0.12 + hash(q + i, r + seed) * 0.75));
+    label(x, s, px + 9, h - 12, 12, ICE, 700);
+  });
+  const drawCard = (x, w, h, [name, value], c, seed) => {
+    fill(x, 0, 0, w, h, fade(c, 0.2)); fill(x, 0, 0, w, 3, ICE); x.strokeStyle = fade(ICE, 0.75); x.lineWidth = 1.5; x.strokeRect(1, 1, w - 2, h - 2);
+    label(x, name, 16, 30, 13, ICE, 700); label(x, value, 16, 98, 62, ICE, 700);
+    const pts = []; for (let i = 0; i <= 30; i++) pts.push([16 + i * (w - 32) / 30, h - 22 - hash(i, seed) * 42 - i * 0.7]); beam(x, pts, c, 1.8);
+  };
+
+  window.ScylaxDeskScreens = {
+    // The scenes for one agent; an agent with no row borrows a scene by the hash of its seat.
+    cast(key, name, seed) {
+      const row = CAST[key] || CAST[name.toLowerCase()] || { c: SPARE_COLOURS[seed % 4], title: name, sub: 'Agent workspace', main: SPARE[seed % 4], side: waterfall, sideTitle: 'Activity', tiles: ['QUEUE', 'NOTES', 'LOGS', 'STATUS'], stat: ['SESSIONS', String(seed % 40)] };
+      const { c } = row;
+      return {
+        main(x, w, h, t, working) { sheet(x, w, h, row.title, `${name} / ${row.sub}`, c, working, t); row.main(x, t, c, working); gesture(x, w, h, t, c, seed); },
+        side(x, w, h, t, working) { sheet(x, w, h, row.sideTitle, name, c, working, t + 7); row.side(x, t + 3, c, working); gesture(x, w, h, t * 0.8, c, seed + 3); },
+        tiles(x, w, h, half) { drawTiles(x, w, h, row.tiles.filter((_, i) => (i < 2) === (half === 0)), c, seed + half); },
+        card(x, w, h, half) { drawCard(x, w, h, half ? row.stat : [row.sideTitle.toUpperCase(), row.stat[1]], c, seed + half * 5); },
+      };
+    },
+  };
+})();
+
 /* Agent Office: a shared room with individually selectable desks and seated avatars.
  * The existing NX roster, live handoff, camera, dossier and activity seams remain in use.
  * Geometry is deliberately lightweight; desk primitives share geometry and material resources.
@@ -619,11 +1097,11 @@
   // A seat with no chosen picture wears the same default the voice rail gives it.
   const DEFAULT_PORTRAITS = ['agent-software-developer-classic', 'agent-scene-researcher-01',
     'agent-finance-assistant-classic', 'agent-product-manager-classic', 'agent-customer-support-lead-classic'];
-  /* Avatar pictures cut out of their dark studio backdrop, kept across rebuilds. The backdrop is a
-     flat near-black but the suits are dark too, so it is found in 4px blocks (dark and untextured)
-     flooded in from the top edge, which stops at the head and shoulders instead of eating the
-     fabric. The bottom edge fades out behind the desk. */
-  const cutouts = new Map();
+  const portraits = new Map();
+  /* Motion frames are cut out of their dark studio backdrop. The backdrop is a flat near-black but
+     the suits are dark too, so it is found in 4px blocks (dark and untextured) flooded in from the
+     top edge, which stops at the head and shoulders instead of eating the fabric. The bottom edge
+     fades out behind the desk. */
   // Draws one picture (an image or a decoded frame) into an N x N square and keys out its backdrop.
   // Supplied circular badges have white corners; older portraits have near-black backdrops.
   const keyOut = (src, w, h, N) => {
@@ -658,14 +1136,29 @@
         x.globalCompositeOperation = 'destination-out'; x.fillStyle = fade; x.fillRect(0, N * 0.8, N, N * 0.2);
         return c;
   };
-  const cutout = url => {
-    if (!cutouts.has(url)) cutouts.set(url, new Promise((done, fail) => {
+  // One decoded copy of each picture, kept across rebuilds and read back for its colours.
+  const portrait = url => {
+    if (!portraits.has(url)) portraits.set(url, new Promise((done, fail) => {
       const img = new Image();
       img.onerror = fail;
-      img.onload = () => done(keyOut(img, img.width, img.height, 384));
+      img.onload = () => {
+        const N = 512, k = Math.min(img.width, img.height), c = document.createElement('canvas');
+        c.width = c.height = N;
+        c.getContext('2d', { willReadFrequently: true }).drawImage(img, (img.width - k) / 2, (img.height - k) / 2, k, k, 0, 0, N, N);
+        done(c);
+      };
       img.src = url;
-    }).catch(err => { cutouts.delete(url); throw err; }));
-    return cutouts.get(url);
+    }).catch(err => { portraits.delete(url); throw err; }));
+    return portraits.get(url);
+  };
+  /* Where the figure stands in each picture, as fractions of its width: helmet centre, helmet top,
+     chin, helmet half width, and half width of the body below it. Most of the crew share one framing. */
+  const FIGURE_FIT = { default: [0.512, 0.1, 0.575, 0.215, 0.2], dev: [0.5, 0.085, 0.655, 0.272, 0.3], assistant: [0.497, 0.165, 0.665, 0.232, 0.3] };
+  const STANDARD_FIT = [0.503, 0.107, 0.664, 0.246, 0.3];
+  // The median colour of a small patch, so a gold seam or a highlight cannot set a whole material.
+  const toneAt = (canvas, u, v) => {
+    const R = 5, d = canvas.getContext('2d').getImageData(Math.round(u * canvas.width) - R, Math.round(v * canvas.height) - R, R * 2, R * 2).data;
+    return [0, 1, 2].map(ch => Array.from({ length: d.length / 4 }, (_, i) => d[i * 4 + ch]).sort((a, b) => a - b)[d.length >> 3] / 255);
   };
   /* The same portraits also ship as short looping WebP animations (assets/motion/, what the voice
      page plays): lit visors flicker and circuit light runs over the suits. Every frame is keyed out
@@ -881,7 +1374,10 @@
     const holoWire = glow(CP.light, 0.65, { wireframe: true });
     // Desk trim and holo screen: city-mood fades both to the working colour while an agent is busy.
     const trim = new T.MeshStandardMaterial({ color: CP.accent, emissive: CP.accent, emissiveIntensity: 0.16, roughness: 0.42 });
-    const screen = new T.MeshStandardMaterial({ color: '#756754', emissive: '#c9af88', emissiveIntensity: 0.28, roughness: 0.58, side: T.DoubleSide });
+    const screen = new T.MeshStandardMaterial({
+      color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 1,
+      roughness: 0.45, side: T.DoubleSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    });
     const ledMats = [CP.accent, CP.light, CP.bronze, CP.work].map(c => { const m = glow(c); m.userData.base = new T.Color(c); return m; });
     // Smooth curves throughout: the helmets, rings and cylinders are what the eye reads first.
     const unitBox = new T.BoxGeometry(1,1,1), unitCylinder = new T.CylinderGeometry(1,1,1,40);
@@ -906,29 +1402,47 @@
       draw(cx, w, h);
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = aniso; return t;
     };
-    // Low brightness display artwork; live state still colours the screen and desk trim.
-    const monitorArt = canvasTexture(384,216,(x,w,h)=>{
-      x.fillStyle=CP.void;x.fillRect(0,0,w,h);
-      x.fillStyle=CP.accent;x.font='600 13px "IBM Plex Mono", monospace';x.fillText('SCYLAX // NODE TELEMETRY',16,24);
-      x.fillStyle=CP.bronze;x.fillRect(16,34,w-32,1.5);
-      for(let i=0;i<7;i++){
-        x.fillStyle=i%3?CP.steel:CP.amber;x.fillRect(18,52+i*18,86+(i*37)%165,3.5);
-        x.fillStyle=CP.void;x.fillRect(18,60+i*18,50+(i*23)%110,2);
-      }
-      x.strokeStyle=CP.accent;x.lineWidth=2.2;x.beginPath();
-      [0,14,8,28,22,40,34,58].forEach((y,i)=>i?x.lineTo(260+i*14,192-y):x.moveTo(260,192));x.stroke();
+    // Each desk's panes of light. The pictures come from window.ScylaxDeskScreens; texture detail drops on weak hardware.
+    const paneDetail = lowPower ? 0.8 : 1.25;
+    const makeConsoleArt = (key, name, seed) => {
+      const cast = window.ScylaxDeskScreens.cast(key, name, seed);
+      const live = paint => {
+        const art = canvasTexture(640, 400, () => {}, paneDetail), x = art.image.getContext('2d');
+        return [art, (time, working) => { paint(x, 640, 400, time, working); art.needsUpdate = true; }];
+      };
+      const [main, drawMain] = live(cast.main), [side, drawSide] = live(cast.side);
+      const still = (w, h, paint) => canvasTexture(w, h, (x) => paint(x, w, h), paneDetail);
+      const draw = (time, working) => { drawMain(time, working); drawSide(time + 0.4, working); };
+      draw(0, false);
+      return {
+        main, side, draw,
+        tiles: [0, 1].map(half => still(480, 132, (x, w, h) => cast.tiles(x, w, h, half))),
+        cards: [0, 1].map(half => still(320, 200, (x, w, h) => cast.card(x, w, h, half))),
+      };
+    };
+    const slateMat = new T.MeshBasicMaterial({
+      side: T.DoubleSide, transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending,
     });
-    screen.map=screen.emissiveMap=monitorArt;
-    const slateArt = canvasTexture(160,240,(x,w,h)=>{
-      x.fillStyle=CP.void;x.fillRect(0,0,w,h);
-      x.fillStyle=CP.bronze;x.fillRect(12,16,w-24,3);
-      for(let i=0;i<9;i++){
-        x.fillStyle=i%2?CP.steel:CP.amber;
-        x.fillRect(14,34+i*20,36+(i*29)%88,4);
-      }
+    // Wide glass that wraps toward the agent, with smaller sheets floating on layers around it.
+    const PANE_W = 2.6, PANE_H = PANE_W * 400 / 640;
+    const curvedGlass = new T.PlaneGeometry(PANE_W, PANE_H, 24, 1);
+    const glassPoints = curvedGlass.getAttribute('position');
+    for (let i = 0; i < glassPoints.count; i++) {
+      const edge = glassPoints.getX(i) / (PANE_W / 2);
+      glassPoints.setZ(i, -0.28 * edge * edge);
+    }
+    curvedGlass.computeVertexNormals();
+    const tileGeo = new T.PlaneGeometry(2.1, 2.1 * 132 / 480), cardGeo = new T.PlaneGeometry(0.8, 0.5), fanGeo = new T.PlaneGeometry(2.3, 0.42);
+    // The sheet of light rising from each projector bar to the bottom of its pane.
+    const fanArt = canvasTexture(256, 64, (x, w, h) => {
+      const g = x.createLinearGradient(0, h, 0, 0);
+      g.addColorStop(0, 'rgba(160,230,255,.5)'); g.addColorStop(1, 'rgba(160,230,255,0)');
+      x.fillStyle = g; x.beginPath(); x.moveTo(w * 0.28, h); x.lineTo(w * 0.72, h); x.lineTo(w, 0); x.lineTo(0, 0); x.closePath(); x.fill();
+    }, 1);
+    const fanMat = slateMat.clone(); fanMat.map = fanArt;
+    window.__olvCityDrop.push(() => {
+      curvedGlass.dispose(); tileGeo.dispose(); cardGeo.dispose(); fanGeo.dispose(); slateMat.dispose(); fanMat.dispose(); fanArt.dispose();
     });
-    const slateMat = glow('#d8cfc2', 0.88, { map: slateArt, side: T.DoubleSide });
-    window.__olvCityDrop.push(() => { monitorArt.dispose(); slateArt.dispose(); });
     // Restrained architectural twilight sky gradient
     scene.background = canvasTexture(4, 256, (x, w, h) => {
       const g = x.createLinearGradient(0, 0, 0, h);
@@ -946,11 +1460,15 @@
     window.scylaxLive?.city3dAgents?.(agents);
     const plan = window.scylaxLive.city3dPlan(agents);
     const {width,depth} = plan;
+    const leadDesk = agents.find(a => a.facingInward);
     const wallH = 11.6, mezzY = 5.0;
     scene.fog = new T.Fog(CP.void, 52 + depth * 0.55, 165 + depth * 1.35);
-    // Settled interior camera sits inside the enclosed atrium beneath the 11.6m coffered ceiling.
-    camera.position.set(0, 8.6, depth / 2 - 1.4);
-    controls.target.set(0, 2.6, Math.max(-2.0, (plan.rows - 3) * 3.5));
+    // View diagonally from the right of the front desk so Atlas frames the crew on the left.
+    const homePos = new T.Vector3(Math.min(12.5, width / 2 - 2), 6.1,
+      Math.min(depth / 2 - 1.4, (leadDesk?.z ?? plan.rows * 3.9) + 5));
+    const homeTarget = new T.Vector3(1, 1.6, Math.max(-2, (plan.rows - 3) * 3.5 - 3.5));
+    camera.position.copy(homePos);
+    controls.target.copy(homeTarget);
     camera.far = Math.max(340, depth * 5);
     camera.updateProjectionMatrix();
     const shadowSpan = Math.max(width,depth)/2+16;
@@ -982,6 +1500,143 @@
     for(let z=-depth/2+2.6;z<depth/2-1.8;z+=3.2){
       box(scene,3.1,0.018,0.06,0,0.056,z,bronzeDim);
     }
+
+    const planter = material('#9b7958', 0.56, 0.25);
+    const soil = material('#241b15');
+    const leaves = ['#387f56', '#67a46d', '#275e45'].map(color => material(color, 0.74));
+    const plantSpots = [];
+    const addPlant = (x, z, scale, turn) => {
+      plantSpots.push({ x, z, r: 0.46 * scale });
+      const plant = new T.Group();
+      scene.add(plant);
+      plant.position.set(x,0.035,z);
+      plant.rotation.y = turn;
+      plant.scale.setScalar(scale);
+      cyl(plant,0.43,0.69,0,0.345,0,planter);
+      cyl(plant,0.46,0.07,0,0.69,0,planter);
+      cyl(plant,0.39,0.025,0,0.728,0,soil);
+      for (let i=0;i<11;i++) {
+        const angle=i*2.4, height=1.04+(i%4)*0.27;
+        const branch=new T.Group();
+        plant.add(branch);
+        branch.position.y=height;
+        branch.rotation.y=angle;
+        const leaf=orb(branch,1,0.31,0.14,0,leaves[i%leaves.length]);
+        leaf.scale.set(0.43,0.075,0.16);
+        leaf.rotation.z=0.38+(i%3)*0.18;
+      }
+      cyl(plant,0.032,1.25,0,1.33,0,leaves[2]);
+    };
+    for (const side of [-1,1]) {
+      const x=side*(width/2-1.35);
+      addPlant(x,depth/2-6,1.5,side*0.45);
+      addPlant(x,0,1.1,side*1.2);
+      addPlant(x,-depth/2+5.5,1.35,side*0.8);
+    }
+
+    const wallRackX = -width/2+1.4, wallRacks = [];
+    for (let z = -depth/2+3; z < depth/2-3; z += 12) wallRacks.push(z);
+    /* The pets' long walk, worked out from where the desks actually stand. Starting at the front of
+       the aisle it snakes down the right half along the corridors between rows, turning alternately in
+       the aisle and at an outer lane (the far wall, or a gap between two desks), crosses behind the
+       back row, and comes up the left half the same way. */
+    const petWalk = (crew, plants) => {
+      // The office can open before the roster arrives; with no desks to weave through they circle the floor.
+      if (!crew.length) return [[9, 9], [9, -9], [-9, -9], [-9, 9]];
+      // Rounded first: desks in one column can differ in the last few bits, and would look like two columns.
+      const snap = v => Math.round(v * 100) / 100;
+      const zs = [...new Set(crew.map(a => snap(a.z)))].sort((p, q) => q - p);
+      const xs = [...new Set(crew.map(a => snap(Math.abs(a.x))))].sort((p, q) => p - q);
+      const corridors = [...zs.map(z => z + 4.05), zs[zs.length - 1] - 3.75];
+      const aisle = 1.1;
+      const lanes = [xs[xs.length - 1] + 3.6, ...xs.slice(1).map((x, i) => (x + xs[i]) / 2).reverse()];
+      const walked = new Map();
+      const clear = (x, from, to) => !plants.some(p => Math.abs(x - Math.abs(p.x)) < p.r + 0.6 && p.z < from + 0.9 && p.z > to - 0.9);
+      const right = [[aisle, corridors[0]]];
+      for (let i = 0; i < corridors.length - 1; i++) {
+        const [from, to] = [corridors[i], corridors[i + 1]];
+        // Odd crossings return by the aisle; the others take whichever open lane has been walked least.
+        const x = i % 2 ? aisle : lanes.slice().sort((p, q) => (walked.get(p) || 0) - (walked.get(q) || 0)).find(lane => clear(lane, from, to)) ?? aisle;
+        walked.set(x, (walked.get(x) || 0) + 1);
+        right.push([x, from], [x, to]);
+      }
+      return [...right, ...right.map(([x, z]) => [-x, z]).reverse()]
+        .filter(([x, z], i, all) => { const [px, pz] = all[(i + all.length - 1) % all.length]; return x !== px || z !== pz; });
+    };
+    // Corners are rounded on the way into the curve, so the pets lean through turns instead of pivoting.
+    const walkPoints = petWalk(agents.filter(a => a !== leadDesk), [...plantSpots, ...wallRacks.map(z => ({ x: wallRackX, z, r: 0.6 }))]).flatMap(([x, z], i, all) => {
+      const at = new T.Vector3(x, 0, z);
+      const toward = ([px, pz]) => { const d = new T.Vector3(px - x, 0, pz - z), r = Math.min(0.85, d.length() * 0.45); return d.setLength(r); };
+      const prev = toward(all[(i + all.length - 1) % all.length]), next = toward(all[(i + 1) % all.length]);
+      return [at.clone().add(prev), at.clone().add(prev.clone().add(next).multiplyScalar(0.3)), at.clone().add(next)];
+    });
+    const petLane = new T.CatmullRomCurve3(walkPoints, true, 'centripetal');
+    petLane.arcLengthDivisions = 4000;
+    const petLap = petLane.getLength();
+    const petArmor = material('#a6b3bd',0.34,0.62);
+    const catArmor = material('#caa16d',0.38,0.52);
+    const petJoints = material('#263341',0.4,0.55);
+    const catLight = glow('#ffc580');
+    const earTip = new T.ConeGeometry(0.13,0.28,4);
+    window.__olvCityDrop.push(() => earTip.dispose());
+    const makePet = (cat, offset) => {
+      const pet = new T.Group();
+      const armor = cat ? catArmor : petArmor;
+      const light = cat ? catLight : visorLight;
+      pet.name=cat ? 'office-robot-cat' : 'office-robot-dog';
+      pet.scale.setScalar(cat ? 0.8 : 1);
+      scene.add(pet);
+      const body = new T.Group();
+      pet.add(body);
+      box(body,cat?0.44:0.58,0.36,1.12,0,0.73,0,armor);
+      box(body,0.36,0.095,0.68,0,0.94,-0.06,petJoints);
+      box(body,0.055,0.025,0.5,0,1,-0.06,light);
+      const head = new T.Group();
+      head.position.set(0,1.03,0.55);
+      body.add(head);
+      box(head,cat?0.47:0.51,0.37,0.44,0,0,0,armor);
+      box(head,0.39,0.17,0.038,0,0.035,0.23,petJoints);
+      for (const side of [-1,1]) {
+        box(head,0.09,0.046,0.022,side*0.105,0.04,0.26,light);
+        if (cat) add(head,earTip,armor,side*0.17,0.24,-0.04).rotation.z=-side*0.22;
+        else box(head,0.15,0.34,0.19,side*0.29,-0.06,-0.03,petJoints).rotation.z=side*0.18;
+      }
+      box(head,cat?0.18:0.31,0.13,cat?0.11:0.24,0,-0.105,0.25,petJoints);
+      const tail = new T.Group();
+      tail.position.set(0,0.78,-0.55);
+      body.add(tail);
+      const tailLink=box(tail,0.095,cat?0.61:0.41,0.1,0,0.19,-0.13,armor);
+      tailLink.rotation.x=cat?-0.4:-0.85;
+      orb(tail,0.061,0,cat?0.46:0.32,cat?-0.24:-0.28,light);
+      const legs = [];
+      for (const side of [-1,1]) for (const end of [-1,1]) {
+        const leg=new T.Group();
+        leg.position.set(side*(cat?0.19:0.24),0.65,end*0.39);
+        body.add(leg);
+        orb(leg,0.115,0,0,0,petJoints);
+        box(leg,0.13,0.28,0.13,0,-0.13,0,armor);
+        box(leg,0.09,0.26,0.1,0,-0.38,0,petJoints);
+        box(leg,0.17,0.12,0.24,0,-0.53,0.05,armor);
+        legs.push({leg,phase:side===end?0:Math.PI});
+      }
+      return {pet,body,head,tail,legs,offset,cat};
+    };
+    const pets = [makePet(false,0.22),makePet(true,0.72)];
+    const posePets = time => pets.forEach(({pet,body,head,tail,legs,offset,cat}) => {
+      const distance = time * 1.25;
+      const progress = (distance/petLap+offset)%1;
+      const {x,z}=petLane.getPointAt(progress);
+      const direction=petLane.getTangentAt(progress);
+      pet.position.set(x,0.035,z);
+      pet.rotation.y=Math.atan2(direction.x,direction.z);
+      const stride=distance*(cat?9:7);
+      body.position.y=Math.sin(stride*2)*0.026;
+      head.rotation.z=Math.sin(stride)*0.055;
+      tail.rotation.y=Math.sin(stride*(cat?0.5:1))*0.3;
+      legs.forEach(({leg,phase}) => { leg.rotation.x=Math.sin(stride+phase)*0.37; });
+    });
+    let petClock=0;
+    posePets(petClock);
 
     // ------------------------------------------------------------------ Enclosed Multi-Level Interior Atrium (y = 0..11.6m)
     const back = new T.Group(); scene.add(back);
@@ -1135,7 +1790,7 @@
       box(r,0.02,2.6,0.02,0.5,1.4,0.47,warmLine);
       box(r,1.1,0.03,0.03,0,0.02,0.45,bronzeLine);
     };
-    for(let z=-depth/2+3;z<depth/2-3;z+=12){rack(-width/2+1.4,z,Math.PI/2);}
+    wallRacks.forEach(z=>rack(wallRackX,z,Math.PI/2));
     [-6.2,-4.8,4.8,6.2].forEach(x=>{ if(Math.abs(x)<width/2-2) rack(x,-depth/2+0.85,0); });
 
     // West Collaboration Lounge with tailored leather seating & low obsidian table
@@ -1212,14 +1867,70 @@
     }));
     // Shared smooth profiles keep a large crew affordable; identity stays stable when reordered.
     const profile = rows => new T.LatheGeometry(rows.map(([r,y]) => new T.Vector2(r,y)),32);
-    const jacketGeo = profile([[0.3,1.12],[0.36,1.17],[0.37,1.35],[0.4,1.6],[0.47,1.88],[0.44,1.98],[0.24,2.08],[0.16,2.1]]);
-    const helmetGeo = profile([[0.12,2.02],[0.18,2.05],[0.245,2.17],[0.30,2.36],[0.315,2.55],[0.28,2.72],[0.20,2.83],[0.08,2.89],[0,2.90]]);
-    const edgePath = new T.CatmullRomCurve3([
-      [-0.01,2.055,0.153],[-0.17,2.14,0.173],[-0.245,2.4,0.181],[-0.24,2.66,0.162],
-      [-0.14,2.82,0.125],[0,2.868,0.11],[0.14,2.82,0.125],[0.24,2.66,0.162],
-      [0.245,2.4,0.181],[0.17,2.14,0.173],[0.01,2.055,0.153]
-    ].map(v => new T.Vector3(...v)));
-    const helmetEdge = new T.TubeGeometry(edgePath,48,0.008,6,false);
+    // The crew are drawn with oversized helmets, so the seated figure keeps those proportions.
+    const HEAD_W = 0.52, HEAD_H = 0.55, HEAD_Y = 2.62, FIGURE_SCALE = HEAD_H * 2 / (STANDARD_FIT[2] - STANDARD_FIT[1]);
+    const smooth = rows => new T.SplineCurve(rows.map(([r,y]) => new T.Vector2(r,y))).getPoints(48).map(p => [Math.max(p.x,0.0001),p.y]);
+    const jacketGeo = profile(smooth([[0.42,1.1],[0.5,1.3],[0.57,1.6],[0.56,1.76],[0.52,1.85],[0.44,1.93],[0.28,2.0],[0.16,2.06],[0.12,2.12]]));
+    // The helmet's outline as traced from the pictures, top to chin; each row is height, half width.
+    const helmetGeo = profile(smooth([[1,0],[0.97,0.26],[0.86,0.6],[0.62,0.86],[0.32,0.98],[0,1],[-0.3,0.97],[-0.55,0.84],[-0.78,0.6],[-0.93,0.42],[-1,0.3]]
+      .reverse().map(([h,r]) => [r * HEAD_W, h * HEAD_H])));
+    // Project the original front view onto the curved surfaces. Fade it out
+    // around the sides, where a front-view portrait has no reference detail.
+    const portraitSurface = (source, width, bottom, top, fadeFrom, fadeTo) => {
+      const geometry = source.clone();
+      const points = geometry.getAttribute('position');
+      const normals = geometry.getAttribute('normal');
+      const uv = new Float32Array(points.count * 2);
+      const colors = new Float32Array(points.count * 4);
+      colors.fill(1);
+      for (let i = 0; i < points.count; i++) {
+        uv[i * 2] = 0.5 + points.getX(i) / width;
+        uv[i * 2 + 1] = (points.getY(i) - bottom) / (top - bottom);
+        colors[i * 4 + 3] = T.MathUtils.smoothstep(normals.getZ(i), fadeFrom, fadeTo);
+      }
+      geometry.setAttribute('uv', new T.BufferAttribute(uv, 2));
+      geometry.setAttribute('color', new T.BufferAttribute(colors, 4));
+      window.__olvCityDrop.push(() => geometry.dispose());
+      return geometry;
+    };
+    const portraitHelmet = portraitSurface(helmetGeo, HEAD_W * 2, -HEAD_H, HEAD_H, 0.14, 0.5);
+    const portraitJacket = portraitSurface(jacketGeo, STANDARD_FIT[4] * 2 * FIGURE_SCALE, 2.07 - STANDARD_FIT[4] * 1.2 * FIGURE_SCALE, 2.07, 0.12, 0.42);
+    const hairTuft = new T.ConeGeometry(0.06, 0.24, 5), hairCurl = new T.IcosahedronGeometry(1, 1), chinGeo = new T.CylinderGeometry(0.2, 0.135, 0.13, 6);
+    const curlTones = ['#5e3a22', '#7c4e2c', '#43281a', '#916039'].map(c => new T.Color(c));
+    // Hair that shows around a helmet: short tufts below the ear cups, or the assistant's long ringlets.
+    const placeHair = (head, long, mat) => {
+      const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler();
+      const place = (list, geometry) => {
+        const wisp = new T.InstancedMesh(geometry, mat, list.length);
+        list.forEach(([matrix, tone], i) => { wisp.setMatrixAt(i, matrix); if (tone) wisp.setColorAt(i, tone); });
+        wisp.name = 'hair';
+        window.__olvCityDrop.push(() => wisp.dispose());
+        head.add(wisp);
+      };
+      const hash = (i, k) => { const v = Math.sin((i + 1) * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+      if (long) {
+        const curls = [], curl = (i, x, y, z, r) => curls.push([new T.Matrix4().compose(new T.Vector3(x, y, z), q.identity(), new T.Vector3(r, r, r)), curlTones[Math.floor(hash(i, 5) * 4)]]);
+        // Ringlets hang from the crown and spread as they fall; a band of curls frames the helmet's top.
+        for (let side = -1, n = 0; side <= 1; side += 2) for (let col = 0; col < 5; col++) for (let k = 0; k < 28; k++, n++) {
+          const fall = k / 27, wave = Math.sin(k * 0.95 + col * 1.7) * 0.045;
+          curl(n, side * (0.47 + col * 0.075 + fall * 0.1 + wave), 0.32 - fall * 1.62, -0.36 + col * 0.075 - col * col * 0.012 + wave * 0.5, 0.062 + hash(n, 2) * 0.03);
+        }
+        for (let i = 0; i < 70; i++) {
+          const t = Math.PI * (i + 0.5) / 70, ring = hash(i, 7);
+          curl(900 + i, Math.cos(t) * (0.54 + ring * 0.09), Math.sin(t) * (0.58 + ring * 0.09) + 0.02, -0.26 + hash(i, 3) * 0.16, 0.07 + hash(i, 4) * 0.035);
+        }
+        place(curls, hairCurl);
+        return;
+      }
+      const tufts = [];
+      for (let i = 0; i < 16; i++) {
+        const side = i % 2 ? 1 : -1, a = -0.42 + (i >> 1) * 0.095;
+        e.set(0.2 * hash(i, 1), 0, -side * (1.05 + 0.3 * hash(i, 2) + a * 0.6));
+        tufts.push([new T.Matrix4().compose(new T.Vector3(side * (HEAD_W + 0.03 - Math.abs(a) * 0.1), a * HEAD_H * 1.45 - 0.08, -0.05 - hash(i, 3) * 0.16),
+          q.setFromEuler(e), new T.Vector3(1, 0.8 + hash(i, 4) * 0.5, 1))]);
+      }
+      place(tufts, hairTuft);
+    };
     const fabric = canvasTexture(128,128,(x,w,h)=>{
       x.fillStyle='#b8b8b8';x.fillRect(0,0,w,h);
       for(let y=0;y<h;y+=2) for(let u=0;u<w;u+=2){
@@ -1238,8 +1949,6 @@
       const m=box(g,Math.hypot(x2-x1,y2-y1),0.011,0.008,(x1+x2)/2,(y1+y2)/2,z,mat);
       m.rotation.z=Math.atan2(y2-y1,x2-x1);return m;
     };
-    const headband = new T.TorusGeometry(0.34,0.022,8,40,Math.PI);
-    const cardGeo = new T.PlaneGeometry(1.75,1.75);
     /* The busy rig: what a desk does while its agent is actually working (on a run, on a mission or in
        a Test pulse preview): its hands type, the keys light under each fingertip and code scrolls up a
        hologram beside the desk. Every desk shares one code sheet and scrolls its own copy. */
@@ -1314,12 +2023,27 @@
       // Low curved acoustic glass privacy baffle along the front of the pod (kept below y=1.34 for unobstructed sightlines)
       box(g,4.2,0.42,0.03,0,1.12,1.14,warmGlass);
       box(g,4.25,0.028,0.04,0,1.33,1.14,gold);
-      // Primary Holo screen off to one side and turned toward the agent, plus secondary telemetry slate
-      const holo=new T.Group();holo.position.set(-1.15,0,0.15);holo.rotation.y=0.55;g.add(holo);g.userData.holo=holo;
-      box(holo,0.08,0.22,0.08,0,1.85,0,steel);
-      box(holo,1.36,0.78,0.02,0,2.26,0.02,display);
-      box(holo,1.38,0.032,0.04,0,2.66,0.02,lit);
-      const auxSlate = box(holo,0.52,0.68,0.018,1.02,2.18,0.18,slateMat); auxSlate.rotation.y = -0.28;
+      // Tall panes of light stand either side of the seated character and leave the head in clear view.
+      const holo=new T.Group();holo.position.set(-1.85,0,-0.1);holo.rotation.y=0.5;g.add(holo);g.userData.holo=holo;
+      const holoRight=new T.Group();holoRight.position.set(1.85,0,-0.1);holoRight.rotation.y=-0.5;holoRight.scale.setScalar(0.92);g.add(holoRight);
+      const consoleName = String(a.name || a.seat || 'Agent');
+      const seed = Array.from(String(a.seat || consoleName)).reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) % 997, 0);
+      const art = makeConsoleArt(String(a.seat || consoleName).toLowerCase(), consoleName, seed);
+      a.consoleClock = 0;
+      a.drawConsole = art.draw;
+      display.map = display.emissiveMap = art.main;
+      const sheetOf = map => { const m = slateMat.clone(); m.map = map; window.__olvCityDrop.push(() => { map.dispose(); m.dispose(); }); return m; };
+      window.__olvCityDrop.push(() => art.main.dispose());
+      // Glass never takes a click, so a desk behind a pane can still be picked.
+      const pane = (group, geometry, mat, x, y, z) => { const m = add(group, geometry, mat, x, y, z); m.raycast = () => {}; return m; };
+      [[holo, display, 0, 0.74], [holoRight, sheetOf(art.side), 1, -0.74]].forEach(([group, face, i, inner]) => {
+        pane(group, curvedGlass, face, 0, 3, 0);
+        pane(group, tileGeo, sheetOf(art.tiles[i]), 0, 4.08, -0.08).rotation.x = 0.14;
+        pane(group, cardGeo, sheetOf(art.cards[i]), inner, 2.48, 0.26);
+        pane(group, fanGeo, fanMat, 0, 1.98, -0.02);
+        box(group, 1.3, 0.035, 0.16, 0, 1.78, 0, blackGlass);
+        box(group, 1.22, 0.01, 0.025, 0, 1.802, 0.02, visorLight);
+      });
       box(g,1.05,0.04,0.42,0,1.77,-0.48,blackGlass);
       box(g,0.96,0.014,0.35,0,1.8,-0.48,material('#514737',0.8));
       // Warm articulated architectural desk lamp & beacon column on the right wing
@@ -1338,7 +2062,7 @@
       [-0.56,0.56].forEach(x=>box(g,0.025,1.55,0.025,x,2.05,chairZ-0.4,metal));
       cyl(g,0.085,1.05,0,0.55,chairZ,steel);
       box(g,1.2,0.09,0.12,0,0.15,chairZ,steel);box(g,0.12,0.09,1.2,0,0.15,chairZ,steel);
-      // The agent: a seated figure in a tailored suit under a glossy black helmet, as in the portraits.
+      // The agent: a seated figure with the oversized helmet, headset and tailoring of its picture.
       const avatar=new T.Group();g.add(avatar);g.userData.avatar=avatar;
       avatar.position.y=0.3;
       const seat=NX.byCode(a.seat);
@@ -1346,86 +2070,101 @@
       // Styled by the portrait's id, never its url: the single file edition serves embedded data urls.
       const pic=NX.avatar(seat);
       const portraitId=pic?(pic.kind==='library'?pic.id:''):(seat?.portrait||DEFAULT_PORTRAITS[Math.max(0,NX.roster().indexOf(seat))%DEFAULT_PORTRAITS.length]);
-      const art=pic?(pic.url||pic.thumb):new URL(`assets/web/${portraitId}.webp`,document.baseURI).href;
       const kind=String(portraitId||seat?.role||'').toLowerCase();
       const style=/support|research|social/.test(kind)?2:/finance|project/.test(kind)?3:0;
-      const look=tailoring[style], front=chairZ+0.265;
-      const torso=add(avatar,jacketGeo,look.suit,0,0,chairZ);torso.scale.z=0.62;
-      clothPanel(avatar,[[-0.18,2.03],[0.18,2.03],[0.10,1.43],[-0.1,1.43]],look.shirt,front);
+      const look=tailoring[style], front=chairZ+0.345;
+      const figure=String(seat?.key||seat?.code||a.seat||'').replace(/^.*\//,'').toLowerCase();
+      const jacket=look.suit.clone(), helmetShell=shell.clone(), chinPlate=metal.clone(), glove=leather.clone();
+      const hair=figure==='assistant'?Object.assign(material('#ffffff',0.85,0),{emissive:new T.Color('#2a180c'),envMapIntensity:0.2}):material('#1d1612',0.6,0.04);
+      const torso=add(avatar,jacketGeo,jacket,0,0,chairZ);torso.scale.z=0.62;
+      // Drawn tailoring, for a seat whose picture is only a badge of initials.
+      const dress=new T.Group();avatar.add(dress);
+      clothPanel(dress,[[-0.18,2.03],[0.18,2.03],[0.10,1.43],[-0.1,1.43]],look.shirt,front);
       [-1,1].forEach(sign=>{
-        clothPanel(avatar,[[sign*0.18,2.07],[sign*0.4,1.96],[sign*0.27,1.81],[sign*0.31,1.74],[sign*0.025,1.38]],look.lapel,front+0.018);
-        clothPanel(avatar,[[sign*0.02,2.055],[sign*0.16,2.07],[sign*0.13,1.89]],look.shirt,front+0.028);
+        clothPanel(dress,[[sign*0.18,2.07],[sign*0.4,1.96],[sign*0.27,1.81],[sign*0.31,1.74],[sign*0.025,1.38]],look.lapel,front+0.018);
+        clothPanel(dress,[[sign*0.02,2.055],[sign*0.16,2.07],[sign*0.13,1.89]],look.shirt,front+0.028);
       });
       if(style===3){
-        clothPanel(avatar,[[-0.055,1.97],[0.055,1.97],[0.035,1.89],[0.065,1.49],[0,1.42],[-0.065,1.49],[-0.035,1.89]],tie,front+0.035);
-        box(avatar,0.12,0.018,0.022,0,1.62,front+0.05,gold);
+        clothPanel(dress,[[-0.055,1.97],[0.055,1.97],[0.035,1.89],[0.065,1.49],[0,1.42],[-0.065,1.49],[-0.035,1.89]],tie,front+0.035);
+        box(dress,0.12,0.018,0.022,0,1.62,front+0.05,gold);
       } else {
         // The dark-shirted portraits wear a lit seam down the chest instead of a tie.
-        box(avatar,0.012,0.5,0.01,0,1.75,front+0.034,visorDim);
-        orb(avatar,0.022,0,1.98,front+0.036,pip);
+        box(dress,0.012,0.5,0.01,0,1.75,front+0.034,visorDim);
+        orb(dress,0.022,0,1.98,front+0.036,pip);
       }
       // Circuit traces down each lapel, ending in a node, and a lit pocket edge.
       [-1,1].forEach(sign=>{
-        trace(avatar,[sign*0.33,1.95],[sign*0.24,1.82],front+0.03);
-        trace(avatar,[sign*0.24,1.82],[sign*0.13,1.56],front+0.03);
-        orb(avatar,0.016,sign*0.13,1.56,front+0.032,visorLight);
-        orb(avatar,0.014,sign*0.36,1.9,front+0.03,pip);
+        trace(dress,[sign*0.33,1.95],[sign*0.24,1.82],front+0.03);
+        trace(dress,[sign*0.24,1.82],[sign*0.13,1.56],front+0.03);
+        orb(dress,0.016,sign*0.13,1.56,front+0.032,visorLight);
+        orb(dress,0.014,sign*0.36,1.9,front+0.03,pip);
       });
-      box(avatar,0.14,0.012,0.012,0.29,1.79,front+0.03,visorLight);
-      [1.25,1.39].forEach(y=>orb(avatar,0.025,0.04,y,front,leather));
-      cyl(avatar,0.115,0.15,0,2.10,chairZ,shell);
-      const helmet=add(avatar,helmetGeo,shell,0,0,chairZ);helmet.scale.z=0.9;
+      box(dress,0.14,0.012,0.012,0.29,1.79,front+0.03,visorLight);
+      cyl(avatar,0.13,0.15,0,2.08,chairZ,leather);
+      const head=new T.Group();head.name='agent-head';head.position.set(0,HEAD_Y,chairZ+0.1);avatar.add(head);
+      const helmet=add(head,helmetGeo,helmetShell);helmet.scale.z=0.92;
       helmet.name='sculpted-helmet';
-      add(avatar,helmetEdge,visorLight,0,0,chairZ);
-      avatar.add(visorFace(kind,chairZ+0.285));
-      const band=add(avatar,headband,metal,0,2.47,chairZ-0.025);band.scale.y=1.36;
-      [-0.07,0,0.07].forEach(x=>orb(avatar,0.014,x,2.885,chairZ+0.06,pip));
+      const defaultVisor=visorFace(kind,0.49);defaultVisor.position.y=0;defaultVisor.scale.setScalar(1.45);
+      head.add(defaultVisor);
+      add(head,chinGeo,chinPlate,0,-HEAD_H+0.05,0.27).rotation.y=Math.PI/6;
+      placeHair(head,figure==='assistant',hair);
       [-1,1].forEach(sign=>{
-        const pod=cyl(avatar,0.125,0.07,sign*0.31,2.47,chairZ-0.025,shell);pod.rotation.z=Math.PI/2;
-        add(avatar,earGeo,visorLight,sign*0.348,2.47,chairZ-0.025).rotation.y=Math.PI/2;
-        orb(avatar,0.018,sign*0.35,2.6,chairZ+0.04,pip);
-        limb(avatar,[sign*0.43,1.92,chairZ],[sign*0.53,1.48,chairZ+0.18],0.15,look.suit);
-        limb(avatar,[sign*0.53,1.49,chairZ+0.18],[sign*0.40,1.51,chairZ+0.84],0.115,look.suit);
-        const cuff=add(avatar,cuffGeo,look.shirt,sign*0.4,1.51,chairZ+0.85);cuff.scale.set(0.10,0.06,0.10);cuff.rotation.x=Math.PI/2;
-        orb(avatar,1,sign*0.38,1.51,chairZ+0.96,leather).scale.set(0.095,0.055,0.14);
+        // The headset: a big cup on each side with a gold ring, and the jacket's sleeves down to the fists.
+        const pod=cyl(head,0.2,0.13,sign*(HEAD_W+0.015),-0.03,0.02,shell);pod.rotation.z=Math.PI/2;
+        add(head,earGeo,gold,sign*(HEAD_W+0.085),-0.03,0.02).rotation.y=Math.PI/2;
+        head.children[head.children.length-1].scale.setScalar(1.7);
+        limb(avatar,[sign*0.5,1.86,chairZ],[sign*0.6,1.5,chairZ+0.1],0.14,jacket);
+        limb(avatar,[sign*0.6,1.5,chairZ+0.1],[sign*0.27,1.57,chairZ+0.42],0.11,jacket);
+        orb(avatar,1,sign*0.24,1.6,chairZ+0.46,glove).scale.set(0.13,0.115,0.11);
         limb(avatar,[sign*0.23,1.18,chairZ],[sign*0.29,1.09,chairZ+0.67],0.18,look.suit);
         limb(avatar,[sign*0.29,1.09,chairZ+0.67],[sign*0.29,0.01,chairZ+0.78],0.13,look.suit);
         orb(avatar,1,sign*0.29,-0.10,chairZ+0.88,shell).scale.set(0.15,0.09,0.28);
       });
-      // Identification remains on the desk and in the full information card, never on a face plane.
-      // The agent's own picture, upright in the chair and turned to the camera. The sculpted figure
-      // stays underneath for a picture that cannot be loaded.
-      const card=add(g,cardGeo,new T.MeshBasicMaterial({transparent:true,alphaTest:0.04,toneMapped:false}),0,2.38,chairZ+0.15);
-      card.visible=false;card.name='avatar-picture';g.userData.cutout=card;a.cutout=card;
-      // The Chief of Staff sits at the front facing the crew, so its picture faces them too; the
-      // camera behind sees the back of the helmet and suit as a dark silhouette.
-      const rear=new T.Mesh(cardGeo,new T.MeshBasicMaterial({transparent:true,alphaTest:0.04,color:'#2a2f36',toneMapped:false}));
-      rear.rotation.y=Math.PI;rear.visible=!!a.facingInward;card.add(rear);
+      // Paint the actual picture over the sculpted front; its own colours finish the sides and back.
+      avatar.name='agent-avatar-3d';
+      a.avatar=avatar;
+      window.__olvCityDrop.push(()=>{jacket.dispose();helmetShell.dispose();chinPlate.dispose();glove.dispose();hair.dispose();});
+      const portraitUrl = pic?.url || pic?.thumb;
+      if (portraitUrl && !portraitUrl.startsWith('data:image/svg+xml')) {
+        portrait(portraitUrl).then(art => {
+          if (stopped) return;
+          const [cx,top,chin,hw,bw]=FIGURE_FIT[figure]||STANDARD_FIT, mid=(top+chin)/2, hh=(chin-top)/2;
+          const crop=(x,y,w,h,W,H)=>{
+            const c=document.createElement('canvas');c.width=W;c.height=H;
+            c.getContext('2d').drawImage(art,x*art.width,y*art.height,w*art.width,h*art.height,0,0,W,H);
+            const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=aniso;return map;
+          };
+          const tint=(mat,u,v)=>mat.color.setRGB(...toneAt(art,u,v),T.SRGBColorSpace);
+          tint(helmetShell,cx-0.86*hw,mid-0.3*hh);
+          tint(chinPlate,cx,chin-0.035);
+          tint(jacket,cx-0.8*bw,chin+0.66*bw);
+          tint(glove,cx-0.44*bw,chin+0.74*bw);
+          const skin=(map,extra)=>new T.MeshPhysicalMaterial({
+            map, emissiveMap: map, emissive: '#ffffff', vertexColors: true, transparent: true, alphaTest: 0.02,
+            depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...extra,
+          });
+          const headArt=skin(crop(cx-hw,top,hw*2,chin-top,512,512),{ emissiveIntensity:0.72, roughness:0.38, metalness:0, clearcoat:0.3, clearcoatRoughness:0.2, envMapIntensity:0.35 });
+          const bodyArt=skin(crop(cx-bw,chin,bw*2,bw*1.2,384,256),{ emissiveIntensity:0.5, roughness:0.72, metalness:0 });
+          for (const [mesh, geometry, surface] of [[helmet, portraitHelmet, headArt], [torso, portraitJacket, bodyArt]]) {
+            const painted = new T.Mesh(geometry, surface);
+            painted.name = 'original-portrait-surface';
+            mesh.add(painted);
+          }
+          defaultVisor.visible = false;
+          dress.visible = false;
+          window.__olvCityDrop.push(() => { headArt.map.dispose(); bodyArt.map.dispose(); headArt.dispose(); bodyArt.dispose(); });
+        }).catch(() => { /* Keep the default model if the portrait is unavailable. */ });
+      }
       a.phase=(Number(a.seat)||NX.roster().indexOf(seat)+1)*1.7;
-      const wear=(c,anim)=>{
-        if(stopped)return;
-        const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=aniso;
-        if(anim){map.repeat.set(1/anim.cols,1/anim.rows);a.anim=anim;}
-        window.__olvCityDrop.push(()=>map.dispose());
-        card.material.map?.dispose();
-        card.material.map=map;card.material.needsUpdate=true;card.visible=true;avatar.visible=false;
-        rear.material.map=map;rear.material.needsUpdate=true;
-      };
-      cutout(art).then(c=>{
-        if(!card.material.map)wear(c);
-        // The motion loop takes over from the still once its frames are ready.
-        const moving=portraitId&&!still?motion(new URL(`assets/motion/${portraitId}.webp`,document.baseURI).href):null;
-        return moving&&moving.then(anim=>anim&&wear(anim.atlas,anim));
-      }).catch(()=>{});
       {
         const rig=new T.Group();rig.name='busy-rig';rig.visible=false;g.add(rig);
         const code=busyCode.clone();code.offset.y=(a.phase%1);
         window.__olvCityDrop.push(()=>code.dispose());
         const panelMat=busyGlow();panelMat.color.set('#ffffff');panelMat.map=code;
-        const panel=add(rig,busyPanelGeo,panelMat,1.55,2.6,-0.3);panel.rotation.y=-0.8;
+        const panel=add(rig,busyPanelGeo,panelMat,0,4,-1.1);panel.raycast=()=>{};
         const frameMat=busyGlow();
-        box(rig,1.27,0.012,0.012,1.55,3.01,-0.3,frameMat).rotation.y=-0.8;
-        box(rig,1.27,0.012,0.012,1.55,2.19,-0.3,frameMat).rotation.y=-0.8;
+        box(rig,1.27,0.012,0.012,0,4.41,-1.1,frameMat);
+        box(rig,1.27,0.012,0.012,0,3.59,-1.1,frameMat);
         /* Forearms come out from behind the picture, which ends at the chest, to gloved hands on the
            keyboard. Sleeves are the agent's own tailoring, with the portraits' lit cuff. Each finger
            hinges at the knuckle, and a key under its tip lights when it strikes. */
@@ -1579,6 +2318,7 @@
 
     const projected = new T.Vector3();
     let last = 0, elapsed = 0, lastFeed = -1, hotUntil = 0;
+    let screenFrame = 0, screenTurn = 0;
     controls.addEventListener('change', () => { hotUntil = performance.now() + 450; });
 
     // Subtle pointer parallax applied only during render
@@ -1916,9 +2656,6 @@
       let focusRoot = null;
 
       // ------------------------------------------------------------------ Coherent Exterior-to-Interior Camera Journey
-      // Settled interior camera sits inside the enclosed atrium beneath the 11.6m coffered ceiling.
-      const homePos = new T.Vector3(0, 8.6, depth / 2 - 1.4);
-      const homeTarget = new T.Vector3(0, 2.6, Math.max(-2.0, (plan.rows - 3) * 3.5));
       // 3/4 architectural establishing view outside the building showing the full front facade, receding West side wall, roof cornice, and penthouse cap.
       const extPos = new T.Vector3(-(bWidth / 2 + 8.5), 11.2, frontZ + 46);
       const extTarget = new T.Vector3(-2.0, 6.8, frontZ - 10);
@@ -1930,21 +2667,15 @@
       const portalTarget = new T.Vector3(0, 2.5, 0);
       const atriumPos = new T.Vector3(0, 3.1, depth / 2 - 1.4);
       const atriumTarget = new T.Vector3(0, 2.5, -3.0);
-      /* Portrait screens widen the vertical field of view to keep horizontal context, so the same
-         framing would leave the HQ small under a tall sky and the interior dominated by ceiling.
-         Narrow aspects get a closer establishing shot and a lower interior sightline. */
+      // Portrait screens use a closer establishing shot before settling at the same interior angle.
       const adaptFraming = () => {
         const narrow = camera.aspect < 0.85;
         if (narrow) {
           extPos.set(-(bWidth / 2 + 5.5), 9.0, frontZ + 36);
           extTarget.set(-1.5, 6.4, frontZ - 10);
-          homePos.set(0, 7.0, depth / 2 - 1.4);
-          homeTarget.set(0, 0.6, Math.max(-4.0, (plan.rows - 3) * 3.5 - 2.5));
         } else {
           extPos.set(-(bWidth / 2 + 8.5), 11.2, frontZ + 46);
           extTarget.set(-2.0, 6.8, frontZ - 10);
-          homePos.set(0, 8.6, depth / 2 - 1.4);
-          homeTarget.set(0, 2.6, Math.max(-2.0, (plan.rows - 3) * 3.5));
         }
       };
       adaptFraming();
@@ -2255,6 +2986,19 @@
       last = now;
       if (document.hidden) return;
       const quiet = still || motionOff;               // reduced motion or the toolbar's Pause motion
+      if (!quiet && host.dataset.stagePhase === 'interior') {
+        petClock += dt;
+        posePets(petClock);
+        screenFrame += dt;
+        agents.forEach(a => { a.consoleClock += dt * ((a.busyNow ?? a.working) ? 1.7 : 0.65); });
+        if (screenFrame >= 0.1) {
+          screenFrame = 0;
+          // Uploading the panes is the cost, so the nearest desks animate every tick and the rest take turns.
+          const byDistance = agents.slice().sort((p, q) => Math.hypot(p.x - camera.position.x, p.z - camera.position.z) - Math.hypot(q.x - camera.position.x, q.z - camera.position.z));
+          const rest = byDistance.slice(3);
+          [...byDistance.slice(0, 3), ...(rest.length ? [rest[screenTurn++ % rest.length]] : [])].forEach(a => a.drawConsole(a.consoleClock, !!(a.busyNow ?? a.working)));
+        }
+      }
       if (!transfersPaused) elapsed += dt;
       if (fx.cameraStep(now, dt, quiet)) hotUntil = Math.max(hotUntil, now + 50);
       controls.update();
@@ -2289,27 +3033,15 @@
         lastFeed = index;
       }
       agents.forEach(a => {
-        projected.set(a.x, a.height + 0.3, a.z + (a.facingInward ? 1.35 : -1.35)).project(camera);
+        projected.set(a.x, a.height + 0.5, a.z + (a.facingInward ? 1.35 : -1.35)).project(camera);
         a.px = (projected.x * 0.5 + 0.5) * host.clientWidth;
         a.py = (-projected.y * 0.5 + 0.5) * host.clientHeight;
         a.pz = projected.z;
-        if (a.cutout?.visible) {
-          const c = a.cutout, t = now / 1000 + a.phase;
-          if (a.facingInward) c.rotation.set(0, quiet ? c.rotation.y : Math.sin(t * 0.22) * 0.42, 0);
-          else c.lookAt(camera.position.x, c.position.y, camera.position.z);
-          if (a.anim && !quiet) {
-            const i = Math.floor(now / a.anim.frameMs + a.phase * 7) % a.anim.count;
-            c.material.map.offset.set((i % a.anim.cols) / a.anim.cols, 1 - (Math.floor(i / a.anim.cols) + 1) / a.anim.rows);
-          }
-          if (!quiet) {
-            // Breathing lifts the shoulders; a busy agent leans in over the keys with a quicker nod.
-            const busy = a.busy ? a.busy.mix : 0;
-            const breath = Math.sin(t * (1.4 + busy * 1.2));
-            c.scale.set(1 - breath * 0.006, 1 + breath * 0.012, 1);
-            c.position.y = 2.38 + breath * 0.012 + busy * (Math.sin(t * 5.8) * 0.006 - 0.03);
-            c.rotateZ(Math.sin(t * 0.7) * (0.018 - busy * 0.01));
-            c.rotateX(-0.06 * busy);
-          }
+        if (a.avatar && !quiet) {
+          const busy = a.busy ? a.busy.mix : 0;
+          const t = now / 1000 + a.phase;
+          // Gentle breathing keeps the actual mesh alive without turning it into a billboard.
+          a.avatar.position.y = 0.3 + Math.sin(t * (1.4 + busy * 1.2)) * 0.008;
         }
         const b = a.busy;
         if (b) {
@@ -2482,15 +3214,49 @@
     return { missions: missions.concat(loose) };
   }
 
+  /* Every board, not only the default one: a mission on Security operations (or any other board) puts
+     its agents to work just the same, and reading only /api/work left the office dark while they did. */
+  async function everyBoard() {
+    const first = await fetchJSON('/api/work?board=default');
+    const others = (first.boards || []).filter(b => b && b.slug && b.slug !== 'default' && !b.archived).map(b => b.slug);
+    const rest = await Promise.all(others.map(slug => fetchJSON('/api/work?board=' + encodeURIComponent(slug))));
+    return [first, ...rest].reduce((all, d) => ({ missions: all.missions.concat(d.missions || []),
+                                                   tasks: all.tasks.concat(d.tasks || []) }), { missions: [], tasks: [] });
+  }
+
+  /* The couriers. A mission is led by the agent who checks it (Atlas): work goes out from the lead to each
+     agent working on a step, and comes back to the lead from each agent who has finished, until the check
+     is done. These are the fleet links the office already draws as routes with a courier on each. */
+  function handoffs(board) {
+    const links = [];
+    (board.missions || []).forEach(m => {
+      const steps = m.steps || [];
+      const check = steps.find(s => s.role === 'check');
+      if (!check || ['done', 'archived'].includes(check.status)) return;
+      const lead = check.assignee || 'default';
+      const title = String(m.goal || '').split('\n')[0] || 'Mission';
+      steps.filter(s => s.role === 'work' && s.assignee && s.assignee !== lead).forEach(s => {
+        if (s.status === 'running') links.push({ from: lead, to: s.assignee, title, status: 'running', mission: m.id });
+        else if (['review', 'done'].includes(s.status)) links.push({ from: s.assignee, to: lead, title, status: 'queued', mission: m.id });
+      });
+    });
+    return links;
+  }
+
   async function pollMissions() {
     if (pretending) return;
     if (S.offline) { missionCrews = []; return; }
-    let data;
-    try { data = fromWorkBoard(await fetchJSON('/api/work')); } catch (err) { return; }   // keep the last good answer
+    let board;
+    try { board = await everyBoard(); } catch (err) { return; }   // keep the last good answer
     /* Checked again on the way out: a request that was already in the air when the page changed
        its mind would otherwise land afterwards and overwrite the newer answer with the older one. */
     if (pretending) return;
-    missionCrews = liveCrews(data && data.missions);
+    missionCrews = liveCrews(fromWorkBoard(board).missions);
+    if (S.agents) {
+      const fleet = S.agents.fleet || (S.agents.fleet = { links: [], handoffs_recent: [] });
+      const links = handoffs(board);
+      if (JSON.stringify(links) !== JSON.stringify(fleet.links || [])) { fleet.links = links; window.NX.applyAll(); }
+    }
   }
 
   /* ------------------------------------------------------------------ the seam */

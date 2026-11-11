@@ -18,6 +18,7 @@ from resource_files import write_with_backup
 CONFIG = context.DATA_DIR/'connections.json'
 LOCK = threading.RLock()
 CACHE = {'at':0,'accounts':{},'error':None,'signed_in':False}
+READ_ACCOUNTS_SECONDS = 60
 LOGIN = {'pending':False,'url':None,'started':0,'process':None}
 PROVIDERS = {
  'github':('GitHub','Repositories, issues and pull requests.'),
@@ -25,7 +26,10 @@ PROVIDERS = {
  'notion':('Notion','Workspace pages and knowledge search.'),
  'obsidian':('Obsidian','Notes from a local vault.'),
  'gmail':('Gmail','Your inbox and message summaries.'),
+ 'azure_devops':('Azure DevOps','Work items, repos, pull requests, pipelines and wiki.'),
 }
+KEYCHAIN_SERVICE='scylax-azure-devops'  # the Azure DevOps token's name in the secret store (secret_store.py)
+LOCAL_PROVIDERS=('obsidian','azure_devops')  # not Composio toolkits: no Composio account to connect or choose
 class ConnectionError(ValueError): pass
 
 def cli():
@@ -37,6 +41,17 @@ def providers():
     import connection_catalogue
     return {**connection_catalogue.additions(), **PROVIDERS}
 
+def tool_refusal(stdout):
+    """The tool's own error from a failed `composio execute`, or '' when the output is not one."""
+    try:
+        start=(stdout or '').index('{')
+        result=json.JSONDecoder().raw_decode(stdout[start:])[0]
+    except ValueError:return ''
+    if not isinstance(result,dict) or result.get('successful') is not False:return ''
+    error=result.get('error')
+    if not isinstance(error,str) or not error.strip():return ''
+    return re.sub(r'\s+',' ',error).strip()[:500]
+
 def run(args,timeout=45,allow_link=False,structured=True):
     try:
         r=subprocess.run([cli(),*args],stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=timeout)
@@ -46,6 +61,10 @@ def run(args,timeout=45,allow_link=False,structured=True):
         out = ((r.stdout or '') + ' ' + (r.stderr or '')).lower()
         if 'not logged in' in out:
             raise ConnectionError('Sign in to Composio to manage accounts.')
+        # A tool that ran and said why it refused (a missing field, a bad value) is not an account problem:
+        # pass its own message on, so an agent fixes its arguments instead of asking for a reconnect.
+        refusal=tool_refusal(r.stdout)
+        if refusal:raise ConnectionError('The service refused the request: '+refusal)
         raise ConnectionError('Composio could not complete the request. Check the selected account or reconnect it.')
     if not structured:return {'completed':True}
     # Notices may precede the structured result; do not return credentials or raw CLI logs.
@@ -98,8 +117,40 @@ def accounts(fresh=False):
                 d=run(['connections','list'])
                 if not isinstance(d,dict):raise ConnectionError('Unexpected connection catalog.')
                 CACHE.update(at=time.monotonic(),accounts=d,error=None,signed_in=True)
+                _save_recent_accounts(d)
             except ConnectionError as e:CACHE.update(at=time.monotonic(),accounts={},error=str(e),signed_in=signed_in)
         return CACHE['accounts']
+
+def _recent_accounts_file():
+    return CONFIG.with_name('connection-accounts-recent.json')
+
+def _save_recent_accounts(catalog):
+    """Share the account list across processes: each agent turn can start its own tool process."""
+    target=_recent_accounts_file();staging=target.with_name(f'.{target.name}.{os.getpid()}.{threading.get_ident()}')
+    try:
+        descriptor=os.open(staging,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+        with os.fdopen(descriptor,'w',encoding='utf-8') as stream:json.dump({'at':time.time(),'accounts':catalog},stream)
+        os.replace(staging,target)
+    except OSError:
+        try:staging.unlink()
+        except OSError:pass
+
+def forget_recent_accounts():
+    CACHE['at']=0
+    try:_recent_accounts_file().unlink()
+    except OSError:pass
+
+def accounts_for_read():
+    """An account list up to READ_ACCOUNTS_SECONDS old, for reads only.
+
+    Pausing, removing and agent assignment are still checked from settings on every call, and the provider
+    rejects a revoked account itself. Anything that changes data keeps asking accounts(True)."""
+    try:
+        saved=json.loads(_recent_accounts_file().read_text(encoding='utf-8'))
+        age=time.time()-float(saved['at'])
+        if 0<=age<=READ_ACCOUNTS_SECONDS and isinstance(saved['accounts'],dict) and saved['accounts']:return saved['accounts']
+    except (OSError,ValueError,KeyError,TypeError):pass
+    return accounts(True)
 
 def safe_accounts(provider,all_accounts):
     return [{'id':str(a.get('id','')),'label':str(a.get('alias') or a.get('display_name') or a.get('name') or a.get('word_id') or 'Connected account'), 'status':str(a.get('status','UNKNOWN'))} for a in all_accounts.get(provider,[]) if isinstance(a,dict) and a.get('id')]
@@ -113,6 +164,95 @@ def selected(provider,settings,catalog):
         active=[a for a in rows if a['status']=='ACTIVE']
         if len(active)==1:account=active[0]['id']
     return next((a for a in rows if a['id']==account),None)
+
+MULTI_ACCOUNT=('gmail','googlecalendar')
+MAX_EXTRA_ACCOUNTS=3
+# home_only: shown on Home, but agents cannot read or act on it.
+MULTI_ACCOUNT_ACCESS=('home_only','read_only','approval','full')
+ACCOUNT_LABEL=re.compile(r'^[A-Za-z0-9][A-Za-z0-9 _-]{0,29}$')
+
+def linked_accounts(provider,settings=None):
+    """Every account a service uses, main account first. Each has its own label and access level."""
+    row=(load() if settings is None else settings).get(provider) or {}
+    linked=[]
+    if row.get('account'):linked.append({'account':row['account'],'label':row.get('label') or 'Main','access':row.get('access','read_only'),'primary':True})
+    if provider in MULTI_ACCOUNT:
+        for extra in row.get('extra_accounts') or []:
+            if isinstance(extra,dict) and isinstance(extra.get('account'),str):
+                linked.append({'account':extra['account'],'label':str(extra.get('label') or 'Other'),'access':extra.get('access','read_only'),'primary':False})
+    return linked
+
+def account_view(provider,row,label=None):
+    """The connection as one account: its id and access replace the main account's when a label names another."""
+    if not row.get('extra_accounts'):
+        if label and provider in MULTI_ACCOUNT and str(label).casefold()!=(row.get('label') or 'Main').casefold():
+            raise ConnectionError(f'No account is labelled "{str(label)[:30]}".')
+        return row
+    linked=linked_accounts(provider,{provider:row})
+    chosen=linked[0] if not label else next((a for a in linked if a['label'].casefold()==str(label).casefold()),None)
+    if not chosen:raise ConnectionError('Choose one of these accounts: '+', '.join(a['label'] for a in linked)+'.')
+    view={key:value for key,value in row.items() if key!='extra_accounts'}
+    view.update(account=chosen['account'],access=chosen['access'],label=chosen['label'])
+    return view
+
+def save_extra_account(body):
+    provider=body.get('provider');account=body.get('account')
+    if provider not in MULTI_ACCOUNT:raise ConnectionError('Extra accounts are available for Gmail and Calendar.')
+    if not isinstance(account,str) or not account:raise ConnectionError('Choose an account.')
+    with LOCK:
+        data=load();row=dict(data.get(provider) or {})
+        if not row.get('account'):raise ConnectionError('Save the main account first.')
+        extras=[dict(e) for e in row.get('extra_accounts') or [] if isinstance(e,dict)]
+        if body.get('remove'):
+            extras=[e for e in extras if e.get('account')!=account]
+        else:
+            if account==row['account']:raise ConnectionError('That is already the main account.')
+            if not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
+            existing=next((e for e in extras if e.get('account')==account),{})
+            label=body.get('label') or existing.get('label');main=body.get('main_label') or row.get('label') or 'Main'
+            if not isinstance(label,str) or not isinstance(main,str) or not ACCOUNT_LABEL.fullmatch(label.strip()) or not ACCOUNT_LABEL.fullmatch(main.strip()):raise ConnectionError('Labels use up to 30 letters, numbers, spaces, hyphens or underscores.')
+            label,main=label.strip(),main.strip()
+            access=body.get('access',existing.get('access','read_only'))
+            if access not in MULTI_ACCOUNT_ACCESS:raise ConnectionError('Choose a valid access level.')
+            others=[e for e in extras if e.get('account')!=account]
+            if label.casefold() in {main.casefold()}|{str(e.get('label')).casefold() for e in others}:raise ConnectionError('Give each account a different label.')
+            if len(others)>=MAX_EXTRA_ACCOUNTS:raise ConnectionError(f'Up to {MAX_EXTRA_ACCOUNTS} extra accounts.')
+            extras=others+[{'account':account,'label':label,'access':access}]
+            row['label']=main
+        if extras:row['extra_accounts']=extras
+        else:row.pop('extra_accounts',None)
+        data[provider]=row;save_settings(data)
+        context.audit('operator','connection.extra_account',{'provider':provider,'removed':bool(body.get('remove'))})
+    import server
+    server.start_comms_refresh(force=True)
+    return snapshot()
+
+def release_agent(profile):
+    """Take an archived agent off every connection, so saving a connection cannot trip over its missing profile.
+    Returns what it held, for regrant_agent."""
+    with LOCK:
+        data=load();held=[]
+        for key,row in data.items():
+            if isinstance(row,dict) and profile in row.get('agents',[]):
+                row['agents']=[a for a in row['agents'] if a!=profile];held.append(key)
+        if held:save_settings(data)
+    import wingman_connection
+    return {'connections':held,'wingman':wingman_connection.release_agent(profile)}
+
+def regrant_agent(profile,grants):
+    """Give a restored agent back what it held, unless the connection was removed while it was away."""
+    grants=grants if isinstance(grants,dict) else {}
+    with LOCK:
+        data=load();changed=False
+        for key in grants.get('connections') or []:
+            row=data.get(key)
+            if isinstance(row,dict) and not row.get('removed') and profile not in row.get('agents',[]):
+                row['agents']=[*row.get('agents',[]),profile];changed=True
+        if changed:
+            save_settings(data);sync_profiles(data,[profile])
+    if grants.get('wingman'):
+        import wingman_connection
+        wingman_connection.regrant_agent(profile)
 
 def local_vaults():
     registry=Path.home()/'Library/Application Support/obsidian/obsidian.json'
@@ -135,13 +275,19 @@ def snapshot(fresh=False):
         if key=='obsidian':
             vault=Path(saved.get('vault') or '/nonexistent')
             ready=bool(saved.get('vault') and vault.is_dir())
+        elif key=='azure_devops':
+            import azure_devops
+            org=saved.get('organization') or ''
+            ready=bool(azure_devops.ORGANIZATION.fullmatch(org) and azure_devops.has_token(org))
         result.append({'id':key,'name':name,'description':description,'connected':ready,
+          **({'organization':saved.get('organization') or '','keychain_service':KEYCHAIN_SERVICE,'secret_help':__import__('azure_devops').token_help(saved.get('organization') or 'organization')} if key=='azure_devops' else {}),
           'paused':bool(saved.get('paused')),'removed':bool(saved.get('removed')),
           'status':'removed' if saved.get('removed') else 'paused' if saved.get('paused') else 'connected' if ready else 'choose_account' if len(safe_accounts(key,catalog))>1 else 'not_connected',
           'accounts':safe_accounts(key,catalog),'account':account['id'] if account else '',
           'agents':saved.get('agents',[]),'vault':saved.get('vault','') if key=='obsidian' else '',
           'vault_name':vault_name(saved['vault']) if key=='obsidian' and saved.get('vault') else '',
-          'access':saved.get('access','read_only')})
+          'access':saved.get('access','read_only'),'label':saved.get('label') or 'Main',
+          'extra_accounts':[{**a,'status':next((r['status'] for r in safe_accounts(key,catalog) if r['id']==a['account']),'MISSING')} for a in linked_accounts(key,settings) if not a['primary']]})
     import wingman_connection
     import connection_catalogue
     return {'connections':result,'wingman':wingman_connection.pairing_status(),'vaults':[] if cloud_vault() else local_vaults(),'cloud_vault':cloud_vault(),'agents':[{'id':a['profile'],'name':a['name']} for a in context.roster()['agents']],
@@ -164,6 +310,7 @@ def save_settings(data):
 def calendar_selection():
     row=load().get('googlecalendar',{})
     return {'account':row.get('account',''), 'revision':int(row.get('calendar_revision') or 0),
+            'account_key':'|'.join(a['account'] for a in linked_accounts('googlecalendar')),
             'calendars':row.get('calendars') or [{'id':'primary','name':'Primary'}]}
 
 def discover_calendars():
@@ -265,6 +412,9 @@ def sync_profiles(data,profiles):
         pre.append({'command':shlex.quote(sys.executable)+' '+shlex.quote(str(context.ROOT/'connection_guard.py')),'timeout':10})
         hooks['pre_tool_call']=pre;config['hooks']=hooks
         write_with_backup(path,yaml.safe_dump(config,sort_keys=False,allow_unicode=True))
+    # The knowledge-base line in each agent's managed prompt follows the Obsidian assignment (agent_configs).
+    sync=getattr(context.runtime(),'sync_agent_configs',None)
+    if sync:sync()
 
 def configure(body):
     provider=body.get('provider');action=body.get('action')
@@ -276,9 +426,9 @@ def configure(body):
             agents=body.get('agents',[])
             known={a['profile'] for a in context.roster()['agents']}
             if not isinstance(agents,list) or any(not isinstance(a,str) or a not in known for a in agents):raise ConnectionError('Choose known agents.')
-            if provider in ('gmail','googlecalendar') and any(a not in ('default','assistant') for a in agents):raise ConnectionError('Mail and calendar access is limited to Scylax and Assistant.')
+            if provider in ('gmail','googlecalendar') and any(a not in ('default','assistant') for a in agents):raise ConnectionError('Mail and calendar access is limited to Atlas and Assistant.')
             access=body.get('access',old.get('access','read_only'))
-            if access not in ('read_only','approval','full'):raise ConnectionError('Choose a valid access level.')
+            if access not in (MULTI_ACCOUNT_ACCESS if provider in MULTI_ACCOUNT else MULTI_ACCOUNT_ACCESS[1:]):raise ConnectionError('Choose a valid access level.')
             row['access']=access
             row['agents']=list(dict.fromkeys(agents));row['removed']=False
             if provider=='obsidian' and cloud_vault():
@@ -290,10 +440,18 @@ def configure(body):
                 if not path.is_absolute() or not path.is_dir() or path.is_symlink():raise ConnectionError('Choose an existing, absolute local vault folder.')
                 if not (path/'.obsidian').is_dir():raise ConnectionError('That folder is not an Obsidian vault (.obsidian is missing).')
                 row['vault']=str(path.resolve())
+            elif provider=='azure_devops':
+                import azure_devops
+                org=body.get('organization','')
+                if not isinstance(org,str) or not azure_devops.ORGANIZATION.fullmatch(org.strip()):raise ConnectionError('Enter the organization name from dev.azure.com/<organization>.')
+                row['organization']=org.strip()
             else:
                 account=body.get('account','')
                 if not isinstance(account,str) or not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
                 row['account']=account
+                if row.get('extra_accounts'):  # an account cannot be both main and extra
+                    row['extra_accounts']=[e for e in row['extra_accounts'] if e.get('account')!=account]
+                    if not row['extra_accounts']:row.pop('extra_accounts')
                 if provider=='googlecalendar' and account!=old.get('account'):
                     row.pop('calendars',None)
                     row['calendar_revision']=int(old.get('calendar_revision') or 0)+1
@@ -323,7 +481,7 @@ def configure(body):
 
 def connect(body):
     provider=body.get('provider')
-    if provider not in providers() or provider=='obsidian':raise ConnectionError('Choose a supported online service.')
+    if provider not in providers() or provider in LOCAL_PROVIDERS:raise ConnectionError('Choose a supported online service.')
     args=['link',provider,'--no-browser','--no-wait']
     alias=body.get('alias','')
     if safe_accounts(provider,accounts()) and not alias:raise ConnectionError('Give the additional account a label.')
@@ -332,7 +490,7 @@ def connect(body):
         args+=['--alias',alias]
     result=run(args,allow_link=True)
     url=authorization_url(result)
-    CACHE['at']=0
+    forget_recent_accounts()
     if not url:raise ConnectionError('No authorization link was returned. Refresh connections before trying again.')
     return {'url':url}
 
@@ -404,7 +562,7 @@ def login(body=None):
         finally:
             with LOCK:
                 LOGIN.update(pending=False, url=None, process=None)
-                CACHE['at'] = 0
+                forget_recent_accounts()
     threading.Thread(target=poll, daemon=True, name='composio-login-poll').start()
     return {'url': url, 'pending': True}
 
@@ -416,6 +574,7 @@ OPERATIONS={
  'notion':{'search':'Search pages','page':'Read a page'},
  'gmail':{'messages':'Find messages','message':'Read message summary'},
  'obsidian':{'notes':'List or search notes','note':'Read a note'},
+ 'azure_devops':{'projects':'List projects','repositories':'List Git repositories (query: project name)','work_items':'Search work items'},
 }
 
 def proxy(provider,account,url,method='GET',payload=None,headers=()):
@@ -436,15 +595,28 @@ def proxy(provider,account,url,method='GET',payload=None,headers=()):
 
 def read(body,profile=None):
     provider=body.get('provider');operation=body.get('operation');query=body.get('query','')
-    if provider not in OPERATIONS or operation not in OPERATIONS[provider]:raise ConnectionError('Unsupported operation.')
+    if provider not in OPERATIONS:raise ConnectionError('Unsupported operation.')
+    if operation not in OPERATIONS[provider]:
+        # Agents stopped here believing the data was out of reach; the action search covers far more.
+        raise ConnectionError('Unsupported operation. This tool offers '+', '.join(OPERATIONS[provider])+'. For anything else, find a read action with scylax_connection_search and run it with scylax_connection_execute_read.')
     if not isinstance(query,str) or len(query)>500:raise ConnectionError('Query must be under 500 characters.')
     settings=load();row=settings.get(provider,{})
     if row.get('paused') or row.get('removed'):raise ConnectionError('This connection is paused or removed.')
     if profile is not None and (profile not in row.get('agents',[]) or (provider in ('gmail','googlecalendar') and profile not in ('default','assistant'))):raise ConnectionError('This agent is not assigned to the connection.')
     q=urllib.parse.quote
     if provider=='obsidian':return vault_read(row,operation,query)
-    account=selected(provider,settings,accounts(True))
+    if provider=='azure_devops':
+        import azure_devops
+        return {'provider':provider,'operation':operation,**azure_devops.read(row,operation,query)}
+    def pick(catalog):
+        if not body.get('account'):return selected(provider,settings,catalog)
+        wanted=account_view(provider,row,body['account'])['account']
+        return next((a for a in safe_accounts(provider,catalog) if a['id']==wanted),None)
+    account=pick(accounts_for_read())
+    # A recent list can miss an account that was only just reconnected, so confirm before refusing.
+    if not account or account['status']!='ACTIVE':account=pick(accounts(True))
     if not account or account['status']!='ACTIVE':raise ConnectionError('Choose an active account first.')
+    if profile is not None and provider in MULTI_ACCOUNT and account_view(provider,row,body.get('account')).get('access')=='home_only':raise ConnectionError('This account is not available to agents.')
     url='';payload=None;headers=[];method='GET'
     if provider=='github':
         if operation=='repositories':url='https://api.github.com/user/repos?per_page=30&sort=updated'
@@ -558,6 +730,7 @@ def handle(req,method,path):
             verb=path.rsplit('/',1)[-1]
             if verb=='stage':result=connection_actions.stage(body)
             elif verb in ('approve','reject'):result=connection_actions.decide(body,verb)
+            elif verb=='dismiss':result=connection_actions.dismiss(body)
             else:raise ConnectionError('Unknown action route.')
         elif path=='/api/connections/search':
             import connection_actions
@@ -570,6 +743,7 @@ def handle(req,method,path):
             result=connection_actions.execute_read(body)
         elif path=='/api/connections/configure':result=configure(body)
         elif path=='/api/connections/calendars':result=save_calendars(body)
+        elif path=='/api/connections/extra':result=save_extra_account(body)
         elif path=='/api/connections/github/repos':result=save_github_repos(body)
         elif path=='/api/connections/connect':result=connect(body)
         elif path=='/api/connections/login':result=login(body if isinstance(body,dict) else {})

@@ -15,7 +15,7 @@ struct MyPersonalAssistantApp: App {
     @ObservedObject private var model = AppModel.shared
 
     var body: some Scene {
-        WindowGroup("My Personal Assistant", id: "main") {
+        WindowGroup(AppPaths.displayName, id: "main") {
             RootView(supervisor: model.supervisor)
         }
         .defaultSize(width: 1280, height: 860)

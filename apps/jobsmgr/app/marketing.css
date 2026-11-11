@@ -1,0 +1,128 @@
+:root,
+[data-theme="light"] {
+  --gradient-from: #7c3aed;
+  --gradient-to: #2563eb;
+  --glow: 0 0 40px rgba(99, 102, 241, 0.18);
+  --glass-bg: rgba(255, 255, 255, 0.76);
+  --glass-border: rgba(124, 58, 237, 0.14);
+  --ring: rgba(124, 58, 237, 0.28);
+  --text-on-accent: #ffffff;
+}
+
+[data-theme="dark"] {
+  --gradient-from: #a855f7;
+  --gradient-to: #38bdf8;
+  --glow: 0 0 48px rgba(56, 189, 248, 0.2);
+  --glass-bg: rgba(17, 24, 39, 0.62);
+  --glass-border: rgba(148, 163, 184, 0.16);
+  --ring: rgba(167, 139, 250, 0.34);
+  --text-on-accent: #ffffff;
+}
+
+.marketing-glass {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.08), var(--glow);
+  backdrop-filter: blur(20px);
+}
+
+.marketing-glass-strong {
+  background: linear-gradient(180deg, var(--glass-bg), color-mix(in srgb, var(--glass-bg) 82%, transparent));
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.12), var(--glow);
+  backdrop-filter: blur(24px);
+}
+
+.gradient-text {
+  background: linear-gradient(90deg, var(--gradient-from), var(--gradient-to));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.marketing-orb {
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--gradient-from) 32%, transparent), transparent 68%);
+  filter: blur(18px);
+}
+
+.marketing-grid {
+  background-image:
+    radial-gradient(circle at top left, color-mix(in srgb, var(--gradient-from) 18%, transparent), transparent 34%),
+    radial-gradient(circle at top right, color-mix(in srgb, var(--gradient-to) 16%, transparent), transparent 28%),
+    linear-gradient(to bottom, transparent, transparent);
+}
+
+.marketing-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.marketing-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%);
+  background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.18) 50%, transparent 80%);
+  transition: transform 520ms ease;
+}
+
+.marketing-sheen:hover::after {
+  transform: translateX(120%);
+}
+
+.marketing-hover-lift {
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.marketing-hover-lift:hover {
+  transform: translateY(-3px);
+}
+
+.marketing-prose {
+  max-width: 72ch;
+  line-height: 1.75;
+}
+
+.marketing-prose h1,
+.marketing-prose h2,
+.marketing-prose h3,
+.marketing-prose h4 {
+  color: var(--text-primary);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.marketing-prose h1 {
+  font-size: clamp(2rem, 3.8vw, 3rem);
+  margin-bottom: 0.5rem;
+}
+
+.marketing-prose h2 {
+  font-size: clamp(1.25rem, 2vw, 1.55rem);
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.marketing-prose p + p,
+.marketing-prose p + ul,
+.marketing-prose ul + p {
+  margin-top: 1rem;
+}
+
+.marketing-focus-ring:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marketing-sheen::after,
+  .marketing-hover-lift,
+  .marketing-glass,
+  .marketing-glass-strong {
+    transition: none !important;
+  }
+}

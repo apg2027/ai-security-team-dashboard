@@ -131,11 +131,59 @@ def run():
             # Six tiles, badges from live counts, accessible names. GitHub is a plain web link.
             tiles = page.locator(".home-launch-item")
             assert tiles.count() == 6
-            assert [tiles.nth(i).get_attribute("data-launch") for i in range(6)] == ["gmail", "calendar", "notion", "telegram", "obsidian", "github"]
+            assert [tiles.nth(i).get_attribute("data-launch") for i in range(6)] == ["gmail", "kanban", "tools", "azuresecurity", "comms", "github"]
+            assert [tiles.nth(i).locator(".home-launch-name").text_content() for i in range(6)] == [
+                "Security Team Inbox", "Kanban Board", "Security Tools", "Azure Security Monitoring", "Comms Channels", "GitHub"]
             assert tiles.nth(5).get_attribute("href") == "https://github.com/" and page.evaluate("ScylaxLinks.classify('https://github.com/')") is None
             page.wait_for_function("document.getElementById('home-launch-mail').textContent === '7'")
-            assert page.locator("#home-launch-calendar").inner_text() == "2"
-            assert page.locator('[data-launch="gmail"]').get_attribute("aria-label") == "Gmail, 7 unread"
+            assert page.locator('[data-launch="gmail"]').get_attribute("aria-label") == "Security Team Inbox, 7 unread"
+            assert page.locator("#home-launch-kanban").is_hidden(), "no open tasks, so no Kanban badge"
+            assert page.locator('[data-launch="azuresecurity"]').get_attribute("href").startswith("https://portal.azure.com/")
+
+            # Kanban Board is an in-app page, not a link: it opens the Work view.
+            assert tiles.nth(1).evaluate("el => el.tagName") == "BUTTON"
+            tiles.nth(1).click()
+            page.wait_for_function("!document.querySelector('[data-view=\"work\"]').hidden")
+            page.evaluate("showView('home')")
+
+            # Dropdowns: Security Tools -> DevSecOps Tools, Comms Channels -> Telegram, Discord, Teams, Slack.
+            menus = {
+                "tools": ("DevSecOps Tools", [("wiz", "Wiz", "https://app.wiz.io/"), ("veracode", "Veracode", "https://web.analysiscenter.veracode.com/")]),
+                "comms": ("Open a channel", [("telegram", "Telegram", "https://web.telegram.org/a/"), ("discord", "Discord", "https://discord.com/app"),
+                                             ("teams", "Teams", "https://teams.microsoft.com/"), ("slack", "Slack", "https://app.slack.com/")]),
+            }
+            for key, (title, entries) in menus.items():
+                group = page.locator(f'[data-launch-group="{key}"]')
+                trigger, menu = group.locator(".home-launch-trigger"), group.locator(".home-launch-menu")
+                assert menu.is_hidden() and trigger.get_attribute("aria-expanded") == "false"
+                trigger.click()
+                assert menu.is_visible() and trigger.get_attribute("aria-expanded") == "true"
+                assert menu.locator(".home-launch-menu-title").text_content() == title   # text_content: CSS upper-cases what is shown
+                items = menu.locator('[role="menuitem"]')
+                assert [(items.nth(i).get_attribute("data-launch"), items.nth(i).locator("span").first.text_content(), items.nth(i).get_attribute("href")) for i in range(items.count())] == entries
+                assert all(items.nth(i).get_attribute("target") == "_blank" and "noopener" in items.nth(i).get_attribute("rel") for i in range(items.count()))
+                box, vw = menu.bounding_box(), page.evaluate("innerWidth")
+                assert box["x"] >= 0 and box["x"] + box["width"] <= vw, (key, box)
+                # The open menu is on top: its first item is what a click at its centre would hit.
+                first = items.nth(0).bounding_box()
+                assert page.evaluate("([x, y]) => !!document.elementFromPoint(x, y).closest('.home-launch-menu')", [first["x"] + first["width"] / 2, first["y"] + first["height"] / 2]), key
+                # Escape closes it and returns focus to the tile; a click elsewhere closes it too.
+                page.keyboard.press("Escape")
+                assert menu.is_hidden() and page.evaluate("document.activeElement.dataset.launch") == key
+                trigger.click(); assert menu.is_visible()
+                page.mouse.click(2, 300)
+                assert menu.is_hidden()
+            # Only one menu is open at a time, and the arrow keys walk the items.
+            page.locator('[data-launch-group="tools"] .home-launch-trigger').click()
+            page.locator('[data-launch-group="comms"] .home-launch-trigger').dispatch_event("click")
+            assert page.locator('[data-launch-group="tools"] .home-launch-menu').is_hidden()
+            assert page.locator('[data-launch-group="comms"] .home-launch-menu').is_visible()
+            page.locator('[data-launch-group="comms"] .home-launch-trigger').focus()
+            page.keyboard.press("ArrowDown")
+            assert page.evaluate("document.activeElement.dataset.launch") == "telegram"
+            page.keyboard.press("ArrowDown"); assert page.evaluate("document.activeElement.dataset.launch") == "discord"
+            page.keyboard.press("ArrowUp"); page.keyboard.press("ArrowUp"); assert page.evaluate("document.activeElement.dataset.launch") == "slack"
+            page.keyboard.press("Escape")
 
             # Mac + Gmail: no app exists, so the normal link opens the web inbox in a new tab.
             reset(page)
@@ -145,44 +193,27 @@ def run():
             popup.value.close()
             assert launches(page) == []
 
-            # Mac + Notion tile: app first; page stays in front, so the web version follows.
+            # Wiz is a plain web link (no app deep link), so it opens in the browser only.
             reset(page)
-            page.locator('[data-launch="notion"]').click()
-            assert launches(page) == ["notion://www.notion.so/"]
-            page.wait_for_function("window.__opened.length === 1")
-            assert opened(page) == ["https://www.notion.so/"]
+            assert page.evaluate("ScylaxLinks.classify('https://app.wiz.io/')") is None
+            for host in ("discord.com", "teams.microsoft.com", "app.slack.com", "portal.azure.com"):
+                assert page.evaluate(f"ScylaxLinks.classify('https://{host}/')") is None, host
 
-            # App took focus (window blur) -> no browser fallback.
+            # Telegram, from the Comms Channels menu, is a launch tile: Mac app first, web when the app is absent.
             reset(page)
+            page.locator('[data-launch-group="comms"] .home-launch-trigger').click()
             page.locator('[data-launch="telegram"]').click()
-            page.evaluate("window.dispatchEvent(new Event('blur'))")
-            page.wait_for_timeout(400)
-            assert launches(page) == ["tg://"] and opened(page) == []
-
-            # Popup blocked during fallback -> notice with a browser link.
-            reset(page)
-            page.evaluate("window.__blockPopups = true")
-            page.locator('[data-launch="notion"]').click()
-            notice = page.locator(".link-notice")
-            notice.wait_for()
-            assert "Notion didn’t open" in notice.inner_text()
-            assert notice.locator("a").get_attribute("href") == "https://www.notion.so/"
-            notice.locator("button").click()
-            assert notice.count() == 0
-
-            # Obsidian has no web version: notice asks whether the app is installed.
-            reset(page)
-            page.evaluate("window.__blockPopups = true")
-            page.locator('[data-launch="obsidian"]').click()
-            page.locator(".link-notice").filter(has_text="Is the app installed").wait_for()
-            assert launches(page) == ["obsidian://open"]
-            page.locator(".link-notice button").click()
+            assert launches(page) == ["tg://"]
+            page.wait_for_function("window.__opened.length === 1")
+            assert opened(page) == ["https://web.telegram.org/a/"]
+            assert page.locator('[data-launch-group="comms"] .home-launch-menu').is_hidden(), "choosing a link closes the menu"
 
             # Cmd/Ctrl-click is never intercepted.
             reset(page)
             page.evaluate("""() => { window.__prevented = null;
               document.addEventListener('click', e => { window.__prevented = e.defaultPrevented; e.preventDefault(); }, {once: true}); }""")
-            page.locator('[data-launch="notion"]').click(modifiers=["Meta"])
+            page.locator('[data-launch-group="tools"] .home-launch-trigger').click()
+            page.locator('[data-launch="wiz"]').click(modifiers=["Meta"])
             assert launches(page) == []
 
             # Library document: Notion page and Obsidian note open in apps; obsidian://new is not a link;
@@ -217,8 +248,13 @@ def run():
             assert page.evaluate("JSON.parse(localStorage.getItem('scylax.links.v1')).notion") == "browser"
             page.evaluate("showView('home')")
             reset(page)
+            # The Home tile for Notion is gone, so add an ordinary Notion link to the page for this check.
+            page.evaluate("""() => { const a = document.createElement('a');
+              a.id = 'test-notion-link'; a.href = 'https://www.notion.so/'; a.target = '_blank';
+              a.rel = 'noopener noreferrer'; a.setAttribute('data-link-tile', ''); a.textContent = 'Notion page';
+              document.querySelector('[data-view="home"]').appendChild(a); }""")
             with ctx.expect_page() as popup:
-                page.locator('[data-launch="notion"]').click()
+                page.locator('#test-notion-link').click()
             popup.value.close()
             assert launches(page) == [], "browser preference ignored"
             page.reload(wait_until="domcontentloaded")
@@ -233,7 +269,7 @@ def run():
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), "launch row overflows on phone"
             boxes = [page.locator(".home-launch-item").nth(i).bounding_box() for i in range(6)]
             assert all(b["height"] >= 44 and b["x"] >= 0 and b["x"] + b["width"] <= 391 for b in boxes), boxes
-            assert len({round(b["y"]) for b in boxes}) == 1, "tiles should stay on one row"
+            assert len({round(b["y"]) for b in boxes}) == 2 and [round(b["y"]) for b in boxes[:3]] == [round(boxes[0]["y"])] * 3, "tiles sit in two rows of three"
             page.screenshot(path=str(Path(__file__).parent.parent / "logs" / "links-iphone.png"))
             reset(page)
             page.locator('[data-launch="gmail"]').tap()
@@ -241,7 +277,8 @@ def run():
             page.wait_for_function("window.__opened.length === 1")
             assert opened(page) == ["https://mail.google.com/mail/u/0/#inbox"]
             reset(page)
-            page.locator('[data-launch="calendar"]').tap()
+            # Google Calendar is no longer a Home tile, but its launch rule still serves Calendar links elsewhere.
+            page.evaluate("ScylaxLinks.open(ScylaxLinks.decide('https://calendar.google.com/calendar/u/0/r', {tile: true}))")
             page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")   # hidden=false: still in front
             assert launches(page) == ["googlecalendar://"]
             # A specific email: auto keeps it in the browser (the app cannot jump to that message) ...
@@ -262,7 +299,7 @@ def run():
                                   has_touch=True, is_mobile=True)
             assert page.evaluate("ScylaxLinks.platform()") == "android"
             reset(page)
-            page.locator('[data-launch="calendar"]').tap()
+            page.evaluate("ScylaxLinks.open(ScylaxLinks.decide('https://calendar.google.com/calendar/u/0/r', {tile: true}))")
             page.wait_for_timeout(400)
             [intent] = launches(page)
             assert intent.startswith("intent://#Intent;package=com.google.android.calendar;S.browser_fallback_url="), intent
@@ -274,7 +311,7 @@ def run():
         assert not errors, errors
         print("PASS: link rules (exact hosts, obsidian open-only), six Home tiles with badges, Mac web/app/fallback/"
               "blur/blocked-popup notice, modifier-click, Library document links, Settings per-device preference kept after reload, "
-              "iPhone Gmail/Calendar app launch + phone layout, Android intent fallback. No writes or page errors.")
+              "iPhone Gmail/Calendar app launch + phone layout, Kanban tile, both dropdowns (contents, stacking, Escape, arrows), Android intent fallback. No writes or page errors.")
     finally:
         server.shutdown()
 

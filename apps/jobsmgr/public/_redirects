@@ -1,0 +1,4 @@
+/r/* /r 200
+https://jobsmgr.pro/* https://app.jobsmgr.pro/:splat 301
+https://www.jobsmgr.pro/* https://app.jobsmgr.pro/:splat 301
+https://linkedin-job-scout.pages.dev/* https://app.jobsmgr.pro/:splat 301

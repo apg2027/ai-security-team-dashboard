@@ -39,15 +39,38 @@
   const confirmDialog = $('work-confirm-dialog');
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-  const DEFAULT_AGENTS = {
-    default:   { name: 'Scylax',    role: 'Chief of staff',    color: '#D5B37B' },
-    dev:       { name: 'Dev',       role: 'Engineering',       color: '#72D7FF' },
-    research:  { name: 'Research',  role: 'Intelligence',      color: '#9BE8B0' },
-    assistant: { name: 'Assistant', role: 'Comms & calendar',  color: '#C9A6FF' },
-  };
-  let AGENTS = { ...DEFAULT_AGENTS };
+  /* The live crew decides who can be given work. Scylax always exists, so it is the only agent known before the
+     crew loads. PROFILES is who can be offered; AGENTS also keeps former agents so their old cards still show a name. */
+  const ATLAS = { name: 'Atlas', role: 'Chief of staff', color: '#D5B37B' };
+  const AGENT_COLORS = ['#72D7FF', '#9BE8B0', '#C9A6FF', '#FFA6A6', '#FFD172', '#72FFAF', '#D172FF'];
+  const FORMER_COLOR = 'var(--hud-dim)';
+  let AGENTS = { default: { ...ATLAS } };
   let PROFILES = Object.keys(AGENTS);
-  const portrait = p => `/avatar-${p}-sm.webp`;
+  let crewSeen = '';
+  const noPortrait = new Set();   // agents with no picture, so a missing one is only requested once
+  const portrait = p => window.__CUSTOM_PORTRAITS__?.[p] || `/avatar-${p}-sm.webp`;
+  function avatar(p, imgClass = 'wk-avatar', alt = '') {
+    const ring = `style="--agent:${esc(AGENTS[p]?.color || FORMER_COLOR)}"`;
+    if (!noPortrait.has(p) || window.__CUSTOM_PORTRAITS__?.[p]) {
+      return `<img${imgClass ? ` class="${imgClass}"` : ''} src="${esc(portrait(p))}" alt="${esc(alt)}"${alt ? ` title="${esc(alt)}"` : ''} ${ring} loading="lazy" data-agent-avatar="${esc(p)}">`;
+    }
+    return `<span class="wk-avatar" ${ring} aria-hidden="true">${esc(initialsOf(p))}</span>`;
+  }
+  function initialsOf(p) {
+    return AGENTS[p]?.initials || String(AGENTS[p]?.name || p || '?').slice(0, 2).toUpperCase();
+  }
+  /* A specialist without a picture gets its initials rather than a broken image. */
+  document.addEventListener('error', event => {
+    const key = event.target?.dataset?.agentAvatar;
+    if (!key) return;
+    noPortrait.add(key);
+    const fallback = document.createElement('span');
+    fallback.className = 'wk-avatar';
+    fallback.setAttribute('aria-hidden', 'true');
+    fallback.style.cssText = event.target.style.cssText;
+    fallback.textContent = initialsOf(key);
+    event.target.replaceWith(fallback);
+  }, true);
 
   /* Hermes statuses mapped to board sections mirroring Alfred's canonical columns. */
   const ALL_LANES = [
@@ -100,18 +123,21 @@
 
   /* ------------------------------------------------------------------ missions */
   const STAGES = [['work', 'Work'], ['check', 'Check'], ['summary', 'Summary']];
-  const STAGE_NOTE = { work: 'Lead agents do the work, side by side', check: 'Scylax checks the work holds up', summary: 'Scylax writes the final answer' };
-  const MISSION_STATE = { needs: ['blocked', 'Needs you'], running: ['running', 'In progress'], ready: ['ready', 'Ready'],
-                          done: ['done', 'Done'], waiting: ['todo', 'Waiting'] };
+  const STAGE_NOTE = { work: 'Lead agents do the work, side by side', check: 'Atlas checks the work holds up', summary: 'Atlas writes the final answer' };
+  const MISSION_STATE = { needs: ['blocked', 'Needs you'], review: ['review', 'Needs your review'], running: ['running', 'In progress'],
+                          ready: ['ready', 'Ready'], done: ['done', 'Done'], waiting: ['todo', 'Waiting'] };
+  /* A step an agent finished and handed to you for review is not blocked: it waits in In review. Only a step
+     that is actually stuck puts the mission in Blocked. */
   function stateOf(steps) {
     if (!steps.length) return 'waiting';
     if (steps.every(s => s.status === 'done')) return 'done';
-    if (steps.some(s => s.status === 'blocked' || s.status === 'review')) return 'needs';
+    if (steps.some(s => s.status === 'blocked')) return 'needs';
+    if (steps.some(s => s.status === 'review')) return 'review';
     if (steps.some(s => s.status === 'running')) return 'running';
     if (steps.some(s => s.status === 'ready')) return 'ready';
     return steps.some(s => s.status === 'done') ? 'running' : 'waiting';
   }
-  const missionLane = m => ({ needs: 'blocked', running: 'running', ready: 'ready', done: 'done', waiting: 'todo' })[stateOf(m.steps)];
+  const missionLane = m => ({ needs: 'blocked', review: 'review', running: 'running', ready: 'ready', done: 'done', waiting: 'todo' })[stateOf(m.steps)];
   const stepsOf = (m, role) => m.steps.filter(s => s.role === role);
   const missionOf = id => missions.find(m => m.id === id);
   const missionAgents = m => [...new Set(stepsOf(m, 'work').map(s => s.assignee).filter(Boolean))];
@@ -142,7 +168,7 @@
   function agentBadge(p, size = 'sm') {
     const a = AGENTS[p];
     if (!a) return `<span class="wk-agent wk-agent-${size} is-none"><span class="wk-avatar" aria-hidden="true">?</span><span>Unassigned</span></span>`;
-    return `<span class="wk-agent wk-agent-${size}" style="--agent:${a.color}"><img class="wk-avatar" src="${portrait(p)}" alt="" loading="lazy"><span>${esc(a.name)}</span></span>`;
+    return `<span class="wk-agent wk-agent-${size}" style="--agent:${a.color}">${avatar(p)}<span>${esc(a.name)}</span></span>`;
   }
   function say(text, tone = '') {
     if (!message) return;
@@ -165,25 +191,46 @@
     finally { if (button) button.disabled = false; }
   }
 
+  /* A stable colour per agent, so archiving one agent does not repaint the others. */
+  function colorFor(key) {
+    if (key === 'default') return ATLAS.color;
+    return AGENT_COLORS[[...String(key)].reduce((sum, c) => sum + c.charCodeAt(0), 0) % AGENT_COLORS.length];
+  }
+
+  /* Replaces the roster with the live crew. Returns true only when the crew actually changed. */
   function updateDynamicAgents(agentList) {
-    if (!Array.isArray(agentList) || !agentList.length) return;
-    const colors = ['#D5B37B', '#72D7FF', '#9BE8B0', '#C9A6FF', '#FFA6A6', '#FFD172', '#72FFAF', '#D172FF'];
-    let cIdx = 0;
+    if (!Array.isArray(agentList) || !agentList.length) return false;
+    const live = {};
     agentList.forEach(a => {
       const key = a.profile || a.key;
       if (!key) return;
-      if (!AGENTS[key]) {
-        AGENTS[key] = {
-          name: a.name || a.short || key,
-          role: a.role || a.tagline || 'Specialist',
-          color: a.color || colors[cIdx++ % colors.length],
-        };
-      } else {
-        if (a.name) AGENTS[key].name = a.name;
-        if (a.role) AGENTS[key].role = a.role;
-      }
+      live[key] = {
+        name: a.name || a.short || key,
+        role: a.role || a.tagline || '',
+        initials: a.initials || '',
+        color: a.color || colorFor(key),
+      };
     });
-    PROFILES = Object.keys(AGENTS);
+    if (!Object.keys(live).length) return false;
+    const seen = JSON.stringify(live);
+    if (seen === crewSeen) return false;
+    crewSeen = seen;
+    const crew = live.default ? live : { default: { ...ATLAS }, ...live };
+    const former = Object.fromEntries(Object.entries(AGENTS).filter(([key]) => !crew[key])
+      .map(([key, a]) => [key, { ...a, color: FORMER_COLOR, former: true }]));
+    AGENTS = { ...crew, ...former };
+    PROFILES = Object.keys(crew);
+    return true;
+  }
+
+  /* Cards can outlive the agent they were given to. Keep a name for those, but never offer them for new work. */
+  function rememberFormerAgents() {
+    const assignees = [...tasks.map(t => t.assignee), ...missions.flatMap(m => m.steps.map(s => s.assignee))];
+    assignees.filter(Boolean).forEach(key => {
+      if (AGENTS[key]) return;
+      const name = String(key).replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      AGENTS[key] = { name, role: '', color: FORMER_COLOR, former: true };
+    });
   }
 
   /* ------------------------------------------------------------------ filtering & sorting */
@@ -221,7 +268,7 @@
   function missionCard(m) {
     const state = stateOf(m.steps), [chip, label] = MISSION_STATE[state];
     const waiting = m.steps.find(s => s.status === 'blocked' || s.status === 'review');
-    const note = waiting ? notes.get(waiting.id) : '';
+    const note = waiting ? (notes.get(waiting.id) || tasks.find(x => x.id === waiting.id)?.latest_summary || '') : '';
     const leads = missionAgents(m);
     const doneStages = STAGES.filter(([r]) => stateOf(stepsOf(m, r)) === 'done').length;
     const stamp = Math.max(...m.steps.map(s => { const t = tasks.find(x => x.id === s.id) || {}; return t.completed_at || t.started_at || t.created_at || 0; }));
@@ -229,15 +276,27 @@
     return `<button type="button" class="wk-card wk-mission" data-mission-id="${esc(m.id)}" style="--agent:${lead}">
       <span class="wk-card-top"><span class="wk-kind">◆ Mission</span><span class="wk-status" data-status="${chip}">${label}</span><span class="wk-time">${esc(ago(stamp))}</span></span>
       <strong class="wk-card-title">${esc(goalLine(m))}</strong>
-      ${waiting ? `<span class="wk-card-blurb is-note"><b>${esc(AGENTS[waiting.assignee]?.name || 'Agent')} ${waiting.status === 'review' ? 'wants a review' : 'asks'}</b><span>${esc(String(note || 'Open the mission to see what is needed.').slice(0, 220))}</span></span>` : ''}
+      ${waiting ? (() => {
+        // Several steps can wait on you at once; naming only the first hid the rest inside the mission.
+        const reviews = m.steps.filter(s => s.status === 'review'), blocked = m.steps.filter(s => s.status === 'blocked');
+        if (!blocked.length && reviews.length > 1) {
+          const who = reviews.map(s => AGENTS[s.assignee]?.name || s.assignee).join(', ');
+          return `<span class="wk-card-blurb is-note"><b>${reviews.length} steps want your review</b><span>${esc(who)}. Open the mission to approve them.</span></span>`;
+        }
+        const card = tasks.find(x => x.id === waiting.id) || {}, by = notesBy.get(waiting.id) || card.latest_by;
+        const agent = AGENTS[waiting.assignee]?.name || 'Agent';
+        const head = waiting.status === 'review' ? agent + ' wants a review' : by && by !== waiting.assignee ? `${authorName(by)} parked ${agent}'s step` : agent + ' asks';
+        return `<span class="wk-card-blurb is-note"><b>${esc(head)}</b><span>${esc(String(note || 'Open the mission to see what is needed.').slice(0, 220))}</span></span>`;
+      })() : ''}
       <ol class="wk-steps" aria-label="Mission progress: ${doneStages} of 3 steps done">${STAGES.map(([r, l]) => `<li data-state="${stateOf(stepsOf(m, r))}">${l}</li>`).join('')}</ol>
-      <span class="wk-card-foot"><span class="wk-avatars">${leads.map(p => `<img class="wk-avatar" src="${portrait(p)}" alt="${esc(AGENTS[p]?.name || p)}" title="${esc(AGENTS[p]?.name || p)}" style="--agent:${AGENTS[p]?.color}">`).join('')}<span>${leads.map(p => AGENTS[p]?.name || p).join(' + ')}</span></span>${waiting ? '<span class="wk-cta">Reply →</span>' : `<span class="wk-time">${doneStages}/3</span>`}</span>
+      <span class="wk-card-foot"><span class="wk-avatars">${leads.map(p => avatar(p, 'wk-avatar', AGENTS[p]?.name || p)).join('')}<span>${esc(leads.map(p => AGENTS[p]?.name || p).join(' + '))}</span></span>${waiting ? '<span class="wk-cta">Reply →</span>' : `<span class="wk-time">${doneStages}/3</span>`}</span>
     </button>`;
   }
 
   function card(t) {
-    const lane = laneOf(t.status);
-    const note = lane === 'needs' ? notes.get(t.id) : '';
+    // Blocked and in-review cards are waiting on the owner; fetchNotes() loads their latest agent note.
+    const needsYou = t.status === 'blocked' || t.status === 'review';
+    const note = needsYou ? (notes.get(t.id) || t.latest_summary || '') : '';
     const blurb = note || t.body || t.result || '';
     const stamp = t.completed_at || t.started_at || t.created_at;
     const isSelected = selected.has(t.id);
@@ -251,13 +310,13 @@
         <span class="wk-time">${esc(ago(stamp))}</span>
       </span>
       <strong class="wk-card-title">${esc(t.title || t.id)}</strong>
-      ${blurb ? `<span class="wk-card-blurb${note ? ' is-note' : ''}">${note ? '<b>Agent asks</b>' : ''}<span>${esc(String(blurb).slice(0, 220))}</span></span>` : ''}
+      ${blurb ? `<span class="wk-card-blurb${note ? ' is-note' : ''}">${note ? `<b>${esc(noteHead(t, notesBy.get(t.id) || t.latest_by, t.status === 'review'))}</b>` : ''}<span>${esc(String(blurb).slice(0, 220))}</span></span>` : ''}
       <div class="wk-card-tags">
         ${p > 0 ? `<span class="wk-tag" title="Priority: ${PRIORITY_LABEL[p] || p}">P${p} · ${PRIORITY_LABEL[p] || 'Priority'}</span>` : ''}
         ${parentsCount > 0 ? `<span class="wk-tag" title="Dependencies">↳ ${parentsCount} dep</span>` : ''}
         ${t.workspace_kind ? `<span class="wk-tag">${esc(t.workspace_kind)}</span>` : ''}
       </div>
-      <span class="wk-card-foot">${agentBadge(t.assignee)}${lane === 'needs' ? '<span class="wk-cta">Reply →</span>' : ''}</span>
+      <span class="wk-card-foot">${agentBadge(t.assignee)}${needsYou ? `<span class="wk-cta">${t.status === 'review' ? 'Review →' : 'Reply →'}</span>` : ''}</span>
     </div>`;
   }
 
@@ -321,7 +380,7 @@
       <select id="work-bulk-agent" class="wk-select" aria-label="Assign selected">
         <option value="__choose">Assign agent…</option>
         <option value="">Unassigned</option>
-        ${PROFILES.map(p => `<option value="${p}">${esc(AGENTS[p].name)}</option>`).join('')}
+        ${PROFILES.map(p => `<option value="${esc(p)}">${esc(AGENTS[p].name)}</option>`).join('')}
       </select>
       <select id="work-bulk-status" class="wk-select" aria-label="Move selected">
         <option value="">Move status…</option>
@@ -338,6 +397,7 @@
   }
 
   function render() {
+    rememberFormerAgents();
     const shown = visible(), all = units();
     const LANES = activeLanes();
     const count = key => all.filter(u => unitLane(u) === key).length;
@@ -362,12 +422,13 @@
 
     // Agent chips
     const counts = { all: all.length, none: all.filter(u => unitAgents(u).includes(null)).length };
-    PROFILES.forEach(p => { counts[p] = all.filter(u => unitAgents(u).includes(p)).length; });
+    // A former agent keeps a chip only while cards are still assigned to it.
+    Object.keys(AGENTS).forEach(p => { counts[p] = all.filter(u => unitAgents(u).includes(p)).length; });
     if (chips) {
-      chips.innerHTML = [['all', 'Everyone'], ...PROFILES.map(p => [p, AGENTS[p].name]), ['none', 'Unassigned']]
+      chips.innerHTML = [['all', 'Everyone'], ...Object.keys(AGENTS).map(p => [p, AGENTS[p].name]), ['none', 'Unassigned']]
         .filter(([k]) => k === 'all' || counts[k] || filter === k)
-        .map(([k, label]) => `<button type="button" class="wk-chip" data-filter="${k}" aria-pressed="${filter === k}" style="--agent:${AGENTS[k]?.color || 'var(--hud)'}">
-          ${AGENTS[k] ? `<img src="${portrait(k)}" alt="" loading="lazy">` : ''}${esc(label)}<small>${counts[k] || 0}</small></button>`).join('');
+        .map(([k, label]) => `<button type="button" class="wk-chip" data-filter="${esc(k)}" aria-pressed="${filter === k}" style="--agent:${AGENTS[k]?.color || 'var(--hud)'}">
+          ${AGENTS[k] ? avatar(k, '') : ''}${esc(label)}<small>${counts[k] || 0}</small></button>`).join('');
     }
 
     // Board Selector
@@ -408,18 +469,20 @@
     board.setAttribute('aria-busy', String(!loaded));
   }
 
-  async function refresh() {
+  // fresh: skip the server's board cache (the Refresh button). Ordinary loads reuse it while
+  // the board is unchanged, which is what keeps opening the board fast.
+  async function refresh(fresh = false) {
     if (loading) return loading;
     loading = (async () => {
       try {
-        const response = await fetch('/api/work?board=' + encodeURIComponent(currentBoard), { cache: 'no-store' });
+        const response = await fetch('/api/work?board=' + encodeURIComponent(currentBoard) + (fresh ? '&fresh=1' : ''), { cache: 'no-store' });
         const data = await response.json();
         if (!response.ok) throw Error(data.error || 'Could not read the Hermes board');
         tasks = data.tasks || [];
         missions = data.missions || [];
         boards = data.boards || [{ slug: 'default', name: 'Default board' }];
         currentBoard = data.selected_board || currentBoard;
-        if (data.agents) updateDynamicAgents(data.agents);
+        if (data.agents && updateDynamicAgents(data.agents)) syncPickers();
         loaded = true;
         if (syncStatus) { syncStatus.textContent = 'Synced just now'; syncStatus.dataset.state = 'ok'; }
         if (message && message.dataset.tone === 'error') say('');
@@ -436,6 +499,10 @@
   }
 
   async function fetchNotes() {
+    // The board data already carries each waiting card's note (latest_summary); only an older server needs asking.
+    let seeded = false;
+    for (const t of tasks) if (t.latest_summary !== undefined && (t.status === 'blocked' || t.status === 'review') && notes.get(t.id) !== t.latest_summary) { notes.set(t.id, t.latest_summary); seeded = true; }
+    if (seeded) render();
     const want = tasks.filter(t => (t.status === 'blocked' || t.status === 'review') && !notes.has(t.id)).slice(0, 8);
     if (!want.length) return;
     await Promise.all(want.map(async t => {
@@ -453,9 +520,26 @@
     completed: 'Completed', assigned: 'Assigned', reassigned: 'Reassigned', commented: 'Note added', archived: 'Archived',
     review_requested: 'Sent for review', changes_requested: 'Changes requested', promoted: 'Moved to ready', reclaimed: 'Released', failed: 'Failed' };
 
+  // Notes carry the board's author: an agent's profile key ("default" is Atlas), "owner" for what you did here, or
+  // "claude" for what the coding assistant did on your behalf.
+  const OWNER_AUTHORS = new Set(['owner', 'user', 'operator']);
+  // The heading over a waiting card's note: the agent asks, or someone else (You, Claude) left the note.
+  function noteHead(t, by, review) {
+    if (review) return 'Wants a review';
+    return by && by !== t.assignee ? 'Note from ' + authorName(by) : 'Agent asks';
+  }
+  const notesBy = new Map();   // card id -> who wrote its waiting note, from the card's detail
+  function authorName(key) {
+    if (!key) return '';
+    if (OWNER_AUTHORS.has(key)) return 'You';
+    if (key === 'claude') return 'Claude';
+    if (key === 'auto-decomposer') return 'Hermes (split the card)';
+    return AGENTS[key]?.name || key;
+  }
+
   function timeline(d) {
     const items = [
-      ...(d.comments || []).map(c => ({ at: c.created_at, kind: 'comment', who: c.author || c.created_by || '', text: c.body || '' })),
+      ...(d.comments || []).map(c => ({ at: c.created_at, kind: 'comment', who: authorName(c.author || c.created_by || ''), text: c.body || '' })),
       ...(d.events || []).filter(e => !['heartbeat', 'tip_scratch_workspace', 'commented'].includes(e.kind))
         .map(e => ({ at: e.created_at, kind: e.kind, text: e.payload?.reason || e.payload?.summary || e.payload?.result || '' })),
     ].sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 40);
@@ -519,7 +603,7 @@
     const mission = t.mission_id && missionOf(t.mission_id);
     const back = mission ? `<button type="button" class="wk-back" data-act="back-mission">← ${esc(goalLine(mission).slice(0, 60))}</button>
       <p class="wk-step-of">${esc(({ work: 'Work step', check: 'Check step', summary: 'Summary step' })[t.mission_role] || 'Step')} of a mission</p>` : '';
-    const assign = `<select data-assign="${esc(t.id)}" aria-label="Assigned agent"><option value="">Unassigned</option>${PROFILES.map(p => `<option value="${p}" ${t.assignee === p ? 'selected' : ''}>${esc(AGENTS[p].name)}</option>`).join('')}</select>`;
+    const assign = `<select data-assign="${esc(t.id)}" aria-label="Assigned agent"><option value="">Unassigned</option>${PROFILES.map(p => `<option value="${esc(p)}" ${t.assignee === p ? 'selected' : ''}>${esc(AGENTS[p].name)}</option>`).join('')}${t.assignee && !PROFILES.includes(t.assignee) ? `<option value="${esc(t.assignee)}" selected>${esc(AGENTS[t.assignee]?.name || t.assignee)} (archived)</option>` : ''}</select>`;
     const pVal = Number(t.priority || 0);
 
     const parents = d?.links?.parents || [];
@@ -544,7 +628,7 @@
       ${back}
       <h2 id="work-sheet-title" class="wk-sheet-title">${esc(t.title || t.id)}</h2>
       <dl class="wk-meta">
-        <div><dt>Agent</dt><dd><span class="wk-agent wk-agent-md" style="--agent:${AGENTS[t.assignee]?.color || 'var(--hud-dim)'}">${t.assignee in AGENTS ? `<img class="wk-avatar" src="${portrait(t.assignee)}" alt="">` : '<span class="wk-avatar" aria-hidden="true">?</span>'}</span>${assign}</dd></div>
+        <div><dt>Agent</dt><dd><span class="wk-agent wk-agent-md" style="--agent:${AGENTS[t.assignee]?.color || 'var(--hud-dim)'}">${t.assignee in AGENTS ? avatar(t.assignee) : '<span class="wk-avatar" aria-hidden="true">?</span>'}</span>${assign}</dd></div>
         <div><dt>Priority</dt><dd>
           <select data-set-priority="${esc(t.id)}" class="wk-select">
             <option value="0" ${pVal === 0 ? 'selected' : ''}>Low</option>
@@ -558,7 +642,7 @@
         ${t.completed_at ? `<div><dt>Finished</dt><dd>${esc(when(t.completed_at))}</dd></div>` : ''}
         ${t.workspace_path ? `<div><dt>Workspace</dt><dd><code>${esc(t.workspace_path)}</code></dd></div>` : ''}
       </dl>
-      ${note ? `<section class="wk-callout" style="--agent:${AGENTS[t.assignee]?.color || 'var(--hud-amber)'}"><h3>Latest from ${esc(AGENTS[t.assignee]?.name || 'the agent')}</h3><p>${esc(note)}</p></section>` : ''}
+      ${note ? `<section class="wk-callout" style="--agent:${AGENTS[t.assignee]?.color || 'var(--hud-amber)'}"><h3>${(() => { const by = d?.latest_by || notesBy.get(t.id) || t.latest_by; return by && by !== t.assignee && s === 'blocked' ? 'Note from ' + esc(authorName(by)) : 'Latest from ' + esc(AGENTS[t.assignee]?.name || 'the agent'); })()}</h3><p>${esc(note)}</p></section>` : ''}
       ${developmentPanel(t, d)}
       ${actionsFor(t, note)}
 
@@ -639,6 +723,7 @@
       if (!r.ok) throw Error(d.error || 'Could not load card details');
       if (openId !== t.id) return;
       if (d.latest_summary !== undefined) notes.set(t.id, d.latest_summary || '');
+      if (d.latest_by !== undefined) { if (d.latest_by) notesBy.set(t.id, d.latest_by); else notesBy.delete(t.id); }
       try {
         const wr = await fetch('/api/development?id=' + encodeURIComponent(t.id), { cache: 'no-store' });
         if (wr.ok) d.development = await wr.json();
@@ -669,18 +754,32 @@
     el?.classList.add('is-open');
   }
 
+  /* The mission's answer: the summary card's stored result, or else what Atlas handed on with it, which the
+     activity line carries (mission_activity.py). Atlas usually leaves the result empty, so the box stayed blank. */
+  function finalHTML(m) {
+    const stored = stepsOf(m, 'summary').map(s => tasks.find(t => t.id === s.id)).find(t => t?.result);
+    const fin = stored ? { text: stored.result, status: 'done' } : missionLineCache.get(m.id)?.mission?.final;
+    if (!fin || !fin.text) return '';
+    const waiting = fin.status === 'review' ? ' · waiting for your review' : '';
+    return `<section class="wk-callout" style="--agent:var(--wk-ok)"><h3>Final answer${waiting}</h3><p class="wk-final-text">${esc(fin.text)}</p></section>`;
+  }
+
   function missionHTML(m) {
     const state = stateOf(m.steps), [chip, label] = MISSION_STATE[state];
-    const summaryStep = stepsOf(m, 'summary').map(s => tasks.find(t => t.id === s.id)).find(t => t?.result);
     const anyRunning = m.steps.some(s => s.status === 'running');
     const row = s => {
       const t = tasks.find(x => x.id === s.id) || s;
-      const note = (s.status === 'blocked' || s.status === 'review') ? notes.get(s.id) : '';
+      const note = (s.status === 'blocked' || s.status === 'review') ? (notes.get(s.id) || t.latest_summary || '') : '';
       const text = note || t.result || '';
-      return `<button type="button" class="wk-step" data-step-id="${esc(s.id)}" style="--agent:${AGENTS[s.assignee]?.color || 'var(--hud-dim)'}">
+      const open = `<button type="button" class="wk-step${s.status === 'review' ? ' wk-step-main' : ''}" data-step-id="${esc(s.id)}" style="--agent:${AGENTS[s.assignee]?.color || 'var(--hud-dim)'}">
         <span class="wk-step-top">${agentBadge(s.assignee)}<span class="wk-status" data-status="${esc(s.status)}">${esc(STATUS_LABEL[s.status] || s.status)}</span></span>
         ${text ? `<span class="wk-step-text${note ? ' is-note' : ''}">${esc(String(text).slice(0, 260))}</span>` : ''}
-        <span class="wk-step-open">${note ? 'Reply' : 'Open'} →</span></button>`;
+        <span class="wk-step-open">${s.status === 'review' ? 'Read it all' : note ? 'Reply' : 'Open'} →</span></button>`;
+      // A step handed to you for review can be approved here; sending it back needs a note, so that opens the card.
+      if (s.status !== 'review') return open;
+      return `<div class="wk-step-review" style="--agent:${AGENTS[s.assignee]?.color || 'var(--hud-dim)'}">${open}
+        <div class="wk-step-actions"><button type="button" class="wk-btn wk-primary" data-act="approve-step" data-id="${esc(s.id)}">Approve</button>
+        <button type="button" class="wk-btn" data-act="changes-step" data-id="${esc(s.id)}">Send back…</button></div></div>`;
     };
     return `
       <header class="wk-sheet-head">
@@ -688,14 +787,24 @@
         <button type="button" class="wk-close" data-close aria-label="Close">×</button>
       </header>
       <h2 id="work-sheet-title" class="wk-sheet-title">${esc(goalLine(m))}</h2>
+      <p class="wk-mission-meta" id="wk-mission-meta">${esc(missionMeta(m))}</p>
       ${String(m.goal || '').includes('\n') ? `<p class="wk-prose">${esc(m.goal)}</p>` : ''}
-      ${summaryStep ? `<section class="wk-callout" style="--agent:var(--wk-ok)"><h3>Final answer</h3><p>${esc(summaryStep.result)}</p></section>` : ''}
+      <div id="wk-mission-final">${finalHTML(m)}</div>
+      <span class="wk-eyebrow">Team</span>
+      <div class="wk-team">${[...new Set(m.steps.map(s => s.assignee).filter(Boolean))].map(p =>
+        `<span class="wk-team-chip" style="--agent:${esc(AGENTS[p]?.color || FORMER_COLOR)}">${avatar(p)}<span>${esc(AGENTS[p]?.name || p)}</span>${AGENTS[p]?.role ? `<small>${esc(AGENTS[p].role)}</small>` : ''}</span>`).join('')}</div>
+      <span class="wk-eyebrow">Steps</span>
       <ol class="wk-stages">${STAGES.map(([role, name], i) => {
         const steps = stepsOf(m, role);
         return `<li class="wk-stage" data-state="${stateOf(steps)}">
-          <div class="wk-stage-head"><span class="wk-stage-num">${stateOf(steps) === 'done' ? '✓' : i + 1}</span><div><b>${name}</b><small>${STAGE_NOTE[role]}</small></div></div>
+          <div class="wk-stage-head"><span class="wk-stage-num">${stateOf(steps) === 'done' ? '✓' : i + 1}</span><div><b>${name}</b><small>${STAGE_NOTE[role]}</small></div>${(() => {
+            const waiting = steps.filter(s => s.status === 'review');
+            return waiting.length > 1 ? `<button type="button" class="wk-btn wk-primary wk-approve-all" data-act="approve-steps" data-ids="${esc(waiting.map(s => s.id).join(','))}">Approve all ${waiting.length}</button>` : '';
+          })()}</div>
           <div class="wk-stage-steps">${steps.map(row).join('') || '<p class="wk-empty">No card for this step.</p>'}</div></li>`;
       }).join('')}</ol>
+      <span class="wk-eyebrow">What happened, in order</span>
+      <div id="wk-mission-line" aria-live="polite"><p class="wk-empty">Loading the mission's activity…</p></div>
       <footer class="wk-sheet-foot"><code class="wk-id">${esc(m.id)}</code>
         ${anyRunning ? '<span class="wk-hint">An agent is working on this mission right now.</span>' : '<button type="button" class="wk-btn wk-danger" data-act="archive-mission">Archive mission</button>'}</footer>`;
   }
@@ -703,15 +812,74 @@
   function openMissionSheet(id) {
     const m = missionOf(id);
     if (!m) { say('This mission is no longer on the board.', 'error'); return; }
+    const same = openMission === id && sheet.open;
     openMission = id; openId = null;
     sheetBody.innerHTML = missionHTML(m);
     if (!sheet.open) sheet.showModal();
-    sheet.scrollTop = 0;
+    if (!same) sheet.scrollTop = 0;
     highlight();
+    paintMissionLine(id);
+  }
+
+  /* The activity line (mission-activity.js) is read from the board's own record of every move, and redrawn
+     every few seconds while the sheet is open on a mission that is still going. */
+  let missionLineTimer = null;
+  const missionLineCache = new Map();   // mission id -> last activity, so a redraw never flashes "Loading"
+  function missionMeta(m) {
+    const cached = missionLineCache.get(m.id);
+    if (cached && window.MissionActivity) return window.MissionActivity.meta(cached, ago);
+    const n = new Set(m.steps.map(s => s.assignee).filter(Boolean)).size;
+    const done = m.steps.filter(s => s.status === 'done').length;
+    return `${n} agent${n === 1 ? '' : 's'} · ${m.steps.length ? Math.round(100 * done / m.steps.length) : 0}% done · Launched ${ago(m.created_at)}`;
+  }
+  async function paintMissionLine(id) {
+    clearTimeout(missionLineTimer);
+    const host = $('wk-mission-line');
+    if (!host || !window.MissionActivity) return;
+    const agent = p => AGENTS[p];
+    if (missionLineCache.has(id)) window.MissionActivity.paint(host, missionLineCache.get(id), agent);
+    try {
+      const r = await fetch(`/api/work/mission?id=${encodeURIComponent(id)}&board=${encodeURIComponent(currentBoard)}`, { cache: 'no-store' });
+      const d = await r.json();
+      if (!r.ok) throw Error(d.error || 'Could not read the mission activity');
+      const shape = x => JSON.stringify((x?.entries || []).map(e => [e.kind, e.card, e.state]));
+      const before = missionLineCache.get(id);
+      missionLineCache.set(id, d);
+      if (openMission !== id) return;
+      /* Something moved on the board: reload it, then redraw the whole sheet so its status chip and the step
+         list agree with the line below them. The scroll position is kept. */
+      if (before && shape(before) !== shape(d)) {
+        await refresh();
+        const fresh = missionOf(id);
+        if (openMission !== id || !sheet.open || !fresh) return;
+        const top = sheet.scrollTop;
+        sheetBody.innerHTML = missionHTML(fresh);
+        sheet.scrollTop = top;
+      }
+      window.MissionActivity.paint($('wk-mission-line'), d, agent);
+      const meta = $('wk-mission-meta');
+      if (meta) meta.textContent = window.MissionActivity.meta(d, ago);
+      const finalBox = $('wk-mission-final'), current = missionOf(id);
+      if (finalBox && current) {
+        const html = finalHTML(current);
+        if (finalBox.dataset.shown !== html) { finalBox.innerHTML = html; finalBox.dataset.shown = html; }
+      }
+      if (d.mission && d.mission.done < d.mission.steps) {
+        // While the page is hidden the line waits rather than stopping, so it catches up when you come back.
+        const tick = () => {
+          if (openMission !== id || !sheet.open) return;
+          if (document.hidden) { missionLineTimer = setTimeout(tick, 5000); return; }
+          paintMissionLine(id);
+        };
+        missionLineTimer = setTimeout(tick, 5000);
+      }
+    } catch (error) {
+      if (openMission === id && !missionLineCache.has(id)) host.innerHTML = `<p class="wk-empty">${esc(error.message)}</p>`;
+    }
   }
 
   function closeSheet() { if (sheet.open) sheet.close(); }
-  sheet.addEventListener('close', () => { openId = null; openMission = null; highlight(); });
+  sheet.addEventListener('close', () => { openId = null; openMission = null; clearTimeout(missionLineTimer); highlight(); });
   sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
 
   async function after(text) {
@@ -761,6 +929,24 @@
       if (!m || !confirmTwice(button, `Click again to archive all ${m.steps.length + 1} cards`)) return;
       const ids = [...(tasks.some(t => t.id === m.id) ? [m.id] : []), ...m.steps.map(s => s.id)];
       return busy(button, async () => { await send({ action: 'archive', ids }); closeSheet(); say('Mission archived.', 'ok'); await refresh(); });
+    }
+
+    if (openMission && ['approve-step', 'approve-steps', 'changes-step'].includes(button?.dataset.act)) {
+      const mission = openMission;
+      if (button.dataset.act === 'changes-step') return openSheet(button.dataset.id);
+      const ids = button.dataset.act === 'approve-steps' ? button.dataset.ids.split(',').filter(Boolean) : [button.dataset.id];
+      if (ids.length > 1 && !confirmTwice(button, `Click again to approve all ${ids.length}`)) return;
+      return busy(button, async () => {
+        // No result: the card keeps the agent's own, and an owner note is never mistaken for the answer.
+        if (ids.length === 1) await send({ action: 'complete', id: ids[0] });
+        else {
+          const r = await send({ action: 'bulk', ids, status: 'done', result: '' });
+          const failed = (r?.results || []).filter(x => !x.ok);
+          if (failed.length) throw Error(`${failed.length} of ${ids.length} could not be approved. Open them to check.`);
+        }
+        say(ids.length === 1 ? 'Step approved.' : `${ids.length} steps approved.`, 'ok');
+        await refresh(); openMissionSheet(mission);
+      });
     }
 
     if (!button || !openId) return;
@@ -868,7 +1054,7 @@
     const prioId = e.target.getAttribute('data-set-priority');
     if (prioId) {
       return busy(e.target, async () => {
-        await send({ action: 'task', id: prioId, priority: Number(e.target.value) });
+        await send({ action: 'edit', id: prioId, priority: Number(e.target.value) });
         await after('Priority updated.');
       });
     }
@@ -989,27 +1175,31 @@
     if (e.target.id === 'work-bulk-clear') { selected.clear(); render(); }
   });
 
+  /* The bulk endpoint answers ok even when some cards fail, so report per-card failures
+     and keep only the failed cards selected for another try. The message is shown after
+     refresh(), because a successful refresh clears any error message. */
+  async function runBulk(data, okMessage) {
+    const result = await send({ action: 'bulk', ...data });
+    const failed = (result.results || []).filter(r => !r.ok);
+    selected.clear();
+    failed.forEach(r => selected.add(r.id));
+    await refresh();
+    if (!failed.length) return say(okMessage, 'ok');
+    const total = (result.results || []).length;
+    say(`${failed.length} of ${total} not changed: ${failed[0].error || 'Hermes refused'}`, 'error');
+  }
+
   selectionBar?.addEventListener('change', async e => {
     if (!selected.size) return;
     const ids = [...selected];
     if (e.target.id === 'work-bulk-agent') {
       const val = e.target.value;
       if (val === '__choose') return;
-      await busy(e.target, async () => {
-        await send({ action: 'bulk', ids, assignee: val || 'none' });
-        selected.clear();
-        say('Assignments updated.', 'ok');
-        await refresh();
-      });
+      await busy(e.target, () => runBulk({ ids, assignee: val || 'none' }, 'Assignments updated.'));
     } else if (e.target.id === 'work-bulk-status') {
       const val = e.target.value;
       if (!val) return;
-      await busy(e.target, async () => {
-        await send({ action: 'bulk', ids, status: val });
-        selected.clear();
-        say('Statuses updated.', 'ok');
-        await refresh();
-      });
+      await busy(e.target, () => runBulk({ ids, status: val }, 'Statuses updated.'));
     }
   });
 
@@ -1027,22 +1217,39 @@
     const opts = [...(allowNone ? [['', 'Unassigned', '']] : []), ...PROFILES.map(p => [p, AGENTS[p].name, AGENTS[p].role])];
     const on = [].concat(selectedVal);
     el.innerHTML = opts.map(([v, label, role]) => `<label class="wk-pick-item${multi ? ' is-multi' : ''}" style="--agent:${AGENTS[v]?.color || 'var(--hud-dim)'}">
-      <input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${v}" ${on.includes(v) ? 'checked' : ''}>
-      ${v ? `<img src="${portrait(v)}" alt="">` : '<span class="wk-avatar" aria-hidden="true">?</span>'}<span><b>${esc(label)}</b>${role ? `<small>${esc(role)}</small>` : ''}</span></label>`).join('');
+      <input type="${multi ? 'checkbox' : 'radio'}" name="${name}" value="${esc(v)}" ${on.includes(v) ? 'checked' : ''}>
+      ${v ? avatar(v, '') : '<span class="wk-avatar" aria-hidden="true">?</span>'}<span><b>${esc(label)}</b>${role ? `<small>${esc(role)}</small>` : ''}</span></label>`).join('');
   }
   const missionForm = $('work-mission-form');
+  const isLive = key => PROFILES.includes(key);
+  /* Matches the backend's own default lead for a mission. */
+  const defaultLead = () => isLive(filter) ? filter : isLive('research') ? 'research' : 'default';
   function resetPickers() {
-    picker(composer.querySelector('[data-pick="assignee"]'), 'assignee', filter in AGENTS ? filter : '', true);
-    picker(composer.querySelector('[data-pick="workers"]'), 'workers', [filter in AGENTS ? filter : 'research'], false, true);
+    picker(composer.querySelector('[data-pick="assignee"]'), 'assignee', isLive(filter) ? filter : '', true);
+    picker(composer.querySelector('[data-pick="workers"]'), 'workers', [defaultLead()], false, true);
+    missionHint();
+  }
+  /* The crew can arrive while the dialog is open: redraw the choices and keep what was already ticked. */
+  function syncPickers() {
+    if (!composer.open) return;
+    const ticked = name => [...composer.querySelectorAll(`[name="${name}"]:checked`)].map(i => i.value).filter(isLive);
+    const leads = ticked('workers');
+    picker(composer.querySelector('[data-pick="assignee"]'), 'assignee', ticked('assignee')[0] || '', true);
+    picker(composer.querySelector('[data-pick="workers"]'), 'workers', leads.length ? leads : [defaultLead()], false, true);
     missionHint();
   }
   function missionHint() {
     const picked = [...missionForm.querySelectorAll('[name="workers"]:checked')].map(i => AGENTS[i.value]?.name || i.value);
     const who = picked.length > 1 ? picked.slice(0, -1).join(', ') + ' and ' + picked.at(-1) + ' work side by side' : picked.length ? picked[0] + ' does the work' : 'Pick at least one lead agent';
     missionForm.querySelector('.wk-hint').textContent = picked.length
-      ? `${who}, then Scylax checks it and writes the final answer. Hermes starts it within about a minute.` : who + '.';
+      ? `${who}, then Atlas checks it and writes the final answer. Hermes starts it within about a minute.` : who + '.';
   }
   missionForm.addEventListener('change', missionHint);
+  /* /api/state is fast and already streaming; /api/work can take half a minute, so it must not be what fills the crew. */
+  updateDynamicAgents(window.ScylaxState?.crew);
+  window.addEventListener('scylax:state', event => {
+    if (updateDynamicAgents(event.detail?.crew)) { syncPickers(); render(); }
+  });
   resetPickers();
 
   function setKind(kind) {
@@ -1191,7 +1398,7 @@
 
   /* ------------------------------------------------------------------ page wiring */
   $('work-new').addEventListener('click', () => openComposer('task'));
-  $('work-refresh').addEventListener('click', e => busy(e.currentTarget, async () => { notes.clear(); await refresh(); say('Board refreshed.', 'ok'); }));
+  $('work-refresh').addEventListener('click', e => busy(e.currentTarget, async () => { notes.clear(); await refresh(true); say('Board refreshed.', 'ok'); }));
   chips.addEventListener('click', e => { const c = e.target.closest('[data-filter]'); if (c) { filter = c.dataset.filter; render(); } });
   search.addEventListener('input', () => { query = search.value; render(); });
   board.addEventListener('click', e => {

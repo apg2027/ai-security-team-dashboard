@@ -126,12 +126,10 @@ body {
 .brand { display: flex; align-items: center; gap: 1rem; }
 .brand-icon {
   display: flex; align-items: center; justify-content: center;
-  width: 36px; height: 36px; border-radius: 9999px;
-  border: 1px solid rgba(213,179,123,0.55);
-  background: rgba(213,179,123,0.10);
+  width: 36px; height: 36px; border-radius: 9999px; overflow: hidden;
   box-shadow: 0 0 22px rgba(255,184,77,0.22);
-  color: var(--hud-amber);
 }
+.brand-icon img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .brand-name { font-size: 1.125rem; line-height: 1; }
 .brand-sub {
   font-size: 9px; text-transform: uppercase; letter-spacing: 0.2em;
@@ -492,546 +490,29 @@ body {
 .chip.builds .chip-dot { background: var(--chip-c); }
 .chip.builds.failing .chip-dot { animation: chip-loading-dot 1.2s ease-in-out infinite; }
 
-/* ---------- 9. Boot overlay: the crew at work, ~5s ----------
-   Agents fly into their pods round the core, each runs a little workbench (route / code /
-   read / inbox), types its task lines and streams packets down the wires; the core ignites
-   at ~3.35s, then the whole scene zooms through into the dashboard at 4.6s.
-   Moving parts are transform, opacity and clip-path (plus SMIL for the packets). The stage is
-   drawn at 1100x640 and scaled by --s (set inline in index.html). The task lines are
-   illustrative copy until /api/boot-feed swaps in real ones. */
+/* ---------- 9. Boot overlay: splash.mp4 ----------
+   The overlay fills the window. #boot gets .bt-leave from the script after it in index.html when the
+   video is about to end, and dissolves over 700ms; the same script removes it afterwards. */
 #boot {
   pointer-events: none;
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 2147483000;   /* over everything, including the floating Talk / Chat dock */
   overflow: hidden;
-  background: #060911;
+  background: #0f151b;
   color: #fff;
-  animation: boot-out 700ms cubic-bezier(0.55, 0, 0.75, 0.2) 4600ms forwards;
 }
-
-/* ---- Sky: aurora, stars, moving floor grid ---- */
-#boot .bt-sky { position: absolute; inset: 0; opacity: 0; animation: bt-fade 900ms ease-out forwards; }
-#boot .bt-aurora {
-  position: absolute;
-  width: 70vmax; height: 70vmax;
-  border-radius: 50%;
-  opacity: 0.55;
-}
-#boot .bt-aurora--a { left: -18vmax; top: -30vmax; background: radial-gradient(circle, rgba(114,215,255,0.32), rgba(114,215,255,0) 62%); animation: bt-drift-a 9s ease-in-out infinite alternate; }
-#boot .bt-aurora--b { right: -22vmax; top: -18vmax; background: radial-gradient(circle, rgba(185,166,255,0.30), rgba(185,166,255,0) 62%); animation: bt-drift-b 11s ease-in-out infinite alternate; }
-#boot .bt-aurora--c { left: 18vmax; bottom: -44vmax; background: radial-gradient(circle, rgba(213,179,123,0.26), rgba(213,179,123,0) 60%); animation: bt-drift-a 10s ease-in-out infinite alternate-reverse; }
-#boot .bt-stars {
-  position: absolute; inset: -10%;
-  background-image:
-    radial-gradient(1.4px 1.4px at 12% 18%, #fff, transparent),
-    radial-gradient(1px 1px at 32% 72%, #cfefff, transparent),
-    radial-gradient(1.6px 1.6px at 58% 34%, #fff, transparent),
-    radial-gradient(1px 1px at 78% 62%, #ffe8c2, transparent),
-    radial-gradient(1.2px 1.2px at 88% 14%, #fff, transparent),
-    radial-gradient(1px 1px at 46% 90%, #d9d0ff, transparent);
-  background-size: 340px 300px;
-  opacity: 0.7;
-  animation: bt-twinkle 2.6s ease-in-out infinite alternate, bt-stars-move 30s linear infinite;
-}
-#boot .bt-stars--far { background-size: 190px 170px; opacity: 0.35; animation-duration: 3.4s, 50s; animation-delay: -1.3s, 0s; }
-#boot .bt-floor {
-  position: absolute; left: -50%; right: -50%; bottom: -8%; height: 52%;
-  transform: perspective(420px) rotateX(64deg);
-  transform-origin: 50% 100%;
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(0deg, #000 10%, transparent 92%);
-          mask-image: linear-gradient(0deg, #000 10%, transparent 92%);
-}
-#boot .bt-floor i {
-  position: absolute; left: 0; right: 0; top: -60px; bottom: 0;
-  background-image:
-    linear-gradient(rgba(114,215,255,0.22) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(114,215,255,0.16) 1px, transparent 1px);
-  background-size: 60px 60px;
-  animation: bt-floor 1.4s linear infinite;
-}
-
-/* Thin progress line across the very top: the whole sequence in one bar. */
-#boot .bt-progress { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: rgba(255,255,255,0.05); }
-#boot .bt-progress i {
-  display: block; height: 100%;
-  background: linear-gradient(90deg, #D5B37B, #72D7FF, #7FE3B0, #B9A6FF);
-  box-shadow: 0 0 12px rgba(114,215,255,0.8);
-  transform: scaleX(0); transform-origin: left center;
-  animation: bt-fill 4.3s cubic-bezier(0.3, 0.1, 0.3, 1) 0.1s forwards;
-}
-
-/* ---- Stage ---- */
-#boot .bt-stage {
-  position: absolute;
-  left: 50%; top: calc(50% - 22px);
-  width: 1100px; height: 640px;
-  margin: -320px 0 0 -550px;
-  transform: scale(var(--s, 1));
-}
-#boot .bt-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-#boot .bt-wire {
-  fill: none; stroke-width: 1.6; stroke-linecap: round; opacity: 0.6;
-  stroke-dasharray: 1; stroke-dashoffset: 1;
-  animation: bt-draw 900ms cubic-bezier(0.22, 1, 0.32, 1) calc(0.9s + var(--k, 0s)) forwards;
-}
-#boot .bt-flow {
-  fill: none; stroke: rgba(230,249,255,0.55); stroke-width: 1.4; stroke-linecap: round;
-  stroke-dasharray: 0.02 0.06; opacity: 0;
-  animation: bt-fade 400ms ease-out 1.5s forwards, bt-march 900ms linear 1.5s infinite;
-}
-#boot .bt-pk { filter: drop-shadow(0 0 6px rgba(255,240,200,0.9)); }
-
-/* ---- Core: reactor orb with orbits, letters, status ---- */
-#boot .bt-core {
-  position: absolute; left: 50%; top: 50%;
-  width: 360px; margin-left: -180px; margin-top: -185px;
-  text-align: center;
-}
-#boot .bt-reactor {
-  --orb: 136px;
-  position: relative; height: 172px;
-  perspective: 600px;
-}
-#boot .bt-reactor > * { position: absolute; left: 50%; top: 50%; }
-#boot .bt-halo {
-  width: 330px; height: 330px; margin: -165px 0 0 -165px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(255,226,168,0.22) 0%, rgba(114,215,255,0.12) 34%, rgba(114,215,255,0) 66%);
-  opacity: 0; transform: scale(0.5);
-  animation: bt-pop 900ms cubic-bezier(0.16, 1, 0.3, 1) 0.2s forwards, bt-breathe 2.4s ease-in-out 1.2s infinite;
-}
-#boot .bt-orb {
-  width: var(--orb); height: var(--orb);
-  margin: calc(var(--orb) / -2) 0 0 calc(var(--orb) / -2);
-  border-radius: 50%; overflow: hidden;
-  background: radial-gradient(circle at 36% 30%, #F2FCFF 0%, #A6ECFF 14%, #3A8FD0 42%, #142A55 72%, #0B1430 100%);
-  box-shadow: 0 0 40px rgba(114,215,255,0.55), 0 0 90px rgba(114,215,255,0.25), inset -12px -16px 30px rgba(4,8,22,0.75);
-  opacity: 0; transform: scale(0);
-  animation: bt-orb-in 1000ms cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s forwards, bt-gulp 650ms ease-out 2.05s 2, bt-ignite 900ms cubic-bezier(0.2, 0.8, 0.2, 1) 3.35s forwards;
-}
-#boot .bt-orb-swirl {
-  position: absolute; inset: -20%; border-radius: 50%;
-  background: conic-gradient(from 0deg, transparent, rgba(255,226,168,0.55), transparent 30%, rgba(185,166,255,0.5), transparent 58%, rgba(127,227,176,0.45), transparent 84%);
-  mix-blend-mode: screen;
-  animation: bt-turn 3.2s linear infinite;
-}
-#boot .bt-orb-shine {
-  position: absolute; left: 18%; top: 12%; width: 34%; height: 22%; border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(255,255,255,0.75), transparent 70%);
-}
-#boot .bt-orbit {
-  width: 250px; height: 250px; margin: -125px 0 0 -125px;
-  border-radius: 50%;
-  border: 1px solid rgba(166,236,255,0.28);
-  opacity: 0;
-  transform-style: preserve-3d;
-}
-#boot .bt-orbit b {
-  position: absolute; left: 50%; top: -5px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%;
-  background: #FFE2A8; box-shadow: 0 0 12px 2px rgba(255,226,168,0.9);
-}
-#boot .bt-orbit--1 { --tilt: rotateX(72deg) rotateY(-12deg); transform: var(--tilt); animation: bt-fade 600ms ease-out 0.45s forwards, bt-orbit 3.6s linear 0.45s infinite; }
-#boot .bt-orbit--2 { --tilt: rotateX(72deg) rotateY(52deg); width: 210px; height: 210px; margin: -105px 0 0 -105px; border-color: rgba(185,166,255,0.3); transform: var(--tilt); animation: bt-fade 600ms ease-out 0.6s forwards, bt-orbit 2.8s linear 0.6s infinite reverse; }
-#boot .bt-orbit--2 b { background: #DCD2FF; box-shadow: 0 0 12px 2px rgba(185,166,255,0.9); }
-#boot .bt-orbit--3 { --tilt: rotateX(72deg) rotateY(-70deg); width: 290px; height: 290px; margin: -145px 0 0 -145px; border-style: dashed; border-color: rgba(127,227,176,0.24); transform: var(--tilt); animation: bt-fade 600ms ease-out 0.75s forwards, bt-orbit 5s linear 0.75s infinite; }
-#boot .bt-orbit--3 b { background: #B8F5D6; box-shadow: 0 0 12px 2px rgba(127,227,176,0.9); }
-#boot .bt-shock {
-  width: 140px; height: 140px; margin: -70px 0 0 -70px; border-radius: 50%;
-  border: 2px solid rgba(255,226,168,0.9);
-  opacity: 0; transform: scale(0.8);
-  animation: bt-shock 900ms cubic-bezier(0.16, 1, 0.3, 1) 3.35s forwards;
-}
-#boot .bt-burst { width: 0; height: 0; }
-#boot .bt-burst i {
-  position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%;
-  background: #FFE2A8; box-shadow: 0 0 10px 2px rgba(255,226,168,0.8);
-  opacity: 0; transform: rotate(var(--a)) translateX(60px);
-  animation: bt-spark 1000ms cubic-bezier(0.16, 1, 0.3, 1) 3.35s forwards;
-}
-#boot .bt-burst i:nth-child(3n+1) { background: #A6ECFF; box-shadow: 0 0 10px 2px rgba(114,215,255,0.8); }
-#boot .bt-burst i:nth-child(3n+2) { background: #DCD2FF; box-shadow: 0 0 10px 2px rgba(185,166,255,0.8); width: 4px; height: 4px; }
-
-#boot .bt-core-title {
-  margin-top: 8px;
-  font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: 0.24em;
-  padding-left: 0.24em;
-}
-/* Soft dark plate behind the name so the wires never run through the letters. */
-#boot .bt-core-title { position: relative; z-index: 0; }
-#boot .bt-core-title::before {
-  content: ""; position: absolute; left: 50%; top: 50%; z-index: -1;
-  width: 330px; height: 150px; margin: -55px 0 0 -165px;
-  background: radial-gradient(closest-side, rgba(6,9,17,0.92), rgba(6,9,17,0.7) 55%, rgba(6,9,17,0));
-}
-#boot .bt-core-title span {
-  display: inline-block;
-  background: linear-gradient(100deg, #fff 20%, #A6ECFF 40%, #FFE2A8 55%, #fff 75%);
-  background-size: 300% 100%;
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-  opacity: 0; transform: translateY(-26px) scale(1.4);
-  animation: bt-letter 700ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(0.55s + var(--i) * 0.07s) forwards, bt-shimmer 2.4s linear 1.4s infinite;
-}
-#boot .bt-core-sub {
-  margin-top: 8px;
-  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.42em; text-transform: uppercase;
-  color: rgba(255,255,255,0.5);
-  opacity: 0; animation: bt-fade 600ms ease-out 1.1s forwards;
-}
-#boot .bt-core-status {
-  margin-top: 12px;
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 5px 12px; border-radius: 999px;
-  border: 1px solid rgba(127,227,176,0.4); background: rgba(127,227,176,0.08);
-  font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase;
-  color: #9EF0C6;
-  opacity: 0; transform: translateY(8px) scale(0.9);
-  animation: bt-up 500ms cubic-bezier(0.34, 1.56, 0.64, 1) 3.45s forwards;
-}
-#boot .bt-core-status i {
-  width: 7px; height: 7px; border-radius: 50%; background: #7FE3B0; box-shadow: 0 0 8px #7FE3B0;
-  animation: bt-blink 1s ease-in-out 3.5s infinite;
-}
-
-/* ---- Agent pods ---- */
-#boot .bt-agent {
-  --ac: #72D7FF;
-  position: absolute; width: 300px;
-  box-sizing: border-box; padding: 14px 16px 16px;
-  border-radius: 18px; overflow: hidden;
-  background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--ac) 16%, transparent), transparent 60%),
-    linear-gradient(160deg, rgba(20,32,54,0.92), rgba(9,13,24,0.95));
-  border: 1px solid color-mix(in srgb, var(--ac) 32%, transparent);
-  box-shadow: 0 30px 70px -28px rgba(0,0,0,0.85), 0 0 0 1px rgba(255,255,255,0.02), inset 0 1px 0 rgba(255,255,255,0.06);
-  opacity: 0;
-  transform: translate(var(--dx), var(--dy)) rotate(var(--r)) scale(0.86);
-  animation:
-    bt-card-in 900ms cubic-bezier(0.34, 1.4, 0.64, 1) calc(0.3s + var(--k)) forwards,
-    bt-float 3.2s ease-in-out calc(1.2s + var(--k)) infinite,
-    bt-card-done 1200ms ease-out calc(3.35s + var(--k) * 0.5) forwards;
-}
-#boot .bt-agent::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, var(--ac), transparent);
-}
-/* Sheen that sweeps across each pod when its work lands. */
-#boot .bt-agent::after {
-  content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 40%;
-  background: linear-gradient(100deg, transparent, rgba(255,255,255,0.12), transparent);
-  transform: translateX(0) skewX(-14deg); opacity: 0;
-  animation: bt-sheen 900ms ease-out calc(3.4s + var(--k) * 0.5) forwards;
-}
-#boot .bt-agent--scylax    { left: 0;  top: 0; }
-#boot .bt-agent--dev       { right: 0; top: 0; }
-#boot .bt-agent--research  { left: 0;  bottom: 0; }
-#boot .bt-agent--assistant { right: 0; bottom: 0; }
-
-#boot .bt-head { display: flex; align-items: center; gap: 12px; }
-#boot .bt-ava {
-  position: relative; flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%;
-  animation: bt-bob 1.6s ease-in-out calc(1.2s + var(--k)) infinite;
-}
-#boot .bt-ava::before {
-  content: ""; position: absolute; inset: -3px; border-radius: 50%;
-  background: conic-gradient(var(--ac), transparent 35%, var(--ac) 60%, transparent 85%, var(--ac));
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
-          mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px));
-  animation: bt-turn 2.2s linear infinite;
-}
-#boot .bt-ava img {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-  border-radius: 50%; object-fit: cover; object-position: 50% 22%;
-  box-shadow: 0 0 0 2px rgba(10,15,25,0.9);
-}
-#boot .bt-id { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-#boot .bt-id b { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0.06em; color: var(--ac); }
-#boot .bt-id small {
-  margin-top: 2px; font-family: var(--font-mono); font-size: 8.5px; letter-spacing: 0.22em; text-transform: uppercase;
-  color: rgba(255,255,255,0.45); white-space: nowrap;
-}
-#boot .bt-state { position: relative; display: grid; flex: 0 0 auto; }
-#boot .bt-state > span {
-  grid-area: 1 / 1; justify-self: end;
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 8px; border-radius: 999px;
-  font-family: var(--font-mono); font-size: 8.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase;
-  white-space: nowrap;
-}
-#boot .bt-st-work {
-  color: var(--ac); background: color-mix(in srgb, var(--ac) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ac) 35%, transparent);
-  opacity: 0;
-  animation: bt-fade 300ms ease-out calc(0.9s + var(--k)) forwards, bt-out 250ms ease-in calc(3.3s + var(--k) * 0.5) forwards;
-}
-#boot .bt-st-work i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: bt-blink 0.6s ease-in-out infinite; }
-#boot .bt-st-done {
-  color: #0B1A12; background: #7FE3B0; box-shadow: 0 0 14px rgba(127,227,176,0.6);
-  opacity: 0; transform: scale(0.4);
-  animation: bt-up 450ms cubic-bezier(0.34, 1.8, 0.64, 1) calc(3.4s + var(--k) * 0.5) forwards;
-}
-
-/* ---- Workbench scenes (each 54px tall) ---- */
-#boot .bt-scene {
-  position: relative; height: 54px; margin-top: 12px;
-  border-radius: 10px; overflow: hidden;
-  background: rgba(3,6,14,0.55);
-  border: 1px solid rgba(255,255,255,0.06);
-  opacity: 0;
-  animation: bt-fade 400ms ease-out calc(0.8s + var(--k)) forwards;
-}
-
-/* Scylax: three lanes, a ticket shoots down each and lights its label. */
-#boot .bt-scene--route { display: grid; align-content: center; gap: 4px; padding: 0 10px; }
-#boot .bt-lane { display: grid; grid-template-columns: 1fr 34px; align-items: center; gap: 8px; }
-#boot .bt-lane-track {
-  position: relative; height: 8px;
-  background: repeating-linear-gradient(90deg, rgba(255,255,255,0.12) 0 4px, transparent 4px 9px) center / 100% 1px no-repeat;
-}
-#boot .bt-ticket {
-  position: absolute; inset: 0;
-  transform: translateX(-12%);
-  animation: bt-ticket 800ms cubic-bezier(0.6, 0, 0.3, 1) calc(1.05s + var(--k) + var(--d)) 2 both;
-}
-#boot .bt-ticket::before {
-  content: ""; position: absolute; left: 0; top: 0; width: 22px; height: 8px; border-radius: 3px;
-  background: var(--c); box-shadow: 0 0 10px var(--c);
-}
-#boot .bt-lane em {
-  font-style: normal; text-align: center;
-  font-family: var(--font-mono); font-size: 7.5px; font-weight: 700; letter-spacing: 0.1em; line-height: 11px;
-  border-radius: 4px;
-  color: rgba(255,255,255,0.35); border: 1px solid rgba(255,255,255,0.12);
-  animation: bt-lane-hit 500ms ease-out calc(1.75s + var(--k) + var(--d)) forwards;
-}
-
-/* Dev: a tiny editor fills with code, then the build goes green. */
-#boot .bt-win { position: absolute; left: 9px; top: 8px; display: flex; gap: 4px; }
-#boot .bt-win i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,0.18); }
-#boot .bt-win i:first-child { background: #FF7B7B; } #boot .bt-win i:nth-child(2) { background: #FFC777; } #boot .bt-win i:last-child { background: #7FE3B0; }
-#boot .bt-code { position: absolute; left: 34px; right: 10px; top: 7px; display: grid; gap: 5px; }
-#boot .bt-cl {
-  display: flex; gap: 5px; height: 5px; padding-left: var(--in, 0);
-  clip-path: inset(0 100% 0 0);
-  animation: bt-typeline 420ms steps(7, end) calc(1.05s + var(--k) + var(--l) * 0.42s) forwards;
-}
-#boot .bt-cl i { display: block; width: var(--w); height: 100%; border-radius: 3px; background: var(--c); }
-#boot .bt-cl:last-child::after {
-  content: ""; width: 2px; height: 8px; margin-top: -1.5px; background: #fff;
-  animation: bt-blink 0.5s steps(1) infinite;
-}
-#boot .bt-pass {
-  position: absolute; right: 8px; bottom: 6px;
-  padding: 2px 8px; border-radius: 999px;
-  font-family: var(--font-mono); font-size: 8.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
-  color: #0B1A12; background: #7FE3B0; box-shadow: 0 0 12px rgba(127,227,176,0.7);
-  opacity: 0; transform: scale(0.3) rotate(-8deg);
-  animation: bt-stamp 500ms cubic-bezier(0.34, 1.8, 0.64, 1) calc(3.0s + var(--k)) forwards;
-}
-
-/* Research: four sources, a lens sweeps over them, each gets a tick. */
-#boot .bt-scene--docs { display: flex; align-items: center; justify-content: space-around; padding: 0 8px; }
-#boot .bt-doc {
-  position: relative; width: 38px; height: 34px; box-sizing: border-box; padding: 6px 6px 0;
-  display: grid; align-content: start; gap: 4px;
-  border-radius: 5px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
-  animation: bt-doc-hit 400ms ease-out calc(1.35s + var(--k) + var(--n) * 0.36s) forwards;
-}
-#boot .bt-doc i { display: block; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.22); }
-#boot .bt-doc i:nth-child(2) { width: 75%; } #boot .bt-doc i:nth-child(3) { width: 55%; }
-#boot .bt-doc b {
-  position: absolute; right: -6px; top: -6px; width: 15px; height: 15px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 9px; line-height: 1; color: #0B1A12;
-  background: #7FE3B0; box-shadow: 0 0 8px rgba(127,227,176,0.8);
-  opacity: 0; transform: scale(0);
-  animation: bt-up 380ms cubic-bezier(0.34, 1.8, 0.64, 1) calc(1.45s + var(--k) + var(--n) * 0.36s) forwards;
-}
-#boot .bt-doc { overflow: visible; }
-#boot .bt-scene--docs { overflow: visible; }
-#boot .bt-lens {
-  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
-  opacity: 0;
-  animation: bt-lens 1.7s cubic-bezier(0.45, 0, 0.55, 1) calc(1.0s + var(--k)) forwards;
-}
-#boot .bt-lens svg { position: absolute; left: 4px; top: 12px; filter: drop-shadow(0 0 6px rgba(127,227,176,0.6)); animation: bt-lens-bob 0.42s ease-in-out calc(1.0s + var(--k)) 4 alternate; }
-
-/* Assistant: envelopes arc into the tray, the counter runs to 12. */
-#boot .bt-fly {
-  position: absolute; left: 10px; top: 0; width: calc(100% - 20px); height: 100%;
-  opacity: 0;
-  animation: bt-fly-x 700ms cubic-bezier(0.5, 0, 0.6, 1) calc(1.05s + var(--k) + var(--n) * 0.38s) forwards;
-}
-#boot .bt-env {
-  position: absolute; left: 0; top: 30px; width: 22px; height: 15px; border-radius: 3px;
-  background: linear-gradient(160deg, #EDE7FF, #B9A6FF);
-  box-shadow: 0 0 10px rgba(185,166,255,0.6);
-  animation: bt-fly-y 700ms cubic-bezier(0.3, 0, 0.7, 1) calc(1.05s + var(--k) + var(--n) * 0.38s) forwards;
-}
-#boot .bt-env::before {
-  content: ""; position: absolute; inset: 0 0 35% 0;
-  background: #8C7AE0; clip-path: polygon(0 0, 100% 0, 50% 100%);
-}
-#boot .bt-tray {
-  position: absolute; right: 10px; top: 8px; bottom: 8px; width: 66px;
-  display: grid; place-items: center; align-content: center;
-  border-radius: 8px; border: 1px dashed rgba(185,166,255,0.45); background: rgba(185,166,255,0.08);
-}
-#boot .bt-count {
-  height: 20px; overflow: hidden;
-  font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 20px; color: #DCD2FF;
-}
-#boot .bt-strip { display: flex; flex-direction: column; animation: bt-count 1.6s steps(12, end) calc(1.15s + var(--k)) forwards; }
-#boot .bt-strip b { display: block; height: 20px; }
-#boot .bt-tray small { font-family: var(--font-mono); font-size: 7px; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(255,255,255,0.45); }
-
-/* ---- Job list: each line types in, then its bar fills ---- */
-#boot .bt-jobs { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
-#boot .bt-jobs li {
-  display: grid; gap: 5px; opacity: 0;
-  animation: bt-fade 250ms ease-out calc(1.2s + var(--k) + var(--j) * 0.34s) forwards;
-}
-#boot .bt-line {
-  display: block; overflow: hidden; white-space: nowrap; text-overflow: clip;
-  font-family: var(--font-mono); font-size: 11px; line-height: 1.3; color: rgba(255,255,255,0.82);
-  clip-path: inset(0 100% 0 0);
-  animation: bt-typeline 560ms steps(20, end) calc(1.2s + var(--k) + var(--j) * 0.34s) forwards;
-}
-#boot .bt-track { display: block; height: 3px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,0.07); }
-#boot .bt-track i {
-  display: block; width: 100%; height: 100%;
-  transform: scaleX(0); transform-origin: left center;
-  background: linear-gradient(90deg, var(--ac), #F2FCFF);
-  box-shadow: 0 0 8px var(--ac);
-  animation: bt-fill 1000ms cubic-bezier(0.4, 0, 0.2, 1) calc(1.6s + var(--k) + var(--j) * 0.34s) forwards;
-}
-
-/* ---- Bottom: skip hint and event tape ---- */
+#boot.bt-leave { animation: boot-out 700ms cubic-bezier(0.45, 0, 0.55, 1) forwards; }
+#boot .bt-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
 #boot .bt-skip {
-  position: absolute; left: 0; right: 0; bottom: 68px; text-align: center;
+  position: absolute; left: 0; right: 0; bottom: 28px; text-align: center;
   font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.3em; text-transform: uppercase;
-  color: rgba(255,255,255,0.3);
-  opacity: 0; animation: bt-fade 600ms ease-out 1.6s forwards;
+  color: rgba(255,255,255,0.35); text-shadow: 0 0 8px rgba(0,0,0,0.8);
+  opacity: 0; animation: bt-fade 800ms ease-out 1.2s forwards;
 }
-#boot .bt-ticker {
-  position: absolute; left: 0; right: 0; bottom: 26px; height: 28px;
-  display: flex; align-items: center; overflow: hidden;
-  border-top: 1px solid rgba(114,215,255,0.12); border-bottom: 1px solid rgba(114,215,255,0.12);
-  background: rgba(6,9,17,0.6);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-          mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-  opacity: 0; animation: bt-fade 600ms ease-out 1.2s forwards;
-}
-#boot .bt-tape {
-  display: flex; white-space: nowrap; width: max-content;
-  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
-  color: rgba(255,255,255,0.5);
-  animation: bt-tape 22s linear 1.2s infinite;
-}
-#boot .bt-tape span { padding: 0 26px; }
-#boot .bt-tape span + span::before { content: "·"; margin-right: 26px; color: rgba(114,215,255,0.5); }
-#boot .bt-tape b { color: var(--hud-amber); font-weight: 600; }
-
-/* ---- Keyframes ---- */
-@keyframes boot-out   { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.12); } }
-@keyframes bt-fade    { from { opacity: 0; } to { opacity: 1; } }
-@keyframes bt-out     { to { opacity: 0; transform: scale(0.6); } }
-@keyframes bt-up      { to { opacity: 1; transform: none; } }
-@keyframes bt-pop     { to { opacity: 1; transform: scale(1); } }
-@keyframes bt-draw    { to { stroke-dashoffset: 0; } }
-@keyframes bt-march   { to { stroke-dashoffset: -0.08; } }
-@keyframes bt-fill    { to { transform: scaleX(1); } }
-@keyframes bt-turn    { to { transform: rotate(360deg); } }
-@keyframes bt-blink   { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
-@keyframes bt-tape    { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@keyframes bt-typeline{ to { clip-path: inset(0 0 0 0); } }
-@keyframes bt-drift-a { from { transform: translate(0, 0) scale(1); } to { transform: translate(6vmax, 4vmax) scale(1.15); } }
-@keyframes bt-drift-b { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-7vmax, 5vmax) scale(0.95); } }
-@keyframes bt-twinkle { from { opacity: 0.25; } to { opacity: 0.8; } }
-@keyframes bt-stars-move { to { transform: translate3d(-340px, 0, 0); } }
-@keyframes bt-floor   { from { transform: translateY(0); } to { transform: translateY(60px); } }
-@keyframes bt-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
-@keyframes bt-orb-in  { 0% { opacity: 0; transform: scale(0); } 100% { opacity: 1; transform: scale(1); } }
-@keyframes bt-gulp    { 0% { transform: scale(1); } 30% { transform: scale(1.08); } 100% { transform: scale(1); } }
-@keyframes bt-ignite  {
-  0%   { opacity: 1; transform: scale(1); }
-  30%  { transform: scale(1.22); box-shadow: 0 0 80px rgba(255,226,168,0.9), 0 0 160px rgba(114,215,255,0.5), inset -12px -16px 30px rgba(4,8,22,0.4); }
-  100% { opacity: 1; transform: scale(1.04); box-shadow: 0 0 50px rgba(255,226,168,0.55), 0 0 120px rgba(114,215,255,0.35), inset -12px -16px 30px rgba(4,8,22,0.6); }
-}
-@keyframes bt-orbit   { from { transform: var(--tilt) rotateZ(0deg); } to { transform: var(--tilt) rotateZ(360deg); } }
-@keyframes bt-shock   { 0% { opacity: 1; transform: scale(0.8); } 100% { opacity: 0; transform: scale(3.2); border-width: 0.5px; } }
-@keyframes bt-spark   {
-  0%   { opacity: 0; transform: rotate(var(--a)) translateX(60px) scale(1); }
-  15%  { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--a)) translateX(190px) scale(0.4); }
-}
-@keyframes bt-letter  { to { opacity: 1; transform: none; } }
-@keyframes bt-shimmer { from { background-position: 100% 0; } to { background-position: -200% 0; } }
-@keyframes bt-card-in { to { opacity: 1; transform: none; } }
-@keyframes bt-float   { 0%, 100% { translate: 0 0; } 50% { translate: 0 -5px; } }
-@keyframes bt-card-done { 0% { border-color: color-mix(in srgb, var(--ac) 32%, transparent); } 25% { border-color: var(--ac); box-shadow: 0 0 34px -6px var(--ac), 0 30px 70px -28px rgba(0,0,0,0.85); } 100% { border-color: color-mix(in srgb, var(--ac) 50%, transparent); box-shadow: 0 0 22px -12px var(--ac), 0 30px 70px -28px rgba(0,0,0,0.85); } }
-@keyframes bt-sheen   { 0% { opacity: 1; transform: translateX(0) skewX(-14deg); } 100% { opacity: 1; transform: translateX(420%) skewX(-14deg); } }
-@keyframes bt-bob     { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-3px) rotate(-4deg); } 75% { transform: translateY(1px) rotate(4deg); } }
-@keyframes bt-ticket  { 0% { transform: translateX(-12%); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateX(calc(100% - 22px)); opacity: 0; } }
-@keyframes bt-lane-hit{ to { color: #0B1220; background: var(--c); border-color: var(--c); box-shadow: 0 0 10px var(--c); } }
-@keyframes bt-stamp   { to { opacity: 1; transform: scale(1) rotate(-4deg); } }
-@keyframes bt-doc-hit { to { background: rgba(127,227,176,0.12); border-color: rgba(127,227,176,0.5); } }
-@keyframes bt-lens    { 0% { opacity: 0; transform: translateX(0); } 8% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; transform: translateX(82%); } }
-@keyframes bt-lens-bob{ from { transform: translateY(-4px) rotate(-6deg); } to { transform: translateY(4px) rotate(6deg); } }
-@keyframes bt-fly-x   { 0% { opacity: 0; transform: translateX(0); } 12% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateX(calc(100% - 70px)); } }
-@keyframes bt-fly-y   { 0% { transform: translateY(0) rotate(-10deg); } 45% { transform: translateY(-24px) rotate(6deg); } 100% { transform: translateY(-12px) rotate(0) scale(0.6); } }
-@keyframes bt-count   { to { transform: translateY(-240px); } }
-
-/* ---- Narrow screens: core on top, the four pods in a 2x2 grid, no wires ---- */
-@media (max-width: 900px) {
-  #boot .bt-stage {
-    position: relative; left: auto; top: auto; margin: 0 auto; transform: none;
-    width: min(640px, calc(100vw - 32px)); height: 100%;
-    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: center;
-    padding-bottom: 70px; box-sizing: border-box;
-  }
-  #boot .bt-wires { display: none; }
-  #boot .bt-core { position: relative; left: auto; top: auto; margin: 0 0 6px; width: auto; grid-column: 1 / -1; }
-  #boot .bt-reactor { --orb: 84px; height: 112px; }
-  #boot .bt-halo { width: 200px; height: 200px; margin: -100px 0 0 -100px; }
-  #boot .bt-orbit { width: 150px; height: 150px; margin: -75px 0 0 -75px; }
-  #boot .bt-orbit--2 { width: 126px; height: 126px; margin: -63px 0 0 -63px; }
-  #boot .bt-orbit--3 { width: 176px; height: 176px; margin: -88px 0 0 -88px; }
-  #boot .bt-shock { width: 90px; height: 90px; margin: -45px 0 0 -45px; }
-  #boot .bt-core-title { font-size: 28px; margin-top: 2px; }
-  #boot .bt-core-sub { margin-top: 6px; }
-  #boot .bt-core-status { margin-top: 8px; }
-  #boot .bt-agent { position: relative; left: auto !important; right: auto !important; top: auto !important; bottom: auto !important; width: auto; padding: 11px 12px 12px; border-radius: 14px; }
-  #boot .bt-skip { bottom: 62px; }
-  #boot .bt-ticker { bottom: 20px; }
-}
-@media (max-width: 560px) {
-  #boot .bt-head { gap: 8px; }
-  #boot .bt-ava { width: 34px; height: 34px; }
-  #boot .bt-id b { font-size: 12px; }
-  #boot .bt-id small { font-size: 7px; letter-spacing: 0.14em; }
-  #boot .bt-state { display: none; }
-  #boot .bt-scene { height: 46px; margin-top: 9px; }
-  #boot .bt-doc { width: 26px; height: 28px; padding: 5px 4px 0; }
-  #boot .bt-doc:nth-child(4) { display: none; }
-  #boot .bt-lens svg { width: 26px; height: 26px; top: 10px; }
-  #boot .bt-tray { width: 50px; }
-  #boot .bt-tray small { font-size: 6px; letter-spacing: 0.08em; }
-  #boot .bt-env { top: 24px; }
-  #boot .bt-line { font-size: 9.5px; }
-  #boot .bt-jobs { margin-top: 9px; gap: 6px; }
-  #boot .bt-jobs li:nth-child(3) { display: none; }
-  #boot .bt-skip { display: none; }
-}
-
-/* ---- Reduced motion: show the finished scene, no movement ---- */
-@media (prefers-reduced-motion: reduce) {
-  #boot *, #boot *::before, #boot *::after {
-    animation-duration: 1ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-  }
-  #boot .bt-pk, #boot .bt-burst, #boot .bt-shock, #boot .bt-flow { display: none; }
-}
+@keyframes boot-out { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.04); } }
+@keyframes bt-fade  { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 560px) { #boot .bt-skip { display: none; } }
 /* ---------- 9b. Sub-pages: shared page shell ---------- */
 .page-shell {
   position: relative; z-index: 10;
@@ -1176,6 +657,7 @@ body {
 /* ============ 20. SINGLE-PAGE VIEWS ============ */
 /* [hidden] alone loses to the layout rules above, so force it. */
 .view[hidden] { display: none !important; }
+.nav-tab[hidden], .nav-tools-item[hidden], .nav-tools-group[hidden] { display: none !important; }
 .view { display: block; }
 @keyframes view-in {
   0%   { opacity: 0; transform: translateY(10px); filter: blur(4px); }
@@ -2198,46 +1680,44 @@ button.cd-row:focus-visible {
 /* The greeting moved INTO the globe as a card (.globe-greet) - the plain line under the globe read as an
    afterthought. This rule styled that line and is no longer applied. */
 
-/* ---- Home: the rest of the crew, under the globe ---- */
+/* ---- Home: the rest of the crew, ringed around the globe ---- */
+/* Square and the width of the globe wrap, so 50cqw is the ring's radius whatever size the globe
+   is. It lies over the globe, so only the faces take clicks: the globe under it is the
+   push-to-talk button. */
+@property --ring-spin { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
+@keyframes home-ring-spin { to { --ring-spin: 360deg; } }
 .home-crew {
-  display: flex; align-items: center; justify-content: center; gap: 18px;
-  margin-top: 6px; position: relative; z-index: 12;
+  position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; z-index: 12;
+  container-type: inline-size; pointer-events: none; transition: opacity 200ms ease;
+  animation: home-ring-spin 120s linear infinite;
 }
-/* Arrive WITH the page, not after it. The home page brings everything in on `stagger-up`:
-   left column 0.3s, right 0.4s, globe 0.5s, chips 0.65s, readout 1s. These faces had no
-   animation at all, so they snapped in while the rest was still settling, reading as bolted on
-   rather than part of the same arrival.
-   They land at 0.75s and cascade, so they appear as the globe above them finishes. */
-.home-crew .home-face { animation: stagger-up 0.55s ease-out both; }
-.home-crew .home-face:nth-child(1) { animation-delay: 0.75s; }
-.home-crew .home-face:nth-child(2) { animation-delay: 0.83s; }
-.home-crew .home-face:nth-child(3) { animation-delay: 0.91s; }
-.home-crew .home-face:nth-child(4) { animation-delay: 0.99s; }
+/* Stops while you reach for a face, so it is not a moving target. */
+.home-crew:hover, .home-crew:focus-within, .home-crew.out { animation-play-state: paused; }
+.globe-wrap.vs-open .home-crew { opacity: 0; visibility: hidden; animation-play-state: paused; }
+/* Arrive WITH the page: they land at 0.75s, as the globe finishes, and cascade round the ring. */
+.home-crew .home-face { animation: stagger-up 0.55s ease-out calc(0.75s + var(--i) * 45ms) both; }
+.home-crew.arrived:not(.in):not(.out) .home-face { animation: none; }
 /* The hover lift is a transform too, so let it win once the entrance has finished. */
 .home-crew .home-face:hover { animation: none; }
+/* Placed with `translate`, not `transform`: the entrance, exit and hover all animate transform.
+   Moving the position rather than rotating the ring keeps every face upright, and a transform
+   stays smooth at this speed where left/top would step a whole pixel at a time. */
 .home-face {
-  position: relative; display: grid; place-items: center; cursor: pointer;
-  width: 62px; height: 62px; padding: 0; border-radius: 50%;
+  position: absolute; left: 50%; top: 50%;
+  translate: calc(-50% + 50cqw * cos(var(--a) + var(--ring-spin))) calc(-50% + 50cqw * sin(var(--a) + var(--ring-spin)));
+  display: grid; place-items: center; cursor: pointer;
+  pointer-events: auto; aspect-ratio: 1; width: clamp(44px, 13%, 66px); padding: 0; border-radius: 50%;
   background: none; border: 1px solid rgba(255,255,255,0.13);
   transition: transform 200ms cubic-bezier(0.22,0.9,0.24,1), border-color 200ms, box-shadow 220ms;
 }
-.home-face img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 20%; display: block; }
-.home-face:hover { transform: translateY(-3px) scale(1.06); }
-.home-face.active {
-  /* The one currently in the globe. Dimmed rather than hidden: seeing where you are matters
-     more than saving 62px, and hiding it would make the row jump about as you switch. It is
-     still a button though - clicking the agent you are already on greets you again, which is
-     how you start a conversation with whoever is in front of you. */
-  opacity: 0.4;
+/* Dimmed so the agent in the globe stays the focus, with enough colour left to tell each agent's
+   background apart; a face comes up to full strength when you reach for it. */
+.home-face img {
+  width: 100%; height: 100%; border-radius: 50%; object-fit: cover; object-position: 50% 20%; display: block;
+  filter: saturate(0.85) brightness(0.8); opacity: 0.88; transition: filter 200ms ease, opacity 200ms ease;
 }
-/* Dimmed with a FILTER, not opacity. These faces carry `stagger-up ... both` (and `crew-in`
-   after a conversation), and a finished animation with a fill keeps hold of every property it
-   animates - both keyframe sets end at opacity:1, so `.active { opacity: .4 }` never applied and
-   the row gave no clue which agent you were on. filter is not in those keyframes. */
-.home-face.active > img, .home-face.active > .nm { opacity: 0.36; }
-.home-face.active { border-color: rgba(255,255,255,0.06); }
-.home-face.active:hover > img, .home-face.active:hover > .nm { opacity: 0.85; }
-.home-face.active > img, .home-face.active:hover > img { transition: opacity 200ms ease; }
+.home-face:hover img, .home-face:focus-visible img { filter: none; opacity: 1; }
+.home-face:hover { transform: translateY(-3px) scale(1.06); }
 .home-face .ring {
   position: absolute; inset: -4px; border-radius: 50%; border: 1px solid currentColor;
   opacity: 0; transition: opacity 200ms;
@@ -2289,24 +1769,15 @@ button.cd-row:focus-visible {
   border: 1px solid rgba(255,255,255,0.14);
 }
 /* The faces used to be display:none during a voice turn. That is a cut - they blinked out
-   and left a gap. They are animated out now (see .home-crew.out) and the microphone takes
-   the slot, so the row is never empty and never changes height. */
-.crew-slot { position: relative; }
+   and left a gap. They are animated out now (see .home-crew.out) and the microphone rises in
+   this slot, which holds its height so nothing below moves. */
+.crew-slot { position: relative; min-height: 68px; }
 
-/* Leaving: outermost first, so the row collapses towards the middle where the mic appears. */
-.home-crew.out { pointer-events: none; }
-.home-crew.out .home-face { animation: crew-out 300ms cubic-bezier(0.4,0,1,1) forwards; }
-.home-crew.out .home-face:nth-child(1) { animation-delay: 90ms; }
-.home-crew.out .home-face:nth-child(2) { animation-delay: 45ms; }
-.home-crew.out .home-face:nth-child(3) { animation-delay: 45ms; }
-.home-crew.out .home-face:nth-child(4) { animation-delay: 90ms; }
-/* Coming back: the reverse, and quick - this follows the end of a conversation, so it should
-   feel like the room returning to normal rather than a second entrance. */
-.home-crew.in .home-face { animation: crew-in 420ms cubic-bezier(0.16,1,0.3,1) both; }
-.home-crew.in .home-face:nth-child(1) { animation-delay: 0ms; }
-.home-crew.in .home-face:nth-child(2) { animation-delay: 60ms; }
-.home-crew.in .home-face:nth-child(3) { animation-delay: 120ms; }
-.home-crew.in .home-face:nth-child(4) { animation-delay: 180ms; }
+/* Leaving, for the microphone to take over. */
+.home-crew.out .home-face { pointer-events: none; animation: crew-out 300ms cubic-bezier(0.4,0,1,1) forwards; }
+/* Coming back: quick - this follows the end of a conversation, so it should feel like the
+   room returning to normal rather than a second entrance. */
+.home-crew.in .home-face { animation: crew-in 420ms cubic-bezier(0.16,1,0.3,1) calc(var(--i) * 25ms) both; }
 @keyframes crew-out { to   { opacity: 0; transform: translateY(9px) scale(0.7); } }
 @keyframes crew-in  { from { opacity: 0; transform: translateY(9px) scale(0.7); }
                       to   { opacity: 1; transform: none; } }
@@ -3302,8 +2773,6 @@ html[data-theme-preset="ember-dark"] .globe.portrait {--globe-sphere-inner:#4430
   .col-mid { order: -1; }
   .page { padding-bottom: clamp(90px, 14vh, 160px); min-height: 0; }
   .globe { width: min(74vw, 320px); }
-  .home-crew { gap: 12px; }
-  .home-face { width: 52px; height: 52px; }
   .convo-mic { width: 52px; height: 52px; }
   .convo-mic svg { width: 21px; height: 21px; }
   .pulse-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3381,7 +2850,7 @@ html[data-theme-preset="ember-dark"] .globe.portrait {--globe-sphere-inner:#4430
   .page-title { font-size: clamp(1.7rem, 11vw, 2.2rem); }
   .globe { width: min(80vw, 290px); }
   .pulse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-face { width: 46px; height: 46px; }}
+}
 
 
 /* ===================== MOBILE, pass 2 ===================== */
@@ -4462,6 +3931,14 @@ html.m-no-particles #particles { display: none !important; }
 .work-automation-status:empty { display: none; }
 @media(max-width:800px) { .work-automation { grid-template-columns: 1fr; } }
 
+.voice-start { margin:1.25rem 0 .25rem; }
+.voice-start-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; margin-top:.5rem; }
+.voice-start-option { display:grid; gap:.3rem; padding:.85rem 1rem; text-align:left; font:inherit; color:rgba(255,255,255,.72); background:transparent; border:1px solid rgba(255,255,255,.14); border-radius:10px; cursor:pointer; transition:border-color .15s ease, background-color .15s ease; }
+.voice-start-option strong { color:var(--foreground); font-weight:600; }
+.voice-start-option:hover { border-color:rgba(213,179,123,.45); }
+.voice-start-option:focus-visible { outline:2px solid var(--hud-amber); outline-offset:2px; }
+.voice-start-option.active { border-color:var(--hud-amber); background-color:#101827; }
+@media(max-width:650px) { .voice-start-options { grid-template-columns:1fr; } }
 .voice-extra { display:flex; flex-wrap:wrap; align-items:center; gap:1rem; margin:1rem 0; color:rgba(255,255,255,.78); }
 .voice-extra label { display:flex; align-items:center; gap:.5rem; }
 .voice-extra input[type=range] { accent-color:var(--hud-amber); }
@@ -4475,6 +3952,11 @@ html.m-no-particles #particles { display: none !important; }
 #terminal-command { box-sizing:border-box; width:100%; padding:1rem; resize:vertical; color:#e8edf5; background:#09111d; border:1px solid rgba(255,255,255,.18); font:14px/1.5 ui-monospace,monospace; }
 #terminal-output { min-height:260px; max-height:60vh; overflow:auto; padding:1rem; color:#d6e4d8; background:#080d14; border:1px solid rgba(255,255,255,.12); white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.5 ui-monospace,monospace; }
 #terminal-screen { height:60vh; min-height:320px; padding:12px; background:#080d14; border:1px solid rgba(255,255,255,.15); }
+/* The embedded app scrolls itself, so it takes the whole stage rather than the band above the skyline. */
+.stage:has(> [data-view="jobsmgr"]:not([hidden])) { height:calc(100vh - var(--header-h)); overflow:hidden; -webkit-mask-image:none; mask-image:none; }
+.jobsmgr-frame { display:block; width:100%; height:calc(100vh - var(--header-h)); border:0; }
+.jobsmgr-frame[hidden] { display:none; }
+.jobsmgr-note { margin:0; padding:3rem 1.5rem; text-align:center; }
 .term-toolbar { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; margin:1rem 0; }
 .term-toolbar button,.term-toolbar select,.term-toolbar input { padding:.5rem; color:#e5eaf2; background:#152235; border:1px solid rgba(255,255,255,.2); border-radius:4px; }
 #term-status { color:rgba(255,255,255,.65); font-size:.8rem; }
@@ -4533,4 +4015,194 @@ html.is-standalone button, html.is-standalone a, html.is-standalone .chip { -web
   0% { box-shadow: 0 0 0 rgba(255, 184, 77, 0); }
   50% { box-shadow: 0 0 10px rgba(255, 184, 77, 0.4); }
   100% { box-shadow: 0 0 0 rgba(255, 184, 77, 0); }
+}
+
+/* =================== Top bar refresh ===================
+   Desktop widths only (the phone drawer below 821px keeps its own rules). Three things changed:
+     - Legible navigation. Tabs were 9px uppercase Montserrat tracked at .26em; they are now 13px
+       sentence-case Inter, which is both easier to read and ~90px narrower across the strip.
+     - Quiet chrome. Neutral hairlines and one soft fill for the active tab, with gold kept for the
+       active icon, instead of a glowing gold pill on a gold-ruled bar.
+     - A status cluster that fits. Time / Date / Uplink each sat under an 8px label and the block
+       ran off the right edge at 1440px. The labels are gone, the gateway state is a pill, and the
+       groups drop out in order (date, tab icons, time) as the window narrows.
+   Colours are token mixes, so the theme presets and light mode restyle it with no extra rules.
+   Appended last on purpose: the header was tuned at six breakpoints above, all at this
+   specificity, so this block has to win on order. */
+@media (min-width: 821px) {
+  .topbar {
+    padding: 0.7rem clamp(1rem, 2.2vw, 2.25rem); gap: 1rem;
+    background: color-mix(in srgb, var(--background) 74%, transparent);
+    border-bottom: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+    box-shadow: 0 18px 40px -32px rgb(0 0 0 / 0.9);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4); backdrop-filter: blur(22px) saturate(1.4);
+  }
+  .brand { gap: 0.75rem; }
+  .brand-icon { width: 34px; height: 34px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--foreground) 12%, transparent), 0 8px 20px -10px var(--hud-amber); }
+  .brand-name { font-family: var(--font-display); font-size: 15px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+  .brand-sub { font-family: var(--font-sans); font-size: 10px; font-weight: 500; letter-spacing: 0.14em; margin-top: 4px; }
+
+  .nav-tabs {
+    gap: 2px; padding: 4px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
+    background: color-mix(in srgb, var(--foreground) 4%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 6%, transparent);
+  }
+  button.nav-tab {
+    font-family: var(--font-sans); font-size: 13px; font-weight: 500; line-height: 1;
+    text-transform: none; letter-spacing: -0.005em;
+    padding: 8px 13px; gap: 7px;
+    color: color-mix(in srgb, var(--foreground) 62%, transparent);
+    transition: color 200ms, background 200ms, box-shadow 200ms;
+  }
+  .nav-tab svg { width: 14px; height: 14px; flex: none; color: currentColor; opacity: 0.7; }
+  .nav-tab:hover { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 6%, transparent); }
+  .nav-tab:hover svg { color: currentColor; opacity: 1; }
+  .nav-tab.active {
+    color: var(--foreground);
+    background: color-mix(in srgb, var(--foreground) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 11%, transparent), inset 0 1px 0 color-mix(in srgb, var(--foreground) 12%, transparent), 0 8px 18px -12px rgb(0 0 0 / 0.9);
+  }
+  .nav-tab.active svg { color: var(--hud-amber); opacity: 1; }
+  .nav-tab.active::after { display: none; }
+  .nav-tab:focus-visible, .nav-tools-toggle:focus-visible, .nav-tools-item:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
+  .nav-tools-toggle { color: color-mix(in srgb, var(--foreground) 55%, transparent); }
+  .nav-tools-menu {
+    top: calc(100% + 10px); min-width: 190px; padding: 6px; border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--foreground) 11%, transparent);
+    background: color-mix(in srgb, var(--background) 94%, var(--foreground));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--foreground) 8%, transparent), 0 24px 50px -18px rgb(0 0 0 / 0.75);
+  }
+  .nav-tools-item {
+    padding: 9px 12px; border-radius: 9px;
+    font-family: var(--font-sans); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none;
+    color: color-mix(in srgb, var(--foreground) 76%, transparent);
+  }
+  .nav-tools-item:hover, .nav-tools-item.active { color: var(--foreground); background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+
+  .topbar-status { gap: 0.9rem; }
+  .topbar-status .status-label, .topbar-status .status-divider { display: none; }
+  .status-block { flex-direction: row; align-items: center; }
+  .status-time, .status-date { margin-top: 0; font-family: var(--font-sans); font-size: 13px; line-height: 1; letter-spacing: 0; }
+  .status-time { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--foreground); }
+  .status-date { font-weight: 400; color: color-mix(in srgb, var(--foreground) 56%, transparent); }
+  .uplink {
+    margin-top: 0; gap: 8px; padding: 7px 12px 7px 10px; border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 5%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 9%, transparent);
+  }
+  .uplink-text { display: inline-block; font-family: var(--font-sans); font-size: 12px; font-weight: 500; line-height: 1; letter-spacing: 0; text-transform: none; color: color-mix(in srgb, var(--foreground) 82%, transparent); }
+  .uplink-text::first-letter { text-transform: uppercase; }
+}
+/* Fit, widest to narrowest. Each step drops the least useful thing still on the bar. */
+@media (min-width: 821px) and (max-width: 1730px) {
+  .topbar-status .status-block:has(#clock-date) { display: none; }
+}
+@media (min-width: 821px) and (max-width: 1520px) {
+  /* The gateway text is already hidden here (see "Header fit with TEN tabs"); the pill closes
+     to a round light rather than leaving a lopsided capsule around a single dot. */
+  .uplink { padding: 9px; }
+  button.nav-tab { padding: 8px 11px; }
+}
+@media (min-width: 821px) and (max-width: 1340px) {
+  .topbar { padding: 0.7rem 1rem; gap: 0.75rem; }
+  .nav-tab svg { display: none; }
+  button.nav-tab { padding: 8px 12px; }
+}
+@media (min-width: 821px) and (max-width: 1180px) {
+  .topbar-status .status-block:has(#clock-time) { display: none; }
+  button.nav-tab { padding: 8px 9px; }
+}
+@media (min-width: 821px) and (max-width: 980px) {
+  button.nav-tab { font-size: 12.5px; padding: 8px 8px; }
+}
+
+/* ---------- Splash wordmark and shared navigation ---------- */
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) {
+  --scylax-cyan: #78e4f3;
+  --scylax-graphite: #0b1115;
+}
+.topbar {
+  --chrome-accent: var(--scylax-cyan, var(--hud));
+  --chrome-surface: var(--scylax-graphite, var(--background));
+  --chrome-line: color-mix(in srgb, var(--chrome-accent) 25%, var(--chrome-surface));
+  --chrome-raised: color-mix(in srgb, var(--chrome-surface) 94%, var(--foreground));
+  background: var(--chrome-surface);
+  border-bottom-color: var(--chrome-line);
+}
+.topbar .brand-icon {
+  flex: none;
+  box-shadow: 0 0 0 1px var(--chrome-line), 0 0 16px color-mix(in srgb, var(--chrome-accent) 15%, transparent);
+}
+.brand-name { display: grid; gap: 3px; color: var(--foreground); text-transform: uppercase; }
+.brand-wordmark {
+  font: 400 1.35rem/1 var(--font-display);
+  letter-spacing: .12em;
+}
+.brand-glyph-a {
+  width: .71em; height: .73em; margin-inline-end: .12em;
+  vertical-align: baseline; overflow: visible; fill: currentColor;
+}
+.brand-descriptor {
+  font: 600 .625rem/1.15 var(--font-display);
+  letter-spacing: .14em;
+  color: color-mix(in srgb, var(--foreground) 75%, var(--chrome-surface));
+}
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .brand-wordmark {
+  color: #88afb6;
+  -webkit-text-stroke: .45px #dcfaff;
+  text-shadow: 0 0 13px rgb(120 228 243 / .38);
+}
+html[data-theme-preset="scylax-midnight"]:not([data-resolved-mode="light"]) .brand-glyph-a {
+  stroke: #dcfaff; stroke-width: .45px; stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px rgb(120 228 243 / .38));
+}
+.topbar .brand-sub {
+  color: color-mix(in srgb, var(--foreground) 62%, var(--chrome-surface));
+  letter-spacing: .1em;
+}
+.topbar button.nav-tab, .topbar .nav-tools-item {
+  font-family: var(--font-display);
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: .015em;
+  color: color-mix(in srgb, var(--foreground) 75%, var(--chrome-surface));
+}
+.topbar button.nav-tab { border-radius: 7px; }
+.topbar button.nav-tab:hover, .topbar .nav-tools-item:hover {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--chrome-accent) 9%, var(--chrome-surface));
+}
+.topbar button.nav-tab:is(.active, [aria-expanded="true"]) {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--chrome-accent) 13%, var(--chrome-surface));
+  border-color: var(--chrome-line);
+  box-shadow: inset 0 0 0 1px var(--chrome-line), inset 0 -2px 0 var(--chrome-accent);
+}
+.topbar .nav-tab svg { color: currentColor; stroke-width: 1.6; }
+.topbar .nav-tab:is(.active, [aria-expanded="true"]) svg { color: var(--chrome-accent); opacity: 1; }
+.topbar .nav-tools-toggle[aria-expanded="true"] { color: var(--chrome-accent); }
+.topbar :is(.nav-tab, .nav-tools-toggle, .nav-tools-item, .nav-burger):focus-visible {
+  outline: 2px solid var(--chrome-accent);
+  outline-offset: 2px;
+}
+@media (min-width: 821px) {
+  .topbar .nav-tabs, .topbar .nav-tools-menu {
+    border-color: var(--chrome-line);
+    border-radius: 11px;
+    background: linear-gradient(155deg, var(--chrome-raised), var(--chrome-surface));
+  }
+}
+@media (min-width: 821px) and (max-width: 980px) {
+  .topbar button.nav-tab { padding-inline: 7px; }
+  .brand-wordmark { font-size: 1.2rem; }
+}
+@media (max-width: 820px) {
+  .topbar .nav-tabs { background: var(--chrome-surface); border-left-color: var(--chrome-line); }
+  .topbar .nav-tools-menu { border-left-color: var(--chrome-line); }
+  .topbar button.nav-tab { font-size: .875rem; }
+  .topbar button.nav-tab:is(.active, [aria-expanded="true"]) { box-shadow: inset 2px 0 0 var(--chrome-accent); }
+  .topbar .nav-burger { border-color: var(--chrome-line); }
+  .topbar .nav-burger span { background: var(--chrome-accent); }
+  .brand-wordmark { font-size: 1.2rem; }
 }

@@ -1,4 +1,4 @@
-# My Personal Assistant: native macOS app
+# SCYLAX - AI Security Dashboard: native macOS app
 
 A SwiftUI app that hosts the dashboard in a `WKWebView`. It runs a packaged backend (pinned Python, locked Hermes
 dependencies, the Piper voice engine, the mail, calendar and GitHub pollers, and Telegram support) from inside the
@@ -12,7 +12,7 @@ Local-only copy: no git remote, no `.github/` workflows, and Azure deploys are r
 |---|---|
 | Signed | Apple Development identity, hardened runtime, nested code signed inside-out. |
 | Notarized | No. Needs a Developer ID Application certificate and a notarytool profile. |
-| Installed | `~/Applications/My Personal Assistant.app`. Open this copy: old `.rollback-*` copies can be launched by mistake and have fewer features. |
+| Installed | `~/Applications/SCYLAX - AI Security Dashboard.app`. Open this copy: old `.rollback-*` copies can be launched by mistake and have fewer features. |
 
 ## Build
 
@@ -33,11 +33,16 @@ are bundled too.
 |---|---|---|
 | Backend (`server.py`) | `BackendSupervisor` | First free in 8911-8920 |
 | Voice (Piper) | `VoiceSupervisor` | First free in 8921-8930 |
-| Hermes gateway (Telegram, scheduled jobs) | `GatewaySupervisor` | None |
+| Hermes gateway (Telegram, scheduled jobs, voice turns) | `GatewaySupervisor` | First free in 8931-8940 |
 
 The app never adopts or stops a process it did not start, and never uses port 8898. Children prove who they are with an
 HMAC challenge, and are stopped by kernel identity (pid, start time, executable, argv). When the backend receives SIGTERM it
 stops everything it started, so a reply, poller or terminal does not outlive the app. A SIGKILL cannot run that step.
+
+Voice turns go to the running gateway because a new packaged Hermes process recompiles its Python on every start (about 13
+seconds before the first word). `GatewaySupervisor` replaces the API port and keys in `.env` and turns on
+`platforms.api_server.enabled` at every launch. The backend identifies the far end of each connection from the kernel's
+connection table and sends the key and text only on that socket. With no gateway, or a failed check, the turn uses the CLI.
 
 ## The sealed bundle
 

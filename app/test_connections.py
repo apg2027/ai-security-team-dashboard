@@ -134,4 +134,25 @@ class ConnectionsTest(unittest.TestCase):
             def _read_body(self):raise AssertionError('Body should not be read')
         request=Request();c.handle(request,'POST','/api/connections/configure');self.assertEqual(request.status,403)
 
-if __name__=='__main__':unittest.main()
+
+
+class ToolRefusalTest(unittest.TestCase):
+    """A failed `composio execute` that says why is passed on; anything else stays the generic account message."""
+    def fail(self, stdout):
+        done = type('R', (), {'returncode': 1, 'stdout': stdout, 'stderr': ''})()
+        with patch.object(c.subprocess, 'run', return_value=done), self.assertRaises(c.ConnectionError) as caught:
+            c.run(['execute', 'X'])
+        return str(caught.exception)
+
+    def test_refusal_reason_reaches_the_agent(self):
+        out = json.dumps({'successful': False, 'error': 'Invalid request data provided\n- start_time is required.'})
+        self.assertEqual(self.fail('notice line\n' + out),
+                         'The service refused the request: Invalid request data provided - start_time is required.')
+
+    def test_other_failures_keep_the_generic_message(self):
+        for stdout in ('', 'Error: network down', json.dumps({'successful': True}), json.dumps({'successful': False, 'error': ''})):
+            self.assertIn('Check the selected account', self.fail(stdout))
+
+
+if __name__ == '__main__':
+    unittest.main()

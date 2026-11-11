@@ -176,6 +176,32 @@ class WorkBoardTests(unittest.TestCase):
             )
             self.assertTrue(res_triage["ok"])
 
+    def test_mutate_bulk_review_requests_review(self):
+        with mock.patch.object(work_board, "_run", return_value='ok') as mock_run:
+            res = work_board.mutate("/bin/hermes", {"action": "bulk", "ids": ["t1"], "status": "review"})
+            self.assertTrue(res["results"][0]["ok"])
+            args = mock_run.call_args[0]
+            self.assertEqual(args[1:4], ("kanban", "request-review", "t1"))
+
+    def test_mutate_bulk_unknown_status_reports_failure(self):
+        with mock.patch.object(work_board, "_run", return_value='ok') as mock_run:
+            res = work_board.mutate("/bin/hermes", {"action": "bulk", "ids": ["t1"], "status": "running"})
+            self.assertFalse(res["results"][0]["ok"])
+            mock_run.assert_not_called()
+
+    def test_mutate_edit_priority(self):
+        with mock.patch.object(work_board, "_run", return_value='ok') as mock_run:
+            work_board.mutate("/bin/hermes", {"action": "edit", "id": "t1", "priority": 3})
+            args = mock_run.call_args[0]
+            self.assertEqual(args[1:], ("kanban", "edit", "t1", "--priority", "3"))
+
+            work_board.mutate("/bin/hermes", {"action": "edit", "id": "t1", "priority": 0})
+            self.assertEqual(mock_run.call_args[0][1:], ("kanban", "edit", "t1", "--priority", "0"))
+
+            for bad in (4, -1, "high", True, None.__class__):
+                with self.assertRaises(work_board.WorkError):
+                    work_board.mutate("/bin/hermes", {"action": "edit", "id": "t1", "priority": bad})
+
     def test_mutate_attachment_upload_and_removal(self):
         content_bytes = b"Hello, world! Attachment payload."
         content_b64 = base64.b64encode(content_bytes).decode("ascii")
