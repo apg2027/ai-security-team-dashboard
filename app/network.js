@@ -30,7 +30,7 @@
   const reduceMQ = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
   const STILL = /[?&]nosse\b/.test(location.search);
   const off = (k) => STILL || reduceMQ.matches || (window.motionOff ? window.motionOff(k) : false);
-  const hidden = () => !!(window.__MOTION__ && window.__MOTION__.no && window.__MOTION__.no.scene);
+  const hidden = () => !document.documentElement.classList.contains("immersive") || !!(window.__MOTION__ && window.__MOTION__.no && window.__MOTION__.no.scene);
   const anyMotion = () => !(off("lights") && off("windows") && off("turbines") && off("citydrift"));
 
   // ---------- small helpers ----------

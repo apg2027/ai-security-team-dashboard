@@ -20,7 +20,7 @@ window.AV = function (k) {
     '<stop offset="1" stop-color="#0A0F19"/></radialGradient></defs>' +
     '<rect width="128" height="128" fill="url(#g)"/>' +
     '<circle cx="64" cy="64" r="52" fill="none" stroke="' + hue + '" stroke-opacity="0.55" stroke-width="2"/>' +
-    '<text x="64" y="64" dy="0.36em" text-anchor="middle" font-family="Space Grotesk, Inter, sans-serif" ' +
+    '<text x="64" y="64" dy="0.36em" text-anchor="middle" font-family="Inter, sans-serif" ' +
     'font-size="44" font-weight="600" letter-spacing="2" fill="' + hue + '">' + ini + "</text></svg>";
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 };
@@ -76,8 +76,12 @@ if (NO_SSE) document.documentElement.classList.add("no-motion");
    and worked this out. Overwriting it here restarted the rAF loops and un-paused the
    skyline on a dashboard that had been told to be still, until /api/motion answered. */
 window.__MOTION__ = window.__MOTION__ || { off: false, no: {} };
+/* The backdrop (city, starfield, intro) is only drawn with the Immersive backdrop on, so its
+   loops stop too when it is off - nothing should burn frames behind a plain page. */
+var BACKDROP_KEYS = { scene: 1, windows: 1, citydrift: 1, turbines: 1, lights: 1, particles: 1, boot: 1 };
 window.motionOff = function (key) {
   var m = window.__MOTION__ || {};
+  if (key && BACKDROP_KEYS[key] && !document.documentElement.classList.contains("immersive")) return true;
   return !!(m.off || (key && m.no && m.no[key]));
 };
 window.motionLoop = function (key, frame) {
@@ -181,7 +185,9 @@ const pillClass = (state) => ({
   const finish = () => { boot.querySelector("video")?.pause(); boot.remove(); };
   // Switched off in Control? Do not wait out the timeline - take it out now, before it
   // paints a frame. The class is set by the inline script at the top of the body.
-  if (document.documentElement.classList.contains("m-no-boot") ||
+  // The intro only plays with the Immersive backdrop on (Settings > Appearance).
+  if (!document.documentElement.classList.contains("immersive") ||
+      document.documentElement.classList.contains("m-no-boot") ||
       document.documentElement.classList.contains("m-off")) { finish(); return; }
   // The splash video ends and removes itself (the script after #boot in index.html). This is only
   // the backstop, so it must outlast the video: 10s of it, 700ms of fade, and time to load.

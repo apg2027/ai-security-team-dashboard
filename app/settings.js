@@ -18,7 +18,11 @@
     { id: "rose",    label: "Rose",            hud: "#FF8FB1", glow: "#FFC6D7", amber: "#E8B27D" },
     { id: "ember",   label: "Ember",           hud: "#FFB36B", glow: "#FFD8AE", amber: "#F0C987" },
   ];
+  /* Scylax Enterprise (dark and light) is the default: neutral surfaces and one blue accent.
+     --hud-amber carries the same blue so the old cyan-plus-gold pairing collapses to one accent. */
   var THEMES = [
+    { id:"scylax-enterprise", label:"Scylax Dark", note:"Neutral · one blue accent", hud:"#5C9DFF", glow:"#8DB8FF", amber:"#5C9DFF", bg:"#0B0D12", fg:"#E8EBF1", dim:"#A7B0BF", mode:"dark" },
+    { id:"scylax-enterprise-light", label:"Scylax Light", note:"White · slate · one blue accent", hud:"#1E5FD0", glow:"#3B78E0", amber:"#1E5FD0", bg:"#F6F7F9", fg:"#101828", dim:"#475467", mode:"light" },
     { id:"scylax-midnight", label:"Scylax Midnight", note:"Navy · cyan · warm gold", hud:"#72D7FF", glow:"#A6ECFF", amber:"#D5B37B", bg:"#090C14", fg:"#FFFFFF", dim:"#9EB4C9", mode:"dark" },
     { id:"tokyo-night-moon", label:"Tokyo Night Moon", note:"Indigo · blue · violet", hud:"#82AAFF", glow:"#C099FF", amber:"#FFC777", bg:"#222436", fg:"#C8D3F5", dim:"#A9B8E8", mode:"dark" },
     { id:"catppuccin-mocha", label:"Catppuccin Mocha", note:"Mocha · teal · mauve", hud:"#89DCEB", glow:"#CBA6F7", amber:"#F9E2AF", bg:"#1E1E2E", fg:"#CDD6F4", dim:"#A6ADC8", mode:"dark" },
@@ -27,7 +31,10 @@
     { id:"ember-dark", label:"Ember Dark", note:"Near black · vivid orange · cream", hud:"#FF4A0B", glow:"#FF7540", amber:"#E0A06D", bg:"#100F0D", fg:"#F1EDE4", dim:"#B7AEA2", mode:"dark" }
   ];
   var SIZES = [90, 100, 110, 120];
-  var DEFAULT = { accent: "cyan", size: 100, mode: "dark", theme:"scylax-midnight" };
+  var DEFAULT = { accent: "cyan", size: 100, mode: "dark", theme:"scylax-enterprise", immersive: false };
+  /* Version 2 moved the default from Scylax Midnight to Scylax Dark. A device still on the old
+     default is moved once; anyone who picks Midnight again after that keeps it. */
+  var APPEARANCE_VERSION = 2;
   var MODES = [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: "System" }];
 
   function $(id) { return document.getElementById(id); }
@@ -35,10 +42,11 @@
   function load() {
     try {
       var a = JSON.parse(localStorage.getItem(KEY) || "{}");
-      return { accent: a.accent || DEFAULT.accent, size: SIZES.indexOf(a.size) >= 0 ? a.size : DEFAULT.size,
+      if (a.v !== APPEARANCE_VERSION && (!a.theme || a.theme === "scylax-midnight")) a.theme = DEFAULT.theme;
+      return { immersive: a.immersive === true, accent: a.accent || DEFAULT.accent, size: SIZES.indexOf(a.size) >= 0 ? a.size : DEFAULT.size,
         mode: MODES.some(function (m) { return m.id === a.mode; }) ? a.mode : DEFAULT.mode,
         theme: THEMES.some(function (t) { return t.id === a.theme; }) ? a.theme : DEFAULT.theme };
-    } catch (e) { return { accent: DEFAULT.accent, size: DEFAULT.size, mode: DEFAULT.mode, theme: DEFAULT.theme }; }
+    } catch (e) { return { immersive: false, accent: DEFAULT.accent, size: DEFAULT.size, mode: DEFAULT.mode, theme: DEFAULT.theme }; }
   }
 
   function accentOf(id) {
@@ -52,6 +60,9 @@
     document.documentElement.dataset.resolvedMode = a.mode === "system" && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : a.mode === "light" ? "light" : "dark";
     var t = THEMES.filter(function (item) { return item.id === a.theme; })[0] || THEMES[0];
     document.documentElement.dataset.themePreset = t.id;
+    var wasImmersive = document.documentElement.classList.contains("immersive");
+    document.documentElement.classList.toggle("immersive", a.immersive === true);
+    if (wasImmersive !== (a.immersive === true)) window.dispatchEvent(new Event("motionchange"));   // restart or stop the backdrop loops
     root.setProperty("--hud", t.hud); root.setProperty("--hud-glow", t.glow);
     root.setProperty("--hud-amber", t.amber); root.setProperty("--hud-dim", t.dim);
     root.setProperty("--background", t.bg); root.setProperty("--foreground", t.fg);
@@ -66,7 +77,7 @@
   function save(a, themeChanged) {
     var t = THEMES.filter(function (item) { return item.id === a.theme; })[0] || THEMES[0];
     try {
-      localStorage.setItem(KEY, JSON.stringify({ accent: a.accent, size: a.size, mode: a.mode, theme:t.id }));
+      localStorage.setItem(KEY, JSON.stringify({ v: APPEARANCE_VERSION, accent: a.accent, size: a.size, mode: a.mode, theme:t.id, immersive: a.immersive === true }));
     } catch (e) { /* private mode: still applied for this visit */ }
     apply(a);
     if (themeChanged) document.dispatchEvent(new Event("scylax:theme"));
@@ -226,6 +237,12 @@
           '<span class="set-swatch-dot"></span><span class="set-swatch-label">' + c.label + "</span></button>";
       }).join("");
     }
+    var imm = $("set-immersive");
+    if (imm) {
+      imm.setAttribute("aria-checked", String(a.immersive === true));
+      var st = imm.querySelector(".set-switch-state");
+      if (st) st.textContent = a.immersive ? "On" : "Off";
+    }
     var sz = $("set-sizes");
     if (sz) {
       sz.innerHTML = SIZES.map(function (n) {
@@ -245,6 +262,8 @@
     if (mode) { var m = load(); m.mode = mode.getAttribute("data-mode-choice"); save(m, true); renderAppearance(); return; }
     var acc = e.target.closest && e.target.closest("[data-accent]");
     if (acc) { var a = load(); a.accent = acc.getAttribute("data-accent"); save(a, true); renderAppearance(); return; }
+    var immersive = e.target.closest && e.target.closest("#set-immersive");
+    if (immersive) { var im = load(); im.immersive = !im.immersive; save(im, true); renderAppearance(); return; }
     var siz = e.target.closest && e.target.closest("[data-size]");
     if (siz) { var b = load(); b.size = parseInt(siz.getAttribute("data-size"), 10); save(b); renderAppearance(); return; }
   });
@@ -362,7 +381,7 @@
   var reset = $("set-reset");
   if (reset) reset.addEventListener("click", function () {
     try { localStorage.removeItem(KEY); } catch (e) {}
-    apply({ accent: DEFAULT.accent, size: DEFAULT.size });
+    apply(load());
     renderAppearance();
     flash("Appearance reset on this device");
   });

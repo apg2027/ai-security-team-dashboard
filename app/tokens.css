@@ -1,0 +1,132 @@
+/* ============================================================
+   DESIGN TOKENS + CALM DEFAULTS
+   ------------------------------------------------------------
+   Loaded after every view stylesheet, so what is set here wins.
+
+   1. Tokens. The theme presets (settings.js) still set the six base variables
+      (--background, --foreground, --hud, --hud-glow, --hud-amber, --hud-dim). Everything
+      below is derived from them, so every preset, light or dark, gets the same system.
+   2. Calm defaults. Without the Immersive backdrop (Settings > Appearance) the decorative
+      layers are not drawn at all: the city, the starfield, the grain, the vignette, the
+      corner brackets and the intro video.
+   3. Type. Inter for the interface, JetBrains Mono for IDs and code. The old "mono" role
+      (Montserrat, tracked uppercase) is now Inter in sentence case.
+   ============================================================ */
+
+/* ---------- 1. Tokens ---------- */
+/* Light mode on a Scylax Enterprise preset uses the enterprise light palette, whichever of the
+   two presets is picked. The preset sets its values inline on <html>, so this sits on <body>. */
+html[data-resolved-mode="light"][data-theme-preset^="scylax-enterprise"] body {
+  --background: #F6F7F9; --foreground: #101828; --hud-dim: #475467;
+  --hud: #1E5FD0; --hud-glow: #3B78E0; --hud-amber: #1E5FD0;
+}
+/* Declared on body as well as :root so derived tokens follow the body-level light palette. */
+:root, body {
+  /* Type */
+  --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: var(--font-ui);
+  --font-display: var(--font-ui);
+  --font-mono: var(--font-ui);      /* legacy name for the label role, not a monospace face */
+  --font-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --text-xs: 12px;                  /* labels, metadata, column headers: the floor */
+  --text-sm: 13px;                  /* tables, cards, navigation */
+  --text-md: 14px;                  /* body */
+  --text-lg: 16px;                  /* section headings */
+  --text-xl: 20px;                  /* page titles */
+  --text-2xl: 24px;
+  --text-kpi: 30px;
+
+  /* Shape and space */
+  --r-sm: 4px;                      /* chips, badges */
+  --r-md: 6px;                      /* controls, cards */
+  --r-lg: 10px;                     /* panels, dialogs, drawers */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px;
+
+  /* Surfaces, derived from the preset */
+  --bg: var(--background);
+  --fg: var(--foreground);
+  --fg-2: var(--hud-dim);
+  --fg-3: color-mix(in srgb, var(--foreground) 52%, var(--background));
+  --surface: color-mix(in srgb, var(--background) 94%, var(--foreground));
+  --surface-2: color-mix(in srgb, var(--background) 90%, var(--foreground));
+  --sunken: color-mix(in srgb, var(--background) 97%, var(--foreground));
+  --line: color-mix(in srgb, var(--foreground) 11%, transparent);
+  --line-strong: color-mix(in srgb, var(--foreground) 18%, transparent);
+  --accent: var(--hud);
+  --accent-weak: color-mix(in srgb, var(--hud) 14%, transparent);
+
+  /* Semantic: severity and status only, never decoration */
+  --crit: #F97066; --high: #FB9A4B; --med: #E8B339; --ok: #3CCB8B; --info: var(--hud);
+  --agent-tint: #A79BFF;
+
+  /* Elevation: borders first; only overlays get a shadow */
+  --shadow-overlay: 0 12px 32px rgb(0 0 0 / .45), 0 2px 6px rgb(0 0 0 / .25);
+
+  /* Old one-off warm colours now follow the single accent */
+  --amber-warm: var(--hud-amber);
+  --gold-bright: var(--hud-glow);
+}
+html[data-resolved-mode="light"],
+html[data-resolved-mode="light"] body {
+  --crit: #C8281C; --high: #C2570C; --med: #96650A; --ok: #117A55;
+  --agent-tint: #5B4FC4;
+  --fg-3: color-mix(in srgb, var(--foreground) 58%, var(--background));
+  --surface: #FFFFFF;
+  --sunken: color-mix(in srgb, var(--background) 96%, var(--foreground));
+  --shadow-overlay: 0 12px 32px rgb(16 24 40 / .12), 0 2px 6px rgb(16 24 40 / .06);
+}
+
+/* ---------- 2. Calm defaults (Immersive backdrop off) ---------- */
+html:not(.immersive) #city,
+html:not(.immersive) #particles,
+html:not(.immersive) .vignette,
+html:not(.immersive) .frame,
+html:not(.immersive) #boot { display: none !important; }
+html:not(.immersive) .app::before { content: none; }            /* film grain */
+html:not(.immersive) .home-page::before { content: none; }      /* ambient colour wash */
+html:not(.immersive),
+html:not(.immersive) body,
+html:not(.immersive) .app { background: var(--bg); }
+
+/* No glow anywhere: text glows read as a game HUD. */
+html:not(.immersive) * { text-shadow: none !important; }
+
+/* The clock and date in the header carry no information the OS does not already show. */
+.status-block:has(#clock-time),
+.status-block:has(#clock-date),
+.status-block:has(#clock-time) + .status-divider,
+.status-block:has(#clock-date) + .status-divider { display: none; }
+
+/* ---------- 3. Type ---------- */
+body {
+  font-family: var(--font-ui);
+  font-weight: 400;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
+}
+.hud-mono { letter-spacing: 0.01em; }
+code, kbd, pre, samp, .mono, .code { font-family: var(--font-code); }
+/* Numbers that line up in columns or tick over should not jitter. */
+.tabular, td, .kpi, [class*="count"], [class*="badge"] { font-variant-numeric: tabular-nums; }
+
+/* Visible keyboard focus everywhere. */
+:where(button, a, [tabindex], input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}
+
+/* Home cards on the enterprise light palette: white panels on a cool grey canvas. */
+html[data-resolved-mode="light"][data-theme-preset^="scylax-enterprise"] .home-page {
+  --home-card-bg: #FFFFFF;
+  --home-card-line: rgb(16 24 40 / .1);
+  --home-card-shadow: 0 1px 2px rgb(16 24 40 / .05);
+}
+
+/* The logotype is set in capitals by design; the sentence-case rule is for interface labels. */
+.brand-wordmark { text-transform: uppercase; letter-spacing: 0.08em; }

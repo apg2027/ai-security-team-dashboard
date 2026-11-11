@@ -46,8 +46,10 @@
     }
     if (dialog.open) dialog.close();
   }
+  // Reviews wait behind the Reviews button and its count; the dialog opens by itself only when
+  // a voice turn needs a permission answer, because that conversation cannot continue without one.
   function autoShow() {
-    if (homeVisible() && pendingKeys().some(key => !dismissed.has(key))) show();
+    if (voice.length && homeVisible()) show();
   }
   function actionCard(row) {
     const fields = Object.entries(row.arguments || {}).map(([key, value]) =>
