@@ -3866,6 +3866,14 @@ function sizeDonut() {
   if (!ring || !legend || !crew) return;
 
   const n = legend.children.length || 1;
+  if (!document.documentElement.classList.contains("immersive")) {
+    const side = Math.round(Math.max(120, Math.min(196, wrap.clientWidth * 0.66)));
+    ring.style.width = side + "px"; ring.style.height = side + "px";
+    legend.style.setProperty("--rowh", "32px");
+    wrap.style.display = "";
+    ring.classList.toggle("tiny", false);
+    return;
+  }
   const GAP = 5, CREW_GAP = 14;
   const avail = crew.clientHeight;          // basis 0, so this is the room left, not the content
 
@@ -3943,8 +3951,10 @@ function renderCommsInfo() {
     const len = Math.max(0.1, share * CIRC - GAP - w);
     const start = at + (GAP + w) / 2;
     at += share * CIRC;
-    return `<circle cx="50" cy="50" r="${R}" fill="none" stroke="${ACCENTS[k % ACCENTS.length]}"
-        stroke-width="${w}" stroke-linecap="round" opacity="${on ? 1 : 0.5}"
+    const calm = !document.documentElement.classList.contains("immersive");
+    const stroke = calm ? (on ? "var(--accent)" : "var(--line-strong)") : ACCENTS[k % ACCENTS.length];
+    return `<circle cx="50" cy="50" r="${R}" fill="none" stroke="${stroke}"
+        stroke-width="${w}" stroke-linecap="round" opacity="${on || calm ? 1 : 0.5}"
         stroke-dasharray="${len.toFixed(2)} ${(CIRC - len).toFixed(2)}"
         stroke-dashoffset="${(-start).toFixed(2)}"/>`;
   }).join("");
@@ -3978,8 +3988,8 @@ function renderCommsInfo() {
                 <circle cx="50" cy="50" r="${R}" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="${SW}"/>
                 ${ring}
               </g>
-              <text class="donut-pct" x="50" y="47.5" text-anchor="middle" dominant-baseline="central">${selPct}%</text>
-              <text class="donut-who" x="50" y="61" text-anchor="middle" fill="${accent}">${esc((c.name || "").toUpperCase())}</text>
+              <text class="donut-pct" x="50" y="46" text-anchor="middle" dominant-baseline="central" font-size="17">${selPct}%</text>
+              <text class="donut-who" x="50" y="60" text-anchor="middle" dominant-baseline="central" font-size="6.5" fill="${accent}">${esc(c.name || "")}</text>
             </svg>
           </div>
         </div>

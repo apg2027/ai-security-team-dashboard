@@ -190,3 +190,28 @@ html:not(.immersive) :is(.cron-job, .lib-rail, .lib-main, .lib-meta, .comms-rail
 /* The greeting's emoji stays on the same line as the name on a phone. */
 #home-greeting { text-wrap: balance; }
 @media (max-width: 600px) { #home-greeting { font-size: clamp(26px, 8vw, 34px); } }
+
+/* ---- Chat side panel (calm layout) ----
+   The share ring sits at a fixed size under its heading with the legend directly beneath, and
+   the panel scrolls if it has to; it is no longer centred in the leftover height. */
+html:not(.immersive) .comms-activity, html:not(.immersive) .comms-crew { flex: 0 0 auto; }
+html:not(.immersive) .comms-crew { gap: 12px; }
+html:not(.immersive) .comms-donut-wrap { flex: 0 0 auto; min-height: 0; padding: 6px 0 2px; }
+html:not(.immersive) #comms-info { overflow-y: auto; scrollbar-width: thin; }
+html:not(.immersive) .donut-pct { font-family: var(--font-ui); font-weight: 600; letter-spacing: -.02em; fill: var(--fg); }
+html:not(.immersive) .donut-who { font-family: var(--font-ui); font-weight: 500; letter-spacing: 0; fill: var(--fg-3); }
+html:not(.immersive) .comms-block-title { font: 500 12px/1.3 var(--font-ui); letter-spacing: 0; color: var(--fg-3); margin-bottom: 8px; }
+html:not(.immersive) .comms-block-note { color: var(--fg-3); opacity: .75; }
+html:not(.immersive) .comms-about { font-size: 13px; line-height: 1.55; color: var(--fg-2); }
+html:not(.immersive) .comms-card-role { font: 400 12px/1.3 var(--font-ui); letter-spacing: 0; color: var(--fg-3); }
+html:not(.immersive) .comms-leg { background: transparent; border-color: transparent; padding: 0 10px; transform: none; }
+html:not(.immersive) .comms-leg:hover { background: var(--sunken); transform: none; }
+html:not(.immersive) .comms-leg.on { background: var(--accent-weak); border-color: transparent; }
+html:not(.immersive) :is(.comms-leg-name, .comms-leg-pct) { font: 400 13px/1.2 var(--font-ui); letter-spacing: 0; }
+html:not(.immersive) .comms-leg-pct { font-variant-numeric: tabular-nums; color: var(--fg-3); }
+html:not(.immersive) .comms-leg.on :is(.comms-leg-name, .comms-leg-pct) { color: var(--fg); font-weight: 600; }
+/* SVG user units: these scale with the ring (17 and 6.5 of a 100-unit box). */
+html:not(.immersive) .comms-donut svg .donut-pct { font-size: 17px; }
+html:not(.immersive) .comms-donut svg .donut-who { font-size: 6.5px; }
+html:not(.immersive) .comms-leg .comms-dot { background: var(--line-strong) !important; }
+html:not(.immersive) .comms-leg.on .comms-dot { background: var(--accent) !important; }
