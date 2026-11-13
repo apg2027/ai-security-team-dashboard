@@ -8,6 +8,7 @@
   let tasks = [], documents = [], workError = '', docsError = '', loaded = false, refreshing = false;
   let notes = [], notesError = '';
   let selectedTask = null, selectedEvent = null, refreshNotice = '';
+  let attentionFilter = 'all';   // Needs your attention: all | blocked | review | alert (calm layout)
   const empty = text => `<p class="home-empty">${escape(text)}</p>`;
   function html(id, content) { if ($(id).innerHTML !== content) $(id).innerHTML = content; }
   function timestamp(value) {
@@ -18,12 +19,19 @@
   const due = task => timestamp(task.due_at || task.due_date || task.deadline);
   const changed = item => timestamp(item.modified || item.completed_at || item.updated_at || item.created_at);
   function owner(key) { if (key === 'you') return 'You'; return (typeof CREW !== 'undefined' && CREW.find(a => a.key === key)?.name) || key || 'Unassigned'; }
-  function taskMeta(task) {
+  function taskMeta(task, withStatus = true) {
     const date = due(task);
-    return [owner(task.assignee), task.status || 'todo', date ? 'Due ' + new Date(date).toLocaleDateString([], {month:'short',day:'numeric'}) : ''].filter(Boolean).join(' · ');
+    return [owner(task.assignee), withStatus ? task.status || 'todo' : '', date ? 'Due ' + new Date(date).toLocaleDateString([], {month:'short',day:'numeric'}) : ''].filter(Boolean).join(' · ');
+  }
+  /* The owner's portrait (calm layout): an agent's face, or an initial for you / nobody. */
+  function face(key) {
+    const agent = typeof CREW !== 'undefined' && CREW.find(a => a.key === key);
+    if (agent && typeof FACE === 'function') return FACE(key, 'home-item-face');
+    return `<span class="home-item-face" aria-hidden="true">${escape(owner(key).charAt(0).toUpperCase())}</span>`;
   }
   function taskRow(task, n, badge = '') {
-    return `<button type="button" class="home-item" data-home-task="${escape(task.id)}">${n ? `<span class="home-number">0${n}</span>` : ''}<span class="home-item-main">${badge ? `<span class="home-badge"${badge === 'Needs unblocking' ? ' data-tone="bad"' : ''}>${escape(badge)}</span>` : ''}<span class="home-item-title">${escape(task.title || task.id)}</span><span class="home-item-meta">${escape(taskMeta(task))}</span></span><span class="home-item-arrow" aria-hidden="true">↗</span></button>`;
+    const cta = badge === 'Needs unblocking' ? 'Unblock' : badge ? 'Review' : '';
+    return `<button type="button" class="home-item" data-home-task="${escape(task.id)}">${n ? `<span class="home-number">0${n}</span>` : ''}${face(task.assignee)}<span class="home-item-main">${badge ? `<span class="home-badge"${badge === 'Needs unblocking' ? ' data-tone="bad"' : ''}>${escape(badge)}</span>` : ''}<span class="home-item-title">${escape(task.title || task.id)}</span><span class="home-item-meta">${escape(taskMeta(task, !badge))}</span></span>${cta ? `<span class="home-item-cta" aria-hidden="true">${cta}</span>` : ''}<span class="home-item-arrow" aria-hidden="true">↗</span></button>`;
   }
   function ageText(minutes) {
     if (typeof minutes !== 'number') return '';
@@ -93,7 +101,7 @@
       if (events.length) return empty('Calendar rows are dismissed locally from this view.');
       if (calendar.superseded || calendar.refresh_state === 'pending') return empty('Calendar selection changed. Waiting for a fresh reading…');
       if (typeof calendar.count !== 'number') return empty('Calendar connected. Waiting for its first reading.');
-      return empty(calendar.count > 0 && !(calendar.items || []).length ? 'Meeting details are not available yet. Open Meets for calendar status.' : 'No more meetings on your calendar in the next 7 days.');
+      return empty(calendar.count > 0 && !(calendar.items || []).length ? 'Meeting details are not available yet. Open Meetings for calendar status.' : 'No more meetings on your calendar in the next 7 days.');
     }
     const visible = visibleEvents.slice(0, 3);
     let previousDay = '';
@@ -294,18 +302,74 @@
 
     const alerts = (snapshot?.alerts || []).filter(a => !['info','debug'].includes(a.level));
     $('home-attention-count').textContent = !snapshot || !loaded || workError ? '—' : String(reviews.length + alerts.length);
-    const visibleReviews = reviews.filter(task => !isHomeDismissed(taskDismissKey(task)));
+    // Blocked first: an agent that is stuck costs more than a review that is waiting.
+    const visibleReviews = reviews.filter(task => !isHomeDismissed(taskDismissKey(task)))
+      .sort((x, y) => (x.status === 'blocked' ? 0 : 1) - (y.status === 'blocked' ? 0 : 1));
     const visibleAlerts = alerts.filter(alert => !isHomeDismissed(alertDismissKey(alert)));
     const attentionEmpty = !loaded || !snapshot ? 'Checking reviews and alerts…' : workError ? 'Task reviews could not be checked.' :
       !reviews.length && !alerts.length ? 'Nothing waiting on you. We’ll surface reviews, blockers and alerts here.' :
         'Attention rows are dismissed locally from this view.';
-    html('home-attention', (workError ? empty(workError) : '') + visibleReviews.slice(0,5).map(t =>
+    // The filter only appears when there is more than one kind of thing to sort through.
+    const calm = !document.documentElement.classList.contains('immersive');
+    const kinds = [['all', 'All', visibleReviews.length + visibleAlerts.length],
+      ['blocked', 'Blocked', visibleReviews.filter(t => t.status === 'blocked').length],
+      ['review', 'Reviews', visibleReviews.filter(t => t.status !== 'blocked').length],
+      ['alert', 'Alerts', visibleAlerts.length]];
+    const mixed = calm && kinds.slice(1).filter(kind => kind[2]).length > 1;
+    if (!mixed || !kinds.some(kind => kind[0] === attentionFilter && kind[2])) attentionFilter = 'all';
+    $('home-attention-filter').hidden = !mixed;
+    html('home-attention-filter', mixed ? kinds.filter(kind => kind[2]).map(([key, label, count]) =>
+      `<button type="button" data-home-filter="${key}" aria-pressed="${attentionFilter === key}">${label}<span>${count}</span></button>`).join('') : '');
+    const wanted = t => attentionFilter === 'all' || (attentionFilter === 'blocked' ? t.status === 'blocked' : attentionFilter === 'review' && t.status !== 'blocked');
+    const matching = visibleReviews.filter(wanted), shownReviews = matching.slice(0, 8);
+    const shownAlerts = (attentionFilter === 'all' || attentionFilter === 'alert' ? visibleAlerts : []).slice(0, 3);
+    const hiddenReviews = matching.length - shownReviews.length;
+    html('home-attention', (workError ? empty(workError) : '') + shownReviews.map(t =>
       homeDismissRow(taskRow(t, null, t.status === 'blocked' ? 'Needs unblocking' : 'Ready for review'), taskDismissKey(t), t.title || t.id)).join('') +
-      visibleAlerts.slice(0,2).map(a => {
-        const row = `<button type="button" class="home-item" data-home-action="alerts"><span class="home-item-main"><span class="home-badge" data-tone="info">System alert</span><span class="home-item-title">${escape(a.text || a.title || 'System alert')}</span><span class="home-item-meta">Open alerts ↗</span></span></button>`;
+      shownAlerts.map(a => {
+        const row = `<button type="button" class="home-item" data-home-action="alerts"><span class="home-item-face" data-kind="alert" aria-hidden="true">!</span><span class="home-item-main"><span class="home-badge" data-tone="info">System alert</span><span class="home-item-title">${escape(a.text || a.title || 'System alert')}</span><span class="home-item-meta">Open alerts ↗</span></span><span class="home-item-cta" aria-hidden="true">Open</span></button>`;
         return homeDismissRow(row, alertDismissKey(a), a.text || a.title || 'system alert');
       }).join('') +
+      (hiddenReviews > 0 ? `<button type="button" class="home-text-button home-attention-more" data-home-view="work">${hiddenReviews} more on the Work board ↗</button>` : '') +
       (!visibleReviews.length && !visibleAlerts.length ? empty(attentionEmpty) : ''));
+
+    /* ---- Calm layout: one sentence of focus, a context line on every tile, the day at a glance ---- */
+    const blocked = reviews.filter(t => t.status === 'blocked').length, need = reviews.length + alerts.length;
+    const events = (window.ScylaxCalendar?.active(calendar) || []).filter(event => !isHomeDismissed(eventDismissKey(event)));
+    const nextEvent = events.find(event => !event.all_day) || events[0];
+    const focus = [];
+    if (snapshot && loaded && !workError) {
+      focus.push(need ? `<strong>${need}</strong> thing${need === 1 ? ' needs' : 's need'} you.` : 'Nothing is waiting on you.');
+      if (blocked) focus.push(`<strong>${blocked}</strong> ${blocked === 1 ? 'is' : 'are'} blocked and can’t move without you.`);
+      if (nextEvent) focus.push(`Next up: ${escape(nextEvent.summary || 'a meeting')}, ${escape(window.ScylaxCalendar.dayLabel(nextEvent.group_ymd, nextEvent.timezone).toLowerCase())} ${escape(window.ScylaxCalendar.timeLabel(nextEvent))}.`);
+    }
+    html('home-focus', focus.join(' '));
+    const count = status => active.filter(t => t.status === status).length;
+    const kpi = (name, text) => { const el = root.querySelector(`[data-kpi-sub="${name}"]`); if (el && el.textContent !== text) el.textContent = text; };
+    $('home-kpi-work').textContent = loaded && !workError ? String(active.length) : '—';
+    kpi('work', !loaded ? 'loading the board' : workError ? 'board unavailable' :
+      [[count('running'), 'running'], [count('review'), 'in review'], [blocked, 'blocked']].filter(([n]) => n).map(([n, label]) => `${n} ${label}`).join(' · ') ||
+        (active.length ? 'queued, none running' : 'board is clear'));
+    // An old reading says how old it is, so a figure is never silently out of date.
+    const stale = cap => !cap.stale ? '' : typeof cap.age_min !== 'number' ? ' · old reading' : cap.age_min < 90 ? ` · ${Math.round(cap.age_min)} min old` : ` · ${Math.round(cap.age_min / 60)}h old`;
+    const others = (mail.accounts || []).length > 1 ? mail.accounts.slice(1).map(acc => `${acc.count}${acc.partial ? '+' : ''} ${acc.label}`).join(', ') + ' ' : '';
+    kpi('mail', !mail.connected ? 'not connected' : typeof mail.count !== 'number' ? 'waiting for the first reading' : `${others}unread${stale(mail)}`);
+    // The tile counts every alert; only the ones above "info" are asking for anything.
+    kpi('alerts', !snapshot ? '' : alerts.length ? `${alerts.length} need${alerts.length === 1 ? 's' : ''} a look` : (snapshot.alerts || []).length ? 'for information only' : 'all quiet');
+    root.querySelector('[data-kpi-sub="alerts"]')?.closest('.chip')?.setAttribute('data-tone', alerts.length ? 'warn' : '');
+    const nextAt = calendar.next?.at ? new Date(calendar.next.at) : null;
+    kpi('calendar', !calendar.connected ? 'not connected' : typeof calendar.count !== 'number' ? 'waiting for the first reading' :
+      (nextAt && !Number.isNaN(nextAt.getTime()) ? `next ${nextAt.toLocaleString([], calendar.next.all_day ? {weekday:'short'} : {weekday:'short',hour:'2-digit',minute:'2-digit'})}` : 'next 7 days') + stale(calendar));
+    const dep = snapshot?.deployment || {};
+    kpi('github', dep.state === 'running' && !dep.stale ? `deploying${dep.step ? ` · step ${dep.step}/${dep.total_steps}` : ''}` :
+      !gh.configured ? 'not connected' : !(gh.connected && typeof gh.failures === 'number') ? 'waiting for the first reading' :
+        gh.failures ? `failing build${gh.failures === 1 ? '' : 's'}${stale(gh)}` : `all passing${stale(gh)}`);
+    const glanceEvent = nextEvent
+      ? `<button type="button" class="home-item home-event" data-home-event="${escape(nextEvent.uid)}"><span class="home-time">${escape(window.ScylaxCalendar.timeLabel(nextEvent))}</span><span class="home-item-main"><span class="home-item-title">${escape(nextEvent.summary || 'Untitled event')}</span><span class="home-item-meta">${escape([window.ScylaxCalendar.dayLabel(nextEvent.group_ymd, nextEvent.timezone), nextEvent.calendar_name].filter(Boolean).join(' · '))}</span></span><span class="home-item-arrow" aria-hidden="true">↗</span></button>`
+      : `<p class="home-glance-none">${escape(!snapshot ? 'Waiting for your calendar…' : !calendar.connected ? 'Calendar is not connected.' : 'Nothing on your calendar in the next 7 days.')}</p>`;
+    const glanceWork = visiblePriorities.length ? visiblePriorities.map((t, i) => taskRow(t, i + 1)).join('')
+      : `<p class="home-glance-none">${escape(!loaded ? 'Loading your task board…' : workError ? workError : active.length ? 'Open work is waiting on reviews, not on a next step.' : 'No open priorities.')}</p>`;
+    html('home-glance', `<div><p class="home-glance-label">Top priorities</p>${glanceWork}</div><div><p class="home-glance-label">Next meeting</p>${glanceEvent}</div>`);
 
     const allResults = [...documents.map(d => ({...d,kind:'doc'})), ...tasks.filter(t => t.status === 'done').map(t => ({...t,kind:'task'}))]
       .sort((a,b) => changed(b) - changed(a));
@@ -413,6 +477,13 @@
       (remaining[Math.min(index, remaining.length - 1)] || $('home-github-link'))?.focus();
       return;
     }
+    if (button.dataset.homeFilter) {
+      attentionFilter = button.dataset.homeFilter;
+      render();
+      $('home-attention-filter').querySelector(`[data-home-filter="${attentionFilter}"]`)?.focus();
+      return;
+    }
+    if (button.dataset.homeSub) { window.ScylaxSubnav?.pick('home', button.dataset.homeSub); return; }
     if (button.dataset.homeView) return go(button.dataset.homeView);
     if (button.dataset.homeEvent) {
       selectedEvent = (window.ScylaxCalendar?.active(snapshot?.capabilities?.calendar) || [])
@@ -558,16 +629,22 @@
     });
   }, {passive: true});
 
-  /* The four stat tiles are the KPI strip at the top of the calm layout, and stay under the
-     assistant with the Immersive backdrop on. One element moves, so its handlers come along. */
+  /* Where things sit depends on the layout, so a few elements move (their handlers come along).
+     Calm: the stat tiles are the KPI strip above the grid; today at a glance sits under the
+     attention list; the places to start and the app links join the team in the right-hand rail.
+     Immersive: the tiles stay under the assistant, the app links are the bar above the grid and
+     the places to start sit under the attention list. */
   function placeTiles() {
-    const tiles = root.querySelector('.chips'), page = root.querySelector('.home-page');
-    const mid = root.querySelector('.col-mid'), anchor = root.querySelector('.home-launch');
-    if (!tiles || !page || !mid || !anchor) return;
+    const pick = selector => root.querySelector(selector);
+    const tiles = pick('.chips'), page = pick('.home-page'), grid = pick('.home-grid'), mid = pick('.col-mid'), rail = pick('.home-rail');
+    const launch = pick('.home-launch'), attention = pick('.home-attention'), start = pick('.home-shortcuts'), glance = pick('.home-glance');
+    if (![tiles, page, grid, mid, rail, launch, attention, start, glance].every(Boolean)) return;
     const calm = !document.documentElement.classList.contains('immersive');
-    if (calm && tiles.parentElement !== page) page.insertBefore(tiles, anchor);
-    else if (!calm && tiles.parentElement !== mid) mid.insertBefore(tiles, root.querySelector('.home-agents'));
+    const put = (el, parent, before = null) => { if (el.parentElement !== parent) parent.insertBefore(el, before); };
+    if (calm) { put(tiles, page, grid); put(glance, attention); put(start, rail); put(launch, rail); }
+    else { put(tiles, mid, pick('.home-agents')); put(glance, grid); put(start, attention); put(launch, page, grid); }
     tiles.classList.toggle('home-kpis', calm);
+    render();   // the attention filter belongs to the calm layout
   }
   placeTiles();
   document.addEventListener('scylax:theme', placeTiles);

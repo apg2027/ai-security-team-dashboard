@@ -157,6 +157,19 @@ def run():
                 page.locator(f'[data-subnav="home"] [data-sub="{name}"]').click()
             assert page.locator('[data-subnav="home"] [data-sub="overview"]').get_attribute("aria-selected") == "true"
             assert page.locator(".home-attention").is_visible() and page.locator("#home-deck").is_hidden() and page.locator(".home-day").is_hidden()
+            # Overview: one sentence of focus, a context line on the tiles, owners' faces and actions on
+            # the rows, today at a glance under the queue, and the app links in the right-hand rail.
+            assert page.locator("#home-focus").inner_text().startswith("2 things need you.")
+            assert page.locator("#home-brief").is_hidden(), "the tiles carry the figures in the calm layout"
+            assert page.locator("#home-kpi-work").inner_text().isdigit()
+            assert page.locator('[data-kpi-sub="mail"]').inner_text().startswith("unread")
+            assert page.locator("#home-attention .home-item-face").count() == 2
+            assert page.locator("#home-attention [data-home-task='review-1'] .home-item-cta").inner_text() == "Review"
+            assert page.locator(".home-attention > .home-glance").is_visible() and page.locator("#home-glance [data-home-task]").count() >= 1
+            assert page.locator(".home-rail > .home-launch").is_visible() and page.locator(".home-rail > .home-shortcuts").is_visible()
+            page.locator('[data-home-sub="today"]').click()
+            assert page.locator('[data-subnav="home"] [data-sub="today"]').get_attribute("aria-selected") == "true"
+            tab("overview")
             tab("today")
             assert page.locator(".home-day").is_visible() and page.locator(".home-attention").is_hidden()
             assert page.locator("#home-agenda .home-day-heading").count() == 1
