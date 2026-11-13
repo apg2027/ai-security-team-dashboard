@@ -204,7 +204,7 @@ html:not(.immersive) .orbit-wrap {
 html:not(.immersive) [data-view="agents"] .page-shell { container: roster / inline-size; }
 html:not(.immersive) .orbit-stage { display: block; grid-column: 1; grid-row: 1; flex: none; width: 100%; max-width: 460px; justify-self: center; align-self: start; position: sticky; top: 64px; }
 html:not(.immersive) .orbit-dossier { grid-column: 2; grid-row: 1; flex: none; min-width: 0; padding: clamp(16px, 1.8vw, 26px); container: profile / inline-size; }
-html:not(.immersive) .agent-dots { grid-column: 3; grid-row: 1; align-self: center; }
+html:not(.immersive) .agent-dots { grid-column: 3; grid-row: 1; align-self: start; position: sticky; top: 64px; gap: 12px; }
 
 /* The card: portrait band | details | side column. */
 html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: clamp(160px, 27%, 260px) minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(16px, 2vw, 28px); align-items: stretch; }
@@ -335,4 +335,55 @@ html:not(.immersive) .agent-dot::before, html:not(.immersive) .agent-dot::after 
 @container roster (max-width: 980px) {
   html:not(.immersive) .agent-dot, html:not(.immersive) .agent-dot.active { box-shadow: none; border: 0; outline: none; transform: none; }
   html:not(.immersive) .agent-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+}
+
+/* ---- Profiles: motion and interaction (profile-motion.js) ---- */
+/* Switching agent: the card's parts arrive in turn from the side you moved towards; the
+   portrait settles from a slight zoom and the hour bars rise. Only on a switch, never on the
+   routine data refresh. */
+html:not(.immersive) .dos-grid.pm-enter > * { animation: pm-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+html:not(.immersive) .dos-grid.pm-enter > :nth-child(2) { animation-delay: 60ms; }
+html:not(.immersive) .dos-grid.pm-enter > :nth-child(3) { animation-delay: 120ms; }
+@keyframes pm-in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 28px)); } }
+html:not(.immersive) .dos-grid.pm-enter .dos-portrait img { animation: pm-portrait .75s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes pm-portrait { from { opacity: 0; transform: scale(1.07); filter: blur(5px); } }
+html:not(.immersive) .dos-grid.pm-enter .dos-hour.on { animation: pm-bar .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(200ms + var(--d, 0ms)); transform-origin: bottom; }
+@keyframes pm-bar { from { transform: scaleY(.08); opacity: .3; } }
+/* A figure that changed while you watch flashes once. */
+.dos-fig.pm-changed { animation: pm-flash 1.4s ease-out; }
+@keyframes pm-flash { 0%, 30% { color: var(--accent); text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent); } }
+
+/* Portrait: tilts toward the pointer with a moving highlight. */
+html:not(.immersive) .dos-portrait { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2, .8, .2, 1), box-shadow .5s; }
+html:not(.immersive) .dos-portrait.pm-tilting { transition: transform .08s linear, box-shadow .3s; box-shadow: 0 28px 50px -24px rgb(0 0 0 / .65); }
+.pm-glare { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .35s;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / .2), transparent 48%); }
+.dos-portrait.pm-tilting .pm-glare { opacity: 1; }
+
+/* Previous / next and position, in the card's heading line. */
+html:not(.immersive) .dos-head { justify-content: flex-start; gap: 10px; }
+html:not(.immersive) .dos-head > .status-pill { margin-left: auto; }
+.pm-nav { display: inline-flex; align-items: center; gap: 2px; }
+.pm-step { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border-radius: var(--r-md); border: 1px solid var(--line); background: transparent; color: var(--fg-2); font: 500 17px/1 var(--font-ui); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.pm-step:hover { background: var(--sunken); color: var(--fg); border-color: var(--line-strong); }
+.pm-step:active { transform: scale(.94); }
+.pm-count { min-width: 44px; text-align: center; font: 500 12px var(--font-ui); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+
+/* Hour bars: each one answers hover, and the busiest hour is marked. */
+html:not(.immersive) .dos-hour { position: relative; transition: transform .15s, filter .15s; cursor: default; }
+html:not(.immersive) .dos-hour:hover { transform: scaleY(1.14); filter: brightness(1.3); }
+html:not(.immersive) .dos-hour.pm-peak::after { content: ""; position: absolute; left: 50%; top: -7px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+
+/* Ring: hovering an agent (in the ring or the rail) lights it and quiets the rest; the centre
+   previews that agent. */
+#roster-orbit .orbit-arc, #roster-orbit .orbit-label { transition: opacity .2s, stroke-width .2s; }
+#roster-orbit.pm-hovering .orbit-arc:not(.pm-hot), #roster-orbit.pm-hovering .orbit-label:not(.pm-hot) { opacity: .22; }
+#roster-orbit .orbit-arc.pm-hot { stroke-width: 11px; opacity: 1; }
+#roster-orbit .orbit-label.pm-hot { opacity: 1; font-weight: 700; }
+#roster-orbit .orbit-label, #roster-orbit .orbit-core { cursor: pointer; }
+#agent-dots .agent-dot.pm-hot i { opacity: 1; transform: scale(1.3); }
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(.immersive) .dos-grid.pm-enter *, .dos-fig.pm-changed { animation: none !important; }
+  html:not(.immersive) .dos-portrait { transform: none !important; }
 }
