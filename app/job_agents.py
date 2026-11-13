@@ -19,7 +19,12 @@ RUNTIME = Path(__file__).with_name("jobs_runtime.py")
 INHERITED_SERVERS = ("scylax-connections", "scylax-wingman")
 COORDINATOR_SKILL = "jobs-manager"
 # Text this app shipped earlier. A copy still matching gets the current text; a copy the owner edited is left alone.
-RETIRED_SKILLS = {"job-scout-job-reader": ("f424a26f69c32c631cb037794b1446b845d25d63a9075fe9bbc88fc453401143",)}
+RETIRED_SKILLS = {
+    "job-scout-job-reader": ("f424a26f69c32c631cb037794b1446b845d25d63a9075fe9bbc88fc453401143",
+                             "6aea5c817b43d7275d6ce4fa2fbb7f52cdccc4118d87130af591658c0daeb34a"),
+    # The texts that named the coordinator Scylax, before the default agent became Atlas.
+    "jobs-manager": ("61adcc31a126f744b9c3df8cf0c041310a6d324d4529aba3b4d5a2b6ceb47767",),
+}
 
 
 def _home(hermes_home, profile):
