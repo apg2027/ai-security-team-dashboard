@@ -25,8 +25,8 @@
 .connection-detail-head p{font:300 12px/1.8 var(--font-sans);color:color-mix(in srgb, var(--foreground) 40%, transparent)}
 .connection-detail-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:32px}
 .connection-detail label{display:block;font:400 12px/1.6 var(--font-mono);letter-spacing: 0.01em;color:color-mix(in srgb, var(--foreground) 50%, transparent);margin-top:14px}
-.connection-detail :is(input:not([type="checkbox"]),select){width:100%;min-width:0;background:#080e18;border:1px solid color-mix(in srgb, var(--foreground) 12%, transparent);border-radius:6px;padding:10px 12px;color:color-mix(in srgb, var(--foreground) 85%, transparent);font:400 12px var(--font-sans);margin-top:7px}
-.connection-detail :is(input,select,button,a):focus-visible,.connection-card:focus-visible{outline:2px solid var(--hud-amber);outline-offset:3px}
+.connection-detail :is(input:not([type="checkbox"]),select,textarea){width:100%;min-width:0;background:#080e18;border:1px solid color-mix(in srgb, var(--foreground) 12%, transparent);border-radius:6px;padding:10px 12px;color:color-mix(in srgb, var(--foreground) 85%, transparent);font:400 12px var(--font-sans);margin-top:7px}
+.connection-detail :is(input,select,textarea,button,a):focus-visible,.connection-card:focus-visible{outline:2px solid var(--hud-amber);outline-offset:3px}
 .connection-link-row{display:flex;gap:8px;align-items:baseline;margin:8px 0}
 .connection-detail .connection-hint{font:300 12px/1.8 var(--font-sans);color:color-mix(in srgb, var(--foreground) 38%, transparent);margin-top:10px}
 .connection-agent-heading{margin-top:26px}.connection-agents{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -73,3 +73,7 @@
 @media(max-width:560px){.connection-review-fields{grid-template-columns:1fr;gap:6px}.connection-review-fields dd{margin-bottom:12px}}
 .connection-result-row .connection-open{color:var(--hud-amber);font:400 12px var(--font-sans);text-decoration:none;white-space:nowrap}
 .connection-result-row .connection-open:hover{text-decoration:underline}
+
+.connection-detail textarea{display:block;resize:vertical;min-height:64px;font-family:var(--font-mono, ui-monospace, monospace);line-height:1.5}
+.connection-detail details.connection-hint summary{cursor:pointer;margin:6px 0}
+.connection-detail details.connection-hint label{display:block;margin-top:10px}
