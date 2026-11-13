@@ -764,6 +764,15 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <nav class="agent-dots" id="agent-dots" aria-label="Switch agent"></nav>
         </div>
 
+        <!-- Profiles in the calm layout (profiles-feed.js): one agent per full-height page in a
+             vertical feed. Scroll, swipe or use the arrow keys to move through the team; the rail
+             of faces on the right follows along and jumps on click. The orbit above stays for the
+             Immersive layout. -->
+        <section class="pf" data-sub-panel="profiles" aria-label="Agent profiles">
+          <div class="pf-feed" id="pf-feed" tabindex="0" aria-roledescription="carousel" aria-label="Agents, one at a time"></div>
+          <nav class="pf-rail" id="pf-rail" aria-label="Jump to an agent"></nav>
+        </section>
+
         <!-- Specialists: every Hermes profile beyond the core four, plus Create a specialist.
              crew.js fills the list from /api/state and posts new ones to /api/crew/create. -->
         <section class="hud-panel cr-panel" id="cr-panel" data-sub-panel="team" >
@@ -1852,7 +1861,7 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
     <ul class="cmdk-list" id="cmdk-list" role="listbox" aria-label="Results"></ul>
   </dialog>
   <script src="wordmark.js" defer></script>
-  <script src="profile-motion.js" defer></script>
+  <script src="profiles-feed.js" defer></script>
   <script src="activity-calendar.js" defer></script>
   <script src="shell.js" defer></script>
   <dialog id="approval-center" aria-labelledby="approval-center-title">
