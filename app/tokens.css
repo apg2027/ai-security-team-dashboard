@@ -143,7 +143,7 @@ html:not(.immersive) :is(.hud-panel, .cr-panel, .orbit-dossier)::after { content
 /* Lists inside a board lane keep clear of their scrollbar. */
 .wk-lane-body, #work-columns > .wk-lane > .wk-lane-body { padding-right: 8px; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .wk-lede b.is-need { color: var(--high); }
-html:not(.immersive) :is(#roster-dossier, .as-bench, .ops-head) { background: var(--surface) !important; background-image: none !important; box-shadow: none !important; border-color: var(--line) !important; }
+html:not(.immersive) :is(.as-bench, .ops-head) { background: var(--surface) !important; background-image: none !important; box-shadow: none !important; border-color: var(--line) !important; }
 
 /* ---- Calm panels: no HUD corner brackets, even rows, neutral figures ---- */
 html:not(.immersive) .tick { display: none !important; }
@@ -215,3 +215,37 @@ html:not(.immersive) .comms-donut svg .donut-pct { font-size: 17px; }
 html:not(.immersive) .comms-donut svg .donut-who { font-size: 6.5px; }
 html:not(.immersive) .comms-leg .comms-dot { background: var(--line-strong) !important; }
 html:not(.immersive) .comms-leg.on .comms-dot { background: var(--accent) !important; }
+
+/* ---- The SCYLAX wordmark (wordmark.js) ----
+   Chrome double-outline capitals on dark surfaces, graphite on light ones. --wm-gap must match
+   the surface behind the mark: it is the thin line that splits each stroke in two. */
+.wordmark {
+  display: inline-block; height: var(--wm-h, 22px); aspect-ratio: var(--wm-ratio, 4.8); line-height: 0; vertical-align: middle;
+  --wm-hi: #f6f8fc; --wm-mid: #b7bfcc; --wm-lo: #6a7384; --wm-glint: #ffffff; --wm-gap: var(--surface);
+}
+html[data-resolved-mode="light"] .wordmark { --wm-hi: #5b6576; --wm-mid: #1b222e; --wm-lo: #4d5768; --wm-glint: #b9c8ff; }
+.wm-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.wm-text { font-family: "Jost", var(--font-ui); font-size: 100px; font-weight: 400; letter-spacing: 14px; }
+.wm-outer > *, .wm-inner > * { fill: none; stroke-linejoin: miter; stroke-miterlimit: 4; }
+.wm-outer > * { stroke-width: 10px; }
+.wm-inner { stroke: var(--wm-gap); }
+.wm-inner > * { stroke-width: 3.2px; }
+.wm-a { vector-effect: none; }
+.wm-outer .wm-a { stroke-width: calc(10px * 154 / 70); }
+.wm-inner .wm-a { stroke-width: calc(3.2px * 154 / 70); }
+.wm-star { fill: var(--wm-glint); transform-box: fill-box; transform-origin: center; }
+.wm-glint { opacity: .45; animation: wm-twinkle 9s ease-in-out infinite; animation-delay: calc(var(--i) * .7s + .6s); }
+.wm-glint .wm-star { animation: wm-spark 9s ease-in-out infinite; animation-delay: inherit; }
+@keyframes wm-twinkle { 0%, 66%, 100% { opacity: .4; } 74% { opacity: 1; } 84% { opacity: .55; } }
+@keyframes wm-spark { 0%, 66%, 100% { transform: scale(.7); } 74% { transform: scale(1.15); } 84% { transform: scale(.8); } }
+@media (prefers-reduced-motion: reduce) { .wm-glint, .wm-glint .wm-star { animation: none; } .wm-glint { opacity: .6; } }
+
+/* Where the mark sits */
+.topbar .brand-wordmark.wordmark { --wm-h: 20px; --wm-gap: var(--bg); }
+/* The sidebar gives the mark the brand line to itself: no round logo beside it. */
+@media (min-width: 1100px) {
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand-icon { display: none; }
+  html:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .brand { padding: 10px 8px 8px; }
+  .topbar .brand-wordmark.wordmark { --wm-h: 25px; --wm-gap: var(--surface); }
+  .topbar .brand-descriptor { margin-top: 4px; }
+}
