@@ -189,94 +189,72 @@ html[data-resolved-mode="light"] .cr-top-create:hover { background: #e7f1f8; }
 /* ============================================================
    AGENT PROFILES (calm layout)
    ------------------------------------------------------------
-   A list of agents on the left and one profile on the right, like a contacts page. The old
-   composition (500px orbit chart + three-column card + dot rail) was sized for a 1544px
-   canvas and crushed its text into 60px columns beside the sidebar. The orbit chart stays
-   in the Immersive layout only; its one figure (share of activity) is in the profile.
-   The card sizes itself to its own width, not the window's.
+   The original roster composition: the activity ring on the left, a profile card with a tall
+   portrait, a figure grid and a side column, and the dot rail on the right. It was designed for
+   a very wide canvas and crushed its text beside the sidebar, so here the three parts share the
+   width by grid and the card lays itself out from its own width (container queries). Below
+   ~980px of room the ring gives way and the rail becomes a strip of faces above the card.
    ============================================================ */
 .agent-dot-face, .agent-dot-role { display: none; }
-html:not(.immersive) .orbit-stage { display: none; }
 html:not(.immersive) .orbit-wrap {
-  display: grid; grid-template-columns: 232px minmax(0, 1fr); align-items: start;
-  gap: 24px; max-width: 1180px; margin: 0;
+  display: grid; grid-template-columns: minmax(260px, 0.78fr) minmax(0, 2.2fr) 30px; align-items: start;
+  gap: clamp(18px, 2.2vw, 44px); max-width: none; margin: 0;
 }
-/* The list */
-html:not(.immersive) .agent-dots {
-  grid-column: 1; grid-row: 1; align-self: start; align-items: stretch; justify-content: flex-start;
-  gap: 2px; padding: 6px; position: sticky; top: 56px; max-height: calc(100dvh - 140px); overflow-y: auto;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
-}
-html:not(.immersive) .agent-dot {
-  display: grid; grid-template-columns: 32px minmax(0, 1fr); grid-template-areas: "face name" "face role";
-  column-gap: 10px; align-items: center; place-items: initial; justify-items: start;
-  width: 100%; height: auto; padding: 7px 8px; border-radius: var(--r-md); text-align: left; color: var(--fg) !important;
-}
-html:not(.immersive) .agent-dot i { display: none; }
-html:not(.immersive) .agent-dot-face { display: block; grid-area: face; width: 32px; height: 32px; border-radius: 9px; object-fit: cover; }
-html:not(.immersive) .agent-dot > span {
-  grid-area: name; position: static; opacity: 1; visibility: visible; transform: none; pointer-events: auto;
-  padding: 0; background: none; border: 0; box-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
-  font: 600 13px/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--fg);
-}
-html:not(.immersive) .agent-dot-role { display: block; grid-area: role; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 400 12px/1.3 var(--font-ui); color: var(--fg-3); }
-html:not(.immersive) .agent-dot:hover { background: var(--sunken); }
-html:not(.immersive) .agent-dot.active { background: var(--accent-weak); }
+/* The page measures the room; the roster rules below respond to it. */
+html:not(.immersive) [data-view="agents"] .page-shell { container: roster / inline-size; }
+html:not(.immersive) .orbit-stage { display: block; grid-column: 1; grid-row: 1; flex: none; width: 100%; max-width: 460px; justify-self: center; align-self: start; position: sticky; top: 64px; }
+html:not(.immersive) .orbit-dossier { grid-column: 2; grid-row: 1; flex: none; min-width: 0; padding: clamp(16px, 1.8vw, 26px); container: profile / inline-size; }
+html:not(.immersive) .agent-dots { grid-column: 3; grid-row: 1; align-self: center; }
 
-/* The profile */
-html:not(.immersive) .orbit-dossier {
-  grid-column: 2; grid-row: 1; flex: none; padding: 24px; container: profile / inline-size;
-}
-html:not(.immersive) .dos-grid,
-html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: 112px minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px 28px; align-items: start; }
-html:not(.immersive) .dos-grid:not(.has-portrait) { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
-html:not(.immersive) .dos-portrait { display: block; align-self: start; aspect-ratio: 1; height: auto; min-height: 0; border-radius: 18px; border: 0; box-shadow: none; background: var(--sunken); }
-html:not(.immersive) .dos-portrait img { object-position: 50% 30%; }
-html:not(.immersive) .dos-portrait::after, html:not(.immersive) .dos-portrait-tag { display: none; }
-html:not(.immersive) .dos-head { gap: 10px; flex-wrap: wrap; }
-html:not(.immersive) .dos-code { font: 500 12px/1.4 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--fg-3); }
-html:not(.immersive) .dos-name { margin-top: 6px; font: 600 26px/1.2 var(--font-ui); letter-spacing: -.02em; color: var(--fg) !important; }
-html:not(.immersive) .dos-brief { margin-top: 8px; max-width: 52ch; font-size: 14px; line-height: 1.55; color: var(--fg-2); }
-html:not(.immersive) .dos-figs { margin-top: 20px; padding: 16px 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; border-top: 1px solid var(--line); }
-html:not(.immersive) .dos-fig { font: 600 20px/1.2 var(--font-ui); letter-spacing: -.01em; color: var(--fg); font-variant-numeric: tabular-nums; }
-html:not(.immersive) .dos-k { margin-top: 2px; font: 400 12px/1.35 var(--font-ui); color: var(--fg-3); }
-html:not(.immersive) .dos-row { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); font: 400 13px/1.4 var(--font-ui); letter-spacing: 0; color: var(--fg); }
-html:not(.immersive) .dos-row > span:first-child { color: var(--fg-3); font: 400 13px/1.4 var(--font-ui); letter-spacing: 0; text-transform: none; }
+/* The card: portrait band | details | side column. */
+html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: clamp(160px, 27%, 260px) minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(16px, 2vw, 28px); align-items: stretch; }
+html:not(.immersive) .dos-grid:not(.has-portrait) { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+html:not(.immersive) .dos-portrait { display: block; min-height: 380px; align-self: stretch; }
+html:not(.immersive) .dos-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html:not(.immersive) .dos-row { flex-direction: row; align-items: baseline; }
 html:not(.immersive) .dos-row > span:last-child { text-align: right; min-width: 0; overflow-wrap: anywhere; }
-html:not(.immersive) .dos-btn { margin-top: 16px; height: 36px; border-radius: var(--r-md); border: 1px solid var(--accent); background: var(--accent); color: var(--background); font: 600 13px var(--font-ui); letter-spacing: 0; text-transform: none; box-shadow: none; }
-html:not(.immersive) .dos-flip { min-height: 420px; padding-left: 28px; border-left: 1px solid var(--line); }
-html:not(.immersive) .dos-flip .meter-label, html:not(.immersive) .dos-section { font: 600 12px/1.3 var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--fg-3); }
-html:not(.immersive) .dos-section { margin-top: 20px; margin-bottom: 6px; display: block; }
-html:not(.immersive) .dos-op { font: 400 13px/1.4 var(--font-ui); letter-spacing: 0; gap: 10px; }
-html:not(.immersive) .dos-sess-title { font: 500 13px/1.4 var(--font-ui); overflow-wrap: anywhere; }
-html:not(.immersive) .dos-sess-meta, html:not(.immersive) .dos-sess-id { font-size: 12px; color: var(--fg-3); overflow-wrap: anywhere; }
-html:not(.immersive) .dos-sess-id { font-family: var(--font-code); }
+html:not(.immersive) .dos-flip { min-height: 0; }
+html:not(.immersive) .dos-btn { margin-top: 18px; }
 
-/* The card adapts to its own width. */
 @container profile (max-width: 820px) {
-  html:not(.immersive) .dos-grid, html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: 96px minmax(0, 1fr); }
-  html:not(.immersive) .dos-flip { grid-column: 1 / -1; padding-left: 0; padding-top: 20px; border-left: 0; border-top: 1px solid var(--line); }
+  /* Two columns: the portrait stands beside the details, as tall as they are, and the side
+     column runs under both. */
+  html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: clamp(150px, 34%, 230px) minmax(0, 1fr); }
+  html:not(.immersive) .dos-grid.has-portrait > .dos-portrait { grid-row: 1; min-height: 0; }
+  html:not(.immersive) .dos-grid.has-portrait > .dos-flip { grid-column: 1 / -1; padding-top: 18px; border-top: 1px solid var(--line); }
+  html:not(.immersive) .dos-grid:not(.has-portrait) { grid-template-columns: minmax(0, 1fr); }
 }
-@container profile (max-width: 460px) {
-  html:not(.immersive) .dos-grid, html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: minmax(0, 1fr); }
-  html:not(.immersive) .dos-portrait { width: 80px; }
+@container profile (max-width: 520px) {
+  html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: minmax(0, 1fr); }
+  html:not(.immersive) .dos-grid.has-portrait > .dos-portrait { grid-row: auto; min-height: 0; height: 260px; }
+  html:not(.immersive) .dos-grid.has-portrait > .dos-flip { grid-column: 1; }
+  html:not(.immersive) .dos-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not(.immersive) .dos-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+  html:not(.immersive) .dos-row > span:last-child { text-align: left; }
+}
+@container profile (max-width: 380px) {
   html:not(.immersive) .dos-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-/* Narrow window: the list becomes a strip of faces above the profile. */
-@media (max-width: 980px) {
+
+/* Not enough room for the ring: the rail becomes a strip of faces above the card. */
+@container roster (max-width: 980px) {
   html:not(.immersive) .orbit-wrap { grid-template-columns: minmax(0, 1fr); }
-  html:not(.immersive) .agent-dots { grid-column: 1; grid-row: 1; position: static; flex-direction: row; max-height: none; overflow-x: auto; overflow-y: hidden; }
-  html:not(.immersive) .agent-dot { flex: 0 0 auto; width: auto; grid-template-columns: 32px auto; }
-  html:not(.immersive) .agent-dot-role { display: none; }
-  html:not(.immersive) .orbit-dossier { grid-column: 1; grid-row: 2; padding: 16px; }
+  html:not(.immersive) .orbit-stage { display: none; }
+  html:not(.immersive) .orbit-dossier { grid-column: 1; grid-row: 2; }
+  html:not(.immersive) .agent-dots {
+    grid-column: 1; grid-row: 1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: stretch; gap: 4px;
+    padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+  }
+  html:not(.immersive) .agent-dot { display: flex; align-items: center; gap: 8px; width: auto; height: auto; padding: 5px 10px 5px 5px; border-radius: var(--r-md); color: var(--fg) !important; }
+  html:not(.immersive) .agent-dot i { display: none; }
+  html:not(.immersive) .agent-dot-face { display: block; width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
+  html:not(.immersive) .agent-dot > span { position: static; opacity: 1; visibility: visible; transform: none; padding: 0; background: none; border: 0; box-shadow: none; white-space: nowrap; font: 500 13px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--fg); pointer-events: auto; }
+  html:not(.immersive) .agent-dot:hover { background: var(--sunken); }
+  html:not(.immersive) .agent-dot.active { background: var(--accent-weak); }
+  html:not(.immersive) .agent-dot.active .agent-dot-face { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 }
-html:not(.immersive) .agent-dot::before, html:not(.immersive) .agent-dot::after { content: none; }
-html:not(.immersive) .agent-dot, html:not(.immersive) .agent-dot.active { box-shadow: none; outline-offset: -2px; border: 0; transform: none; }
-html:not(.immersive) .agent-dot.active .agent-dot-face { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 /* Hour bars use the one accent, by intensity, instead of a per-agent colour. */
-html:not(.immersive) .dos-hour { background: var(--line); border-radius: 3px; }
 html:not(.immersive) .dos-hour.on { background: color-mix(in srgb, var(--accent) var(--v, 60%), var(--surface)) !important; }
-html:not(.immersive) .dos-hour-axis { font: 400 12px var(--font-ui); color: var(--fg-3); letter-spacing: 0; }
 
 /* ============================================================
    ACTIVITY VIEWS (Agents > Activity)
@@ -345,4 +323,16 @@ html:not(.immersive) #act-hours .heat-cell.on { box-shadow: none !important; }
 @media (max-width: 700px) {
   .is-week .act-table { min-width: 0; }
   .is-week .act-row .act-c { height: 28px; }
+}
+/* The ring takes a little more of the width, and its labels are sized for the size it is drawn at. */
+@container roster (min-width: 981px) { html:not(.immersive) .orbit-wrap { grid-template-columns: minmax(300px, 0.9fr) minmax(0, 2.1fr) 30px; } }
+html:not(.immersive) .orbit-label { font-size: 11.5px; letter-spacing: .14em; }
+html:not(.immersive) .orbit-core-name { font-size: 26px; fill: var(--fg); }
+html:not(.immersive) .orbit-core-sub { font-size: 8.5px; fill: var(--fg-3); }
+html[data-resolved-mode="light"]:not(.immersive) .orbit-core { fill: var(--surface); }
+/* The selected chip in the face strip: the face ring and the fill say it, nothing else. */
+html:not(.immersive) .agent-dot::before, html:not(.immersive) .agent-dot::after { content: none !important; }
+@container roster (max-width: 980px) {
+  html:not(.immersive) .agent-dot, html:not(.immersive) .agent-dot.active { box-shadow: none; border: 0; outline: none; transform: none; }
+  html:not(.immersive) .agent-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 }

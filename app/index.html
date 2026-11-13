@@ -25,7 +25,7 @@
   <!-- Fonts load from Google when online; the page falls back to system fonts offline -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Jost:wght@400&display=swap" />
 
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="home.css">
@@ -107,9 +107,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         </div>
         <div>
           <div class="brand-name">
-            <span class="brand-wordmark" role="img" aria-label="Scylax">Scyl<svg class="brand-glyph-a" viewBox="0 0 149 154" aria-hidden="true" focusable="false">
-              <path d="M0 154 64 0h21l64 154h-20L75 17l-33 81 28 11-34 9-16 36Z" vector-effect="non-scaling-stroke"/>
-            </svg>x</span>
+            <span class="brand-wordmark" data-wordmark role="img" aria-label="Scylax">SCYLAX</span>
             <span class="brand-descriptor">Security operations</span>
           </div>
           <div class="hud-mono brand-sub" data-live="brand-sub">Security operations</div>
@@ -1853,6 +1851,7 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
     <div class="cmdk-field"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="cmdk-input" type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" placeholder="Search pages and actions" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div>
     <ul class="cmdk-list" id="cmdk-list" role="listbox" aria-label="Results"></ul>
   </dialog>
+  <script src="wordmark.js" defer></script>
   <script src="activity-calendar.js" defer></script>
   <script src="shell.js" defer></script>
   <dialog id="approval-center" aria-labelledby="approval-center-title">
