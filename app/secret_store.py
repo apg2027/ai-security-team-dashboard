@@ -138,14 +138,30 @@ def _access_token():
         return token
 
 
-def _managed_identity_token():
+def managed_identity_available():
+    """Whether a managed identity can be asked for tokens: Container Apps / App Service set IDENTITY_ENDPOINT and
+    IDENTITY_HEADER, and a VM opts in with SCYLAX_IMDS=1."""
+    return bool((os.environ.get('IDENTITY_ENDPOINT') and os.environ.get('IDENTITY_HEADER'))
+                or os.environ.get('SCYLAX_IMDS') == '1')
+
+
+def managed_identity_token(resource):
+    """(access token, expiry) from the managed identity for another Azure resource, such as Microsoft Graph.
+    Raises SecretError when there is no managed identity or it cannot get a token."""
+    found = _managed_identity_token(resource)
+    if not found:
+        raise SecretError('No managed identity is available here. It exists only when the app runs in Azure.')
+    return found
+
+
+def _managed_identity_token(resource=KEY_VAULT_SCOPE):
     endpoint, header = os.environ.get('IDENTITY_ENDPOINT'), os.environ.get('IDENTITY_HEADER')
     client = os.environ.get('AZURE_CLIENT_ID')  # a user-assigned identity, when the app has several
     if endpoint and header:  # Container Apps and App Service
-        query = {'resource': KEY_VAULT_SCOPE, 'api-version': '2019-08-01', **({'client_id': client} if client else {})}
+        query = {'resource': resource, 'api-version': '2019-08-01', **({'client_id': client} if client else {})}
         request = urllib.request.Request(endpoint + '?' + urllib.parse.urlencode(query), headers={'X-IDENTITY-HEADER': header})
     elif os.environ.get('SCYLAX_IMDS') == '1':  # a VM: opt in, since probing the metadata address elsewhere only waits
-        query = {'resource': KEY_VAULT_SCOPE, 'api-version': '2018-02-01', **({'client_id': client} if client else {})}
+        query = {'resource': resource, 'api-version': '2018-02-01', **({'client_id': client} if client else {})}
         request = urllib.request.Request('http://169.254.169.254/metadata/identity/oauth2/token?' + urllib.parse.urlencode(query),
                                          headers={'Metadata': 'true'})
     else:
@@ -154,7 +170,7 @@ def _managed_identity_token():
         with urllib.request.urlopen(request, timeout=10) as response:
             data = json.loads(response.read())
     except (OSError, ValueError):
-        raise SecretError('The managed identity could not get a Key Vault token.') from None
+        raise SecretError('The managed identity could not get a token for ' + resource + '.') from None
     return data['access_token'], float(data.get('expires_on') or time.time() + 300)
 
 
