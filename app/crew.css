@@ -187,76 +187,6 @@ html[data-resolved-mode="light"] .cr-top-create:hover { background: #e7f1f8; }
 
 
 /* ============================================================
-   AGENT PROFILES (calm layout)
-   ------------------------------------------------------------
-   The original roster composition: the activity ring on the left, a profile card with a tall
-   portrait, a figure grid and a side column, and the dot rail on the right. It was designed for
-   a very wide canvas and crushed its text beside the sidebar, so here the three parts share the
-   width by grid and the card lays itself out from its own width (container queries). Below
-   ~980px of room the ring gives way and the rail becomes a strip of faces above the card.
-   ============================================================ */
-.agent-dot-face, .agent-dot-role { display: none; }
-html:not(.immersive) .orbit-wrap {
-  display: grid; grid-template-columns: minmax(260px, 0.78fr) minmax(0, 2.2fr) 30px; align-items: start;
-  gap: clamp(18px, 2.2vw, 44px); max-width: none; margin: 0;
-}
-/* The page measures the room; the roster rules below respond to it. */
-html:not(.immersive) [data-view="agents"] .page-shell { container: roster / inline-size; }
-html:not(.immersive) .orbit-stage { display: block; grid-column: 1; grid-row: 1; flex: none; width: 100%; max-width: 460px; justify-self: center; align-self: start; position: sticky; top: 64px; }
-html:not(.immersive) .orbit-dossier { grid-column: 2; grid-row: 1; flex: none; min-width: 0; padding: clamp(16px, 1.8vw, 26px); container: profile / inline-size; }
-html:not(.immersive) .agent-dots { grid-column: 3; grid-row: 1; align-self: start; position: sticky; top: 64px; gap: 12px; }
-
-/* The card: portrait band | details | side column. */
-html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: clamp(160px, 27%, 260px) minmax(0, 1.08fr) minmax(0, 1fr); gap: clamp(16px, 2vw, 28px); align-items: stretch; }
-html:not(.immersive) .dos-grid:not(.has-portrait) { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
-html:not(.immersive) .dos-portrait { display: block; min-height: 380px; align-self: stretch; }
-html:not(.immersive) .dos-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-html:not(.immersive) .dos-row { flex-direction: row; align-items: baseline; }
-html:not(.immersive) .dos-row > span:last-child { text-align: right; min-width: 0; overflow-wrap: anywhere; }
-html:not(.immersive) .dos-flip { min-height: 0; }
-html:not(.immersive) .dos-btn { margin-top: 18px; }
-
-@container profile (max-width: 820px) {
-  /* Two columns: the portrait stands beside the details, as tall as they are, and the side
-     column runs under both. */
-  html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: clamp(150px, 34%, 230px) minmax(0, 1fr); }
-  html:not(.immersive) .dos-grid.has-portrait > .dos-portrait { grid-row: 1; min-height: 0; }
-  html:not(.immersive) .dos-grid.has-portrait > .dos-flip { grid-column: 1 / -1; padding-top: 18px; border-top: 1px solid var(--line); }
-  html:not(.immersive) .dos-grid:not(.has-portrait) { grid-template-columns: minmax(0, 1fr); }
-}
-@container profile (max-width: 520px) {
-  html:not(.immersive) .dos-grid.has-portrait { grid-template-columns: minmax(0, 1fr); }
-  html:not(.immersive) .dos-grid.has-portrait > .dos-portrait { grid-row: auto; min-height: 0; height: 260px; }
-  html:not(.immersive) .dos-grid.has-portrait > .dos-flip { grid-column: 1; }
-  html:not(.immersive) .dos-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  html:not(.immersive) .dos-row { flex-direction: column; align-items: flex-start; gap: 2px; }
-  html:not(.immersive) .dos-row > span:last-child { text-align: left; }
-}
-@container profile (max-width: 380px) {
-  html:not(.immersive) .dos-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-/* Not enough room for the ring: the rail becomes a strip of faces above the card. */
-@container roster (max-width: 980px) {
-  html:not(.immersive) .orbit-wrap { grid-template-columns: minmax(0, 1fr); }
-  html:not(.immersive) .orbit-stage { display: none; }
-  html:not(.immersive) .orbit-dossier { grid-column: 1; grid-row: 2; }
-  html:not(.immersive) .agent-dots {
-    grid-column: 1; grid-row: 1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: stretch; gap: 4px;
-    padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
-  }
-  html:not(.immersive) .agent-dot { display: flex; align-items: center; gap: 8px; width: auto; height: auto; padding: 5px 10px 5px 5px; border-radius: var(--r-md); color: var(--fg) !important; }
-  html:not(.immersive) .agent-dot i { display: none; }
-  html:not(.immersive) .agent-dot-face { display: block; width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
-  html:not(.immersive) .agent-dot > span { position: static; opacity: 1; visibility: visible; transform: none; padding: 0; background: none; border: 0; box-shadow: none; white-space: nowrap; font: 500 13px var(--font-ui); letter-spacing: 0; text-transform: none; color: var(--fg); pointer-events: auto; }
-  html:not(.immersive) .agent-dot:hover { background: var(--sunken); }
-  html:not(.immersive) .agent-dot.active { background: var(--accent-weak); }
-  html:not(.immersive) .agent-dot.active .agent-dot-face { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
-}
-/* Hour bars use the one accent, by intensity, instead of a per-agent colour. */
-html:not(.immersive) .dos-hour.on { background: color-mix(in srgb, var(--accent) var(--v, 60%), var(--surface)) !important; }
-
-/* ============================================================
    ACTIVITY VIEWS (Agents > Activity)
    Year is a contribution calendar like GitHub's; Month and Week are agent-by-day grids.
    Four steps of the one accent; an empty day is a quiet square.
@@ -324,66 +254,149 @@ html:not(.immersive) #act-hours .heat-cell.on { box-shadow: none !important; }
   .is-week .act-table { min-width: 0; }
   .is-week .act-row .act-c { height: 28px; }
 }
-/* The ring takes a little more of the width, and its labels are sized for the size it is drawn at. */
-@container roster (min-width: 981px) { html:not(.immersive) .orbit-wrap { grid-template-columns: minmax(300px, 0.9fr) minmax(0, 2.1fr) 30px; } }
-html:not(.immersive) .orbit-label { font-size: 11.5px; letter-spacing: .14em; }
-html:not(.immersive) .orbit-core-name { font-size: 26px; fill: var(--fg); }
-html:not(.immersive) .orbit-core-sub { font-size: 8.5px; fill: var(--fg-3); }
-html[data-resolved-mode="light"]:not(.immersive) .orbit-core { fill: var(--surface); }
-/* The selected chip in the face strip: the face ring and the fill say it, nothing else. */
-html:not(.immersive) .agent-dot::before, html:not(.immersive) .agent-dot::after { content: none !important; }
-@container roster (max-width: 980px) {
-  html:not(.immersive) .agent-dot, html:not(.immersive) .agent-dot.active { box-shadow: none; border: 0; outline: none; transform: none; }
-  html:not(.immersive) .agent-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ============================================================
+   AGENT PROFILES: a vertical feed (profiles-feed.js)
+   ------------------------------------------------------------
+   One agent per full-height page. The feed scrolls and snaps, so a trackpad, a mouse wheel,
+   a swipe or the arrow keys move one agent at a time. The rail of faces on the right follows
+   and jumps on click. Calm layout only: Immersive keeps the orbit.
+   ============================================================ */
+.pf { display: none; }
+html:not(.immersive) .orbit-wrap { display: none !important; }
+html:not(.immersive) .pf:not([hidden]) {
+  display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 12px;
+  height: calc(100dvh - var(--pf-top, 180px) - 20px); min-height: 520px;
 }
+.pf-feed { position: relative; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; border-radius: 28px; outline: none; }
+.pf-feed::-webkit-scrollbar { display: none; }
+.pf-feed:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 
-/* ---- Profiles: motion and interaction (profile-motion.js) ---- */
-/* Switching agent: the card's parts arrive in turn from the side you moved towards; the
-   portrait settles from a slight zoom and the hour bars rise. Only on a switch, never on the
-   routine data refresh. */
-html:not(.immersive) .dos-grid.pm-enter > * { animation: pm-in .5s cubic-bezier(.2, .8, .2, 1) both; }
-html:not(.immersive) .dos-grid.pm-enter > :nth-child(2) { animation-delay: 60ms; }
-html:not(.immersive) .dos-grid.pm-enter > :nth-child(3) { animation-delay: 120ms; }
-@keyframes pm-in { from { opacity: 0; transform: translateX(calc(var(--dir, 1) * 28px)); } }
-html:not(.immersive) .dos-grid.pm-enter .dos-portrait img { animation: pm-portrait .75s cubic-bezier(.2, .8, .2, 1) both; }
-@keyframes pm-portrait { from { opacity: 0; transform: scale(1.07); filter: blur(5px); } }
-html:not(.immersive) .dos-grid.pm-enter .dos-hour.on { animation: pm-bar .55s cubic-bezier(.2, .8, .2, 1) both; animation-delay: calc(200ms + var(--d, 0ms)); transform-origin: bottom; }
-@keyframes pm-bar { from { transform: scaleY(.08); opacity: .3; } }
-/* A figure that changed while you watch flashes once. */
-.dos-fig.pm-changed { animation: pm-flash 1.4s ease-out; }
-@keyframes pm-flash { 0%, 30% { color: var(--accent); text-shadow: 0 0 14px color-mix(in srgb, var(--accent) 55%, transparent); } }
+.pf-page {
+  position: relative; box-sizing: border-box; min-height: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+  display: grid; grid-template-columns: minmax(240px, .82fr) minmax(0, 1.18fr); gap: clamp(20px, 3.2vw, 56px);
+  padding: clamp(14px, 1.8vw, 26px); align-items: stretch; isolation: isolate;
+}
+/* A soft light in the agent's own colour behind the portrait. */
+.pf-page::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: 28px;
+  background: radial-gradient(55% 75% at 20% 50%, color-mix(in srgb, var(--agent) 18%, transparent), transparent 72%);
+  opacity: 0; transition: opacity .8s ease;
+}
+.pf-page.is-active::before { opacity: 1; }
 
-/* Portrait: tilts toward the pointer with a moving highlight. */
-html:not(.immersive) .dos-portrait { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2, .8, .2, 1), box-shadow .5s; }
-html:not(.immersive) .dos-portrait.pm-tilting { transition: transform .08s linear, box-shadow .3s; box-shadow: 0 28px 50px -24px rgb(0 0 0 / .65); }
-.pm-glare { position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit; opacity: 0; transition: opacity .35s;
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgb(255 255 255 / .2), transparent 48%); }
-.dos-portrait.pm-tilting .pm-glare { opacity: 1; }
+.pf-portrait { position: relative; margin: 0; min-height: 0; border-radius: 24px; overflow: hidden; background: var(--sunken); box-shadow: 0 0 0 1px var(--line), 0 34px 60px -32px rgb(0 0 0 / .65); }
+.pf-portrait img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 24%; transform: scale(1.08); transition: transform 1.4s cubic-bezier(.2, .8, .2, 1), filter 1s ease; filter: saturate(.85) brightness(.9); }
+.pf-page.is-active .pf-portrait img { transform: scale(1); filter: none; }
+.pf-portrait.is-missing { background: linear-gradient(160deg, color-mix(in srgb, var(--agent) 30%, var(--surface)), var(--surface)); }
+.pf-portrait figcaption { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; justify-content: space-between; align-items: center; font: 600 12px var(--font-code); color: #fff; text-shadow: 0 1px 8px rgb(0 0 0 / .7); }
+.pf-pos { font-family: var(--font-ui); font-variant-numeric: tabular-nums; opacity: .85; }
 
-/* Previous / next and position, in the card's heading line. */
-html:not(.immersive) .dos-head { justify-content: flex-start; gap: 10px; }
-html:not(.immersive) .dos-head > .status-pill { margin-left: auto; }
-.pm-nav { display: inline-flex; align-items: center; gap: 2px; }
-.pm-step { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border-radius: var(--r-md); border: 1px solid var(--line); background: transparent; color: var(--fg-2); font: 500 17px/1 var(--font-ui); cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
-.pm-step:hover { background: var(--sunken); color: var(--fg); border-color: var(--line-strong); }
-.pm-step:active { transform: scale(.94); }
-.pm-count { min-width: 44px; text-align: center; font: 500 12px var(--font-ui); color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.pf-body { display: flex; flex-direction: column; justify-content: center; gap: clamp(12px, 2vh, 22px); min-width: 0; padding: 4px 0; }
+.pf-eyebrow { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 500 14px var(--font-ui); color: var(--fg-3); }
+.pf-state { padding: 3px 10px; border-radius: 999px; font: 600 12px var(--font-ui); background: var(--line); color: var(--fg-2); text-transform: capitalize; }
+.pf-state[data-tone="run"] { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.pf-state[data-tone="wait"] { background: color-mix(in srgb, var(--med) 18%, transparent); color: var(--med); }
+.pf-name { margin: 0; font: 600 clamp(38px, 4.6vw, 68px)/1 var(--font-ui); letter-spacing: -.04em; color: var(--fg); }
+.pf-tagline { margin: 0; max-width: 48ch; font: 400 clamp(15px, 1.15vw, 18px)/1.5 var(--font-ui); color: var(--fg-2); }
 
-/* Hour bars: each one answers hover, and the busiest hour is marked. */
-html:not(.immersive) .dos-hour { position: relative; transition: transform .15s, filter .15s; cursor: default; }
-html:not(.immersive) .dos-hour:hover { transform: scaleY(1.14); filter: brightness(1.3); }
-html:not(.immersive) .dos-hour.pm-peak::after { content: ""; position: absolute; left: 50%; top: -7px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+/* Now: the one thing worth knowing first. */
+.pf-now { display: grid; gap: 6px; padding: 14px 16px; border-radius: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); border: 1px solid var(--line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.pf-now-label { display: flex; align-items: center; gap: 8px; font: 600 12px var(--font-ui); color: var(--fg-3); }
+.pf-now-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.pf-now-label[data-tone="running"]::before { background: var(--ok); animation: pf-pulse 1.8s ease-in-out infinite; }
+.pf-now-label[data-tone="review"]::before { background: var(--accent); }
+.pf-now-label[data-tone="blocked"]::before { background: var(--crit); }
+.pf-now-label[data-tone="ready"]::before { background: var(--fg-3); }
+@keyframes pf-pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--ok) 25%, transparent); } }
+.pf-now-task { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; font: 600 16px/1.35 var(--font-ui); color: var(--fg); }
+.pf-now-task:hover { color: var(--accent); }
+.pf-now-meta { font: 400 13px/1.4 var(--font-ui); color: var(--fg-3); }
+.pf-now-meta b { font-weight: 600; color: var(--med); }
 
-/* Ring: hovering an agent (in the ring or the rail) lights it and quiets the rest; the centre
-   previews that agent. */
-#roster-orbit .orbit-arc, #roster-orbit .orbit-label { transition: opacity .2s, stroke-width .2s; }
-#roster-orbit.pm-hovering .orbit-arc:not(.pm-hot), #roster-orbit.pm-hovering .orbit-label:not(.pm-hot) { opacity: .22; }
-#roster-orbit .orbit-arc.pm-hot { stroke-width: 11px; opacity: 1; }
-#roster-orbit .orbit-label.pm-hot { opacity: 1; font-weight: 700; }
-#roster-orbit .orbit-label, #roster-orbit .orbit-core { cursor: pointer; }
-#agent-dots .agent-dot.pm-hot i { opacity: 1; transform: scale(1.3); }
+.pf-stats { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.pf-stats > div { padding: 12px 0 12px 16px; border-left: 1px solid var(--line); min-width: 0; }
+.pf-stats > div:first-child { padding-left: 0; border-left: 0; }
+.pf-stats dt { font: 400 12px/1.3 var(--font-ui); color: var(--fg-3); }
+.pf-stats dd { margin: 4px 0 0; font: 600 clamp(20px, 2vw, 30px)/1.1 var(--font-ui); letter-spacing: -.02em; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-flash { animation: pf-flash 1.4s ease-out; }
+@keyframes pf-flash { 0%, 30% { color: var(--accent); } }
 
+.pf-week header, .pf-recent header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; font: 500 12px var(--font-ui); color: var(--fg-3); }
+.pf-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); align-items: end; gap: 3px; height: 46px; }
+.pf-bars i { display: block; height: var(--h); border-radius: 3px; background: var(--line); transform-origin: bottom; transition: filter .15s; }
+.pf-bars i.on { background: color-mix(in srgb, var(--accent) 62%, var(--surface)); }
+.pf-bars i.peak { background: var(--accent); }
+.pf-bars i:hover { filter: brightness(1.35); }
+.pf-page.is-seen .pf-bars i { animation: pf-rise .6s cubic-bezier(.2, .8, .2, 1) both; animation-delay: var(--d); }
+@keyframes pf-rise { from { transform: scaleY(.05); opacity: .2; } }
+.pf-axis { display: flex; justify-content: space-between; margin-top: 4px; font: 400 12px var(--font-ui); color: var(--fg-3); }
+
+.pf-recent ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pf-recent li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 8px; align-items: center; gap: 10px; font: 400 13px var(--font-ui); color: var(--fg-2); }
+.pf-recent li.is-empty { display: block; color: var(--fg-3); }
+.pf-recent time { color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.pf-recent li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pf-recent li i { width: 7px; height: 7px; border-radius: 50%; background: var(--crit); }
+.pf-recent li i[data-ok="1"] { background: var(--ok); }
+
+.pf-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-btn { height: 40px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); font: 600 13px var(--font-ui); cursor: pointer; transition: background .15s, border-color .15s, transform .1s; }
+.pf-btn:hover { background: var(--sunken); border-color: var(--fg-3); }
+.pf-btn:active { transform: scale(.97); }
+.pf-btn.is-primary { background: var(--accent); border-color: var(--accent); color: var(--background); }
+.pf-btn.is-primary:hover { filter: brightness(1.08); background: var(--accent); }
+.pf-btn.is-quiet { background: transparent; border-color: transparent; color: var(--fg-2); }
+
+/* Coming into view: the details rise in turn. */
+.pf-body > * { opacity: 0; transform: translateY(16px); transition: opacity .45s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
+.pf-page.is-active .pf-body > * { opacity: 1; transform: none; }
+.pf-page.is-active .pf-body > :nth-child(2) { transition-delay: 40ms; }
+.pf-page.is-active .pf-body > :nth-child(3) { transition-delay: 80ms; }
+.pf-page.is-active .pf-body > :nth-child(4) { transition-delay: 120ms; }
+.pf-page.is-active .pf-body > :nth-child(5) { transition-delay: 160ms; }
+.pf-page.is-active .pf-body > :nth-child(6) { transition-delay: 200ms; }
+.pf-page.is-active .pf-body > :nth-child(7) { transition-delay: 240ms; }
+.pf-page.is-active .pf-body > :nth-child(8) { transition-delay: 280ms; }
+
+/* The rail */
+.pf-rail { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 6px 0; overflow-y: auto; overflow-x: visible; scrollbar-width: none; }
+.pf-rail::-webkit-scrollbar { display: none; }
+.pf-count { margin-bottom: 4px; font: 600 12px var(--font-ui); color: var(--fg-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pf-dot { position: relative; flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; opacity: .5; transition: opacity .2s, transform .25s cubic-bezier(.2, .8, .2, 1); }
+.pf-dot img { display: block; width: 100%; height: 100%; border-radius: 10px; object-fit: cover; }
+.pf-dot:hover { opacity: .9; transform: scale(1.08); }
+.pf-dot.is-on { opacity: 1; transform: scale(1.16); }
+.pf-dot.is-on img { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--agent); }
+.pf-dot-name { position: absolute; right: calc(100% + 12px); top: 50%; transform: translateY(-50%); padding: 4px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s;
+  background: var(--surface); border: 1px solid var(--line-strong); box-shadow: var(--shadow-overlay); font: 500 12px var(--font-ui); color: var(--fg); }
+.pf-dot:hover .pf-dot-name, .pf-dot:focus-visible .pf-dot-name { opacity: 1; }
+
+/* Narrow: the portrait sits above the details, and the page position replaces the rail. */
+@media (max-width: 900px) {
+  .pf-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(220px, 42vh) auto; gap: 16px; }
+  .pf-body { justify-content: flex-start; }
+}
+@media (max-width: 700px) {
+  html:not(.immersive) .pf:not([hidden]) { grid-template-columns: minmax(0, 1fr); height: calc(100dvh - var(--pf-top, 180px) - 84px); min-height: 440px; }
+  .pf-rail { display: none; }
+  .pf-feed { border-radius: 20px; }
+  .pf-page { padding: 10px; grid-template-rows: minmax(200px, 38vh) auto; }
+  .pf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-stats > div:nth-child(3) { padding-left: 0; border-left: 0; }
+  .pf-stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .pf-name { font-size: 40px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  html:not(.immersive) .dos-grid.pm-enter *, .dos-fig.pm-changed { animation: none !important; }
-  html:not(.immersive) .dos-portrait { transform: none !important; }
+  .pf-body > *, .pf-portrait img { transition: none; opacity: 1; transform: none; }
+  .pf-page.is-seen .pf-bars i, .pf-now-label::before, .pf-flash { animation: none; }
 }
+.pf-feed.is-jumping { scroll-snap-type: none; }
+/* A quiet cue at the foot of each page: the next agent is a scroll away. */
+.pf-next { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 2; padding: 5px 12px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--surface) 85%, transparent); color: var(--fg-3); font: 500 12px var(--font-ui); cursor: pointer; opacity: 0; transition: opacity .4s ease .5s, color .15s; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.pf-next span { display: inline-block; animation: pf-nudge 2.4s ease-in-out infinite; }
+.pf-page.is-active .pf-next { opacity: 1; }
+.pf-next:hover { color: var(--fg); }
+@keyframes pf-nudge { 50% { transform: translateY(3px); } }
+@media (max-width: 900px) { .pf-next { position: static; transform: none; justify-self: center; margin-top: 4px; } }
+@media (prefers-reduced-motion: reduce) { .pf-next span { animation: none; } }
