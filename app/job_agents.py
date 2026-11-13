@@ -22,8 +22,12 @@ COORDINATOR_SKILL = "jobs-manager"
 RETIRED_SKILLS = {
     "job-scout-job-reader": ("f424a26f69c32c631cb037794b1446b845d25d63a9075fe9bbc88fc453401143",
                              "6aea5c817b43d7275d6ce4fa2fbb7f52cdccc4118d87130af591658c0daeb34a"),
-    # The texts that named the coordinator Scylax, before the default agent became Atlas.
-    "jobs-manager": ("61adcc31a126f744b9c3df8cf0c041310a6d324d4529aba3b4d5a2b6ceb47767",),
+    # The texts that named the coordinator Scylax, before the default agent became Atlas, and the ones that said
+    # every change waits for the owner's approval.
+    "jobs-manager": ("61adcc31a126f744b9c3df8cf0c041310a6d324d4529aba3b4d5a2b6ceb47767",
+                     "b028ef3856b01ef193af9cd5020617f3315d7a23e8fa3c38b66f56f36c784b46"),
+    "job-scout-headhunter": ("2808d628dbae3006cd0b7cd80f676ec4d09ed3b99e62a86971c44165f383a8a9",),
+    "job-scout-cv-tailor": ("7de46fb9b7f103571440971816daf56a4f6f821cd37d41d2b74d2cf80544c4de",),
 }
 
 

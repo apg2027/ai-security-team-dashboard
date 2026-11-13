@@ -74,6 +74,13 @@ class ReadTests(Base):
 
 
 class ChangeTests(Base):
+    """The approval path, for an operation the owner keeps behind approval."""
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(tools, "APPROVAL_REQUIRED", frozenset(tools.OPERATIONS))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_a_request_runs_nothing_until_approved(self):
         requested = self.request()
         self.assertEqual(requested["status"], "pending")
@@ -153,6 +160,72 @@ class ChangeTests(Base):
             __import__("time").sleep(0.5)
         self.assertEqual(tools.change_status({"id": requested["id"]}, "default")["status"], "succeeded")
 
+class DirectChangeTests(Base):
+    """Jobs Manager changes the owner lets agents make without approval."""
+    def setUp(self):
+        super().setUp()
+        self.started = []
+
+        def start(key):  # stands in for the separate process
+            worker = __import__("threading").Thread(target=tools.run_recorded, args=(key,))
+            self.started.append(worker)
+            worker.start()
+
+        patcher = mock.patch.object(tools, "_start", side_effect=start)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_nothing_needs_approval_today(self):
+        self.assertEqual(tools.APPROVAL_REQUIRED, frozenset())
+
+    def test_a_change_runs_straight_away(self):
+        result = self.request()
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual(self.calls, [("PATCH", "jobs/" + JOB, None, {"status": "interested"})])
+
+    def test_it_shows_as_handled_never_as_waiting(self):
+        self.request()
+        self.assertEqual([row["status"] for row in actions.list_actions()], ["succeeded"])
+
+    def test_it_cannot_be_approved_into_running_twice(self):
+        requested = self.request()
+        with self.assertRaises(c.ConnectionError):
+            actions.decide({"id": requested["id"]}, "approve")
+        self.assertEqual(len(self.calls), 1)
+
+    def test_running_it_again_does_nothing(self):
+        requested = self.request()
+        tools.run_recorded(requested["id"])
+        self.assertEqual(len(self.calls), 1)
+
+    def test_roles_still_limit_what_each_agent_may_change(self):
+        for profile in ("job-reader", "cv-adapter", "research"):
+            with self.assertRaises(tools.JobsError, msg=profile):
+                self.request(profile)
+        self.assertEqual(self.calls, [])
+
+    def test_a_refusal_is_reported_and_may_be_tried_again(self):
+        self.answers[("PATCH", "jobs/" + JOB)] = tools.JobsError("no")
+        first = self.request()
+        self.assertEqual(first["status"], "failed")
+        self.assertNotEqual(self.request()["id"], first["id"])
+
+    def test_an_unknown_outcome_is_reported_as_uncertain(self):
+        self.answers[("PATCH", "jobs/" + JOB)] = TimeoutError()
+        self.assertEqual(self.request()["status"], "uncertain")
+
+    def test_a_long_change_keeps_running_after_the_agent_returns(self):
+        with mock.patch.object(tools, "FOREGROUND_SECONDS", 0), \
+                mock.patch.object(tools, "execute", side_effect=lambda *a: __import__("time").sleep(0.3) or {"ok": 1}):
+            requested = self.request()
+            self.assertEqual(requested["status"], "executing")
+            self.assertEqual(self.request()["id"], requested["id"])  # not started twice while it runs
+            for worker in self.started:
+                worker.join()
+        self.assertEqual(tools.change_status({"id": requested["id"]}, "default")["status"], "succeeded")
+
+
+class ScanAndTailorTests(Base):
     def test_a_scan_runs_every_step(self):
         self.answers[("POST", "scan/begin")] = {"enabled_boards": ["linkedin"]}
         self.answers[("POST", "scan/discover/linkedin")] = {"scan_id": "s1"}
