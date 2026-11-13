@@ -24,6 +24,12 @@ window.AV = function (k) {
     'font-size="44" font-weight="600" letter-spacing="2" fill="' + hue + '">' + ini + "</text></svg>";
   return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
 };
+/* A portrait cropped to the head, for small sizes where a whole figure is too small to read.
+   The crop itself is CSS (.face-crop in home.css). A generated initials badge is left whole. */
+window.FACE = function (k, cls) {
+  const src = AV(k), key = String(k).replace(/^.*\//, "").replace(/[^a-z0-9_-]/gi, "");
+  return `<span class="${cls ? cls + " " : ""}face-crop${src.startsWith("data:") ? " is-badge" : ""}" data-face="${key}"><img src="${src}" alt="" loading="lazy"></span>`;
+};
 
 
 /* ============================================================
@@ -1688,6 +1694,11 @@ function renderHomeAgents() {
   const needYou = rows.filter((r) => r.rank < 2).length;
   const count = document.getElementById("home-agents-count");
   if (count) count.textContent = needYou ? `${needYou} need you` : "🎉 all clear";
+  // What the badges mean, with how many agents are in each state.
+  const legend = document.getElementById("home-agents-legend");
+  if (legend) legend.innerHTML = [["blk", "blocked"], ["wait", "waiting on you"], ["run", "working"], ["idle", "free"]]
+    .map(([cls, text]) => [cls, text, rows.filter((r) => r.cls === cls).length]).filter((x) => x[2])
+    .map(([cls, text, n]) => `<span data-state="${cls}"><i aria-hidden="true">${AGENT_EMOJI[cls]}</i>${n} ${text}</span>`).join("");
   // The moment the last one stops needing you is worth a small celebration.
   if (HOME_NEED_YOU > 0 && needYou === 0) homeConfetti();
   HOME_NEED_YOU = needYou;
@@ -1695,7 +1706,7 @@ function renderHomeAgents() {
   list.innerHTML = rows.map(({ c, label, cls }, i) => `
     <li style="--i:${i}"><button type="button" class="home-agent-tile${c.key === HOME_AGENT ? " is-voice" : ""}" data-homeagent="${esc(c.key)}"
         aria-label="${esc(c.name)}, ${esc(label)}. Talk to ${esc(c.name)}">
-      <span class="home-agent-pic"><img src="${AV(c.key)}" alt="" loading="lazy"><i class="home-agent-dot" data-state="${cls}" aria-hidden="true">${AGENT_EMOJI[cls] || ""}</i></span>
+      <span class="home-agent-pic">${FACE(c.key)}<i class="home-agent-dot" data-state="${cls}" aria-hidden="true">${AGENT_EMOJI[cls] || ""}</i></span>
       <span class="home-agent-name">${esc(c.name)}</span>
     </button></li>`).join("");
   showAgentHero(HOME_AGENT);
@@ -1712,7 +1723,7 @@ function showAgentHero(key) {
   const row = HOME_AGENT_ROWS.find((r) => r.c.key === key) || HOME_AGENT_ROWS.find((r) => r.c.key === HOME_AGENT) || HOME_AGENT_ROWS[0];
   if (!hero || !row) return;
   const { c, task, label, cls } = row;
-  hero.innerHTML = `<img class="home-agent-hero-pic" src="${AV(c.key)}" alt="">
+  hero.innerHTML = `${FACE(c.key, "home-agent-hero-pic")}
     <div class="home-agent-hero-text">
       <div class="home-agent-hero-name">${esc(c.name)}${c.key === HOME_AGENT ? '<span class="home-agent-hero-tag">on voice</span>' : ""}</div>
       <div class="home-agent-hero-role">${esc(c.role || "")}</div>

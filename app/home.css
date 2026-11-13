@@ -964,3 +964,256 @@ html:not(.immersive) [data-view="home"] .home-deck { margin-top: 0; }
 html:not(.immersive) [data-view="home"] .home-deck-zone { display: none; }
 /* Today: the two cards start on the same line. */
 html:not(.immersive) [data-view="home"] .home-day > .home-section { margin-top: 0; }
+
+/* ============================================================
+   OVERVIEW, laid out for the working day (calm layout)
+   ------------------------------------------------------------
+   Top to bottom, in the order the page is used:
+     1. A short header: the date, a greeting and one sentence saying what needs you.
+     2. Five figures with their context: open work, mail, alerts, meetings, builds.
+     3. The decision queue (what needs you) with the team beside it. Every row carries the
+        owner's face, its state and the action it is waiting for; blocked work comes first.
+     4. Under the queue: today at a glance. Under the team: places to start and the app links.
+   Nothing scrolls inside a card; the page scrolls. Immersive keeps the old Home untouched.
+   ============================================================ */
+.home-rail { display: contents; }
+.home-focus, .home-filter, .home-glance, .home-item-face, .home-item-cta, .home-shortcut-ico, .chip-sub,
+[data-view="home"] .chip.kpi-work { display: none; }
+
+/* 1. Header */
+html:not(.immersive) [data-view="home"] .home-heading { align-items: center; gap: 24px; padding: 0 0 16px; }
+html:not(.immersive) [data-view="home"] #home-date { margin: 0 0 6px; }
+html:not(.immersive) [data-view="home"] .home-heading h1 { margin: 0; font: 600 clamp(24px, 1vw + 14px, 32px)/1.2 var(--font-ui); letter-spacing: -.02em; }
+html:not(.immersive) [data-view="home"] #home-brief { display: none; }   /* the tiles carry these figures */
+html:not(.immersive) [data-view="home"] .home-focus { display: block; margin: 6px 0 0; max-width: 72ch; font: 400 14px/1.5 var(--font-ui); color: var(--fg-2); text-wrap: pretty; }
+html:not(.immersive) [data-view="home"] .home-focus:empty { display: none; }
+html:not(.immersive) [data-view="home"] .home-focus strong { font-weight: 600; color: var(--fg); }
+html:not(.immersive) [data-view="home"] .home-primary { box-shadow: none; }
+html:not(.immersive) [data-view="home"] .home-primary:hover { transform: none; box-shadow: none; filter: brightness(1.08); }
+@media (pointer: fine) {
+  html:not(.immersive) [data-view="home"] .home-heading-actions :is(.home-primary, .home-icon-button, .home-review-button) { min-height: 36px; border-radius: var(--r-md); font-size: 13px; }
+  html:not(.immersive) [data-view="home"] .home-heading-actions .home-primary,
+  html:not(.immersive) [data-view="home"] .home-heading-actions .home-review-button { padding: 0 14px; }
+  html:not(.immersive) [data-view="home"] .home-heading-actions .home-icon-button { width: 36px; font-size: 16px; }
+}
+
+/* 2. Figures: label, number, what the number means */
+html:not(.immersive) [data-view="home"] .home-page > .chips.home-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+html:not(.immersive) [data-view="home"] .home-kpis .chip.kpi-work { display: grid; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip {
+  grid-template-areas: "icon label" "value value" "sub sub"; align-content: start; row-gap: 0; column-gap: 6px; padding: 12px 16px 13px;
+}
+html:not(.immersive) [data-view="home"] .home-kpis .chip .chip-label { font: 500 12px/16px var(--font-ui); letter-spacing: 0; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip .chip-value {
+  margin-top: 8px; font: 600 22px/28px var(--font-ui); letter-spacing: -.02em; max-width: 100%;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html:not(.immersive) [data-view="home"] .home-kpis .chip-sub {
+  display: block; grid-area: sub; min-height: 16px; max-width: 100%; font: 400 12px/16px var(--font-ui); color: var(--fg-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* Mail with several accounts: the main account is the figure, the rest go on the context line. */
+html:not(.immersive) [data-view="home"] .home-kpis .chip-value[data-cap="mail"].multi { display: block; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip-value[data-cap="mail"].multi span { font: inherit; letter-spacing: inherit; color: inherit; overflow: visible; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip-value[data-cap="mail"].multi span + span { display: none; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip[data-tone="warn"] .chip-value { color: var(--med); }
+html:not(.immersive) [data-view="home"] .home-kpis .chip:is(.off, .loading) .chip-value { color: var(--fg-3); }
+html:not(.immersive) [data-view="home"] .home-kpis .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 900px) {
+  html:not(.immersive) [data-view="home"] .home-kpis .chip { padding: 10px 12px 11px; }
+  html:not(.immersive) [data-view="home"] .home-kpis .chip .chip-value { font-size: 18px; line-height: 24px; }
+}
+@media (max-width: 680px) {
+  html:not(.immersive) [data-view="home"] .home-page > .chips.home-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:not(.immersive) [data-view="home"] .home-kpis .chip:nth-of-type(5) { grid-column: 1 / -1; border-left: 0; }
+}
+
+/* 3. The grid: the queue and its jump-offs on the left, the team and the day on the right */
+html:not(.immersive) [data-view="home"] .home-grid {
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 33%, 440px);
+  grid-template-areas: "attn agents"; grid-template-rows: auto; align-items: start;
+}
+html:not(.immersive) [data-view="home"] .home-rail:not([hidden]) { display: flex; flex-direction: column; gap: var(--home-gap); grid-area: agents; min-width: 0; }
+html:not(.immersive) [data-view="home"] .home-rail > .home-section { margin-top: 0; }
+html:not(.immersive) [data-view="home"] .home-attention { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--home-gap); }
+html:not(.immersive) [data-view="home"] .home-attention > .home-section { margin-top: 0; }
+html:not(.immersive) [data-view="home"] .home-attention > .home-glance:not([hidden]) { display: flex; }
+@media (max-width: 900px) {
+  html:not(.immersive) [data-view="home"] .home-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "attn" "agents"; }
+}
+
+/* Cards: tighter, with one heading style across Home */
+html:not(.immersive) [data-view="home"] .home-section { padding: 16px 18px 12px; }
+html:not(.immersive) [data-view="home"] .home-section:hover { border-color: var(--line); }
+html:not(.immersive) [data-view="home"] .home-section-head { margin-bottom: 8px; gap: 10px; }
+html:not(.immersive) [data-view="home"] .home-section-head > div { column-gap: 8px; row-gap: 0; }
+html:not(.immersive) [data-view="home"] .home-section-head > div::before { width: 16px; height: 16px; background: var(--fg-3); }
+html:not(.immersive) [data-view="home"] .home-section-head h2 { font: 600 15px/1.35 var(--font-ui); letter-spacing: 0; color: var(--fg); }
+html:not(.immersive) [data-view="home"] .home-section-head .home-eyebrow { font: 400 12px/1.4 var(--font-ui); color: var(--fg-3); }
+html:not(.immersive) [data-view="home"] .home-section-head > .home-text-button { padding: 5px 10px; border-radius: var(--r-md); font: 500 12px/1.4 var(--font-ui); color: var(--fg-2); background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+html:not(.immersive) [data-view="home"] .home-section-head > .home-text-button:hover { color: var(--fg); background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line-strong); }
+
+/* The queue's heading: count beside the title, filter at the far end. The title block's parts
+   join the heading's own grid so the count can sit against the title, not after the caption. */
+html:not(.immersive) [data-view="home"] .home-section-head:has(> .home-count) { display: grid; grid-template-columns: 16px auto auto minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 0; }
+html:not(.immersive) [data-view="home"] .home-section-head:has(> .home-count) > div { display: contents; }
+html:not(.immersive) [data-view="home"] .home-section-head:has(> .home-count) > div::before { grid-area: 1 / 1; }
+html:not(.immersive) [data-view="home"] .home-section-head:has(> .home-count) h2 { grid-area: 1 / 2; align-self: center; }
+html:not(.immersive) [data-view="home"] .home-section-head:has(> .home-count) .home-eyebrow { grid-area: 2 / 2 / 3 / -1; }
+html:not(.immersive) [data-view="home"] .home-count { grid-area: 1 / 3; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; font: 600 12px/1 var(--font-ui); color: var(--accent); background: var(--accent-weak); box-shadow: none; }
+html:not(.immersive) [data-view="home"] .home-filter:not([hidden]) { grid-area: 1 / 4 / 3 / 5; justify-self: end; align-self: center; }
+html:not(.immersive) [data-view="home"] .home-filter:not([hidden]) { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--sunken); }
+.home-filter button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-2); font: 500 12px/1 var(--font-ui); cursor: pointer; white-space: nowrap; }
+.home-filter button span { color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.home-filter button:hover { color: var(--fg); }
+.home-filter button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); box-shadow: 0 0 0 1px var(--line-strong); }
+html:not(.immersive) [data-view="home"] .home-filter button:focus-visible { outline-offset: 1px; }
+
+/* Rows: face, title, state and owner on one line, the action it wants, dismiss */
+html:not(.immersive) [data-view="home"] #home-attention,
+html:not(.immersive) [data-view="home"] #home-priorities,
+html:not(.immersive) [data-view="home"] #home-agenda { max-height: none; overflow: visible; margin-right: 0; padding-right: 0; }
+html:not(.immersive) [data-view="home"] .home-dismiss-row { gap: 2px; border-bottom-color: var(--line); }
+html:not(.immersive) [data-view="home"] .home-dismiss-row:last-child { border-bottom-color: transparent; }
+html:not(.immersive) [data-view="home"] .home-item { align-items: center; gap: 12px; padding: 10px 8px; margin: 0 -8px; width: calc(100% + 16px); border-radius: var(--r-md); border-bottom-color: var(--line); }
+html:not(.immersive) [data-view="home"] .home-dismiss-row > .home-item { margin: 0 0 0 -8px; width: auto; padding-left: 8px; }
+html:not(.immersive) [data-view="home"] .home-item:hover { background: var(--sunken); }
+html:not(.immersive) [data-view="home"] .home-item-face {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; object-fit: cover;
+  background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg-2); font: 600 13px/1 var(--font-ui);
+}
+html:not(.immersive) [data-view="home"] .home-item-face[data-kind="alert"] { color: var(--med); background: color-mix(in srgb, var(--med) 14%, transparent); box-shadow: none; }
+html:not(.immersive) [data-view="home"] .home-item-title {
+  font: 500 14px/1.4 var(--font-ui); letter-spacing: 0;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+html:not(.immersive) [data-view="home"] .home-item-meta { margin-top: 2px; font: 400 12px/1.4 var(--font-ui); color: var(--fg-3); }
+/* A row with a state: the title on top, the state and the owner on one line under it. */
+html:not(.immersive) [data-view="home"] .home-item-main:has(> .home-badge) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: baseline; }
+html:not(.immersive) [data-view="home"] .home-item-main:has(> .home-badge) > .home-item-title { grid-column: 1 / -1; grid-row: 1; }
+html:not(.immersive) [data-view="home"] .home-item-main > .home-badge {
+  grid-column: 1; grid-row: 2; margin: 0; padding: 0; gap: 6px; background: none; box-shadow: none; border-radius: 0;
+  font: 500 12px/1.4 var(--font-ui); letter-spacing: 0; color: var(--badge-c, var(--accent)); white-space: nowrap;
+}
+html:not(.immersive) [data-view="home"] .home-item-main > .home-badge::before { width: 6px; height: 6px; align-self: center; }
+html:not(.immersive) [data-view="home"] .home-item-main > .home-badge[data-tone="bad"] { --badge-c: var(--crit); }
+html:not(.immersive) [data-view="home"] .home-item-main > .home-badge[data-tone="info"] { --badge-c: var(--med); }
+html:not(.immersive) [data-view="home"] .home-item-main:has(> .home-badge) > .home-item-meta { grid-column: 2; grid-row: 2; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:not(.immersive) [data-view="home"] .home-item-cta {
+  display: inline-flex; align-items: center; flex: none; height: 28px; padding: 0 12px; border-radius: var(--r-md);
+  border: 1px solid var(--line-strong); color: var(--fg); font: 500 12px/1 var(--font-ui); transition: background .15s, border-color .15s, color .15s;
+}
+html:not(.immersive) [data-view="home"] .home-item:is(:hover, :focus-visible) .home-item-cta { background: var(--accent); border-color: var(--accent); color: var(--background); }
+html:not(.immersive) [data-view="home"] .home-item:has(> .home-item-cta) > .home-item-arrow { display: none; }
+html:not(.immersive) [data-view="home"] .home-item-arrow { padding: 0; font-size: 13px; color: var(--fg-3); }
+html:not(.immersive) [data-view="home"] .home-number { min-width: 18px; font: 500 12px/1 var(--font-ui); color: var(--fg-3); }
+html:not(.immersive) [data-view="home"] .home-row-dismiss { flex-basis: 28px; width: 28px; min-height: 28px; border-radius: var(--r-md); font-size: 16px; }
+html:not(.immersive) [data-view="home"] .home-attention-more { display: block; width: 100%; padding: 10px 0 6px; text-align: left; font: 500 12px/1.4 var(--font-ui); color: var(--fg-2); }
+html:not(.immersive) [data-view="home"] .home-attention-more:hover { color: var(--accent); }
+@media (pointer: coarse) {
+  html:not(.immersive) [data-view="home"] .home-row-dismiss { flex-basis: 44px; width: 44px; min-height: 44px; }
+  html:not(.immersive) [data-view="home"] .home-filter button { height: 36px; padding: 0 12px; }
+}
+@media (max-width: 560px) {
+  html:not(.immersive) [data-view="home"] .home-item-cta { display: none; }
+  html:not(.immersive) [data-view="home"] .home-item:has(> .home-item-cta) > .home-item-arrow { display: inline; }
+  html:not(.immersive) [data-view="home"] .home-filter:not([hidden]) { grid-area: 3 / 1 / 4 / -1; justify-self: stretch; margin-top: 8px; }
+  html:not(.immersive) [data-view="home"] .home-filter button { flex: 1; justify-content: center; }
+}
+
+/* 4a. Places to start: a short list in the rail */
+html:not(.immersive) [data-view="home"] .home-shortcuts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; align-content: start; padding: 16px 18px 12px; }
+html:not(.immersive) [data-view="home"] .home-shortcuts > .home-eyebrow { margin: 0 0 6px; font: 600 15px/1.35 var(--font-ui); letter-spacing: 0; color: var(--fg); text-transform: lowercase; }
+html:not(.immersive) [data-view="home"] .home-shortcuts > .home-eyebrow::first-letter { text-transform: uppercase; }
+html:not(.immersive) [data-view="home"] .home-shortcuts > button,
+html:not(.immersive) [data-view="home"] .home-shortcuts > button:last-child {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: calc(100% + 16px); min-height: 44px; margin: 0 -8px; padding: 6px 8px;
+  border: 0; border-radius: var(--r-md); background: transparent; color: var(--fg); font: 500 14px/1.35 var(--font-ui); text-align: left;
+}
+html:not(.immersive) [data-view="home"] .home-shortcut-ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg-2); transition: color .15s; }
+html:not(.immersive) [data-view="home"] .home-shortcuts > button > span:last-child { width: auto; height: auto; border-radius: 0; background: none; box-shadow: none; color: var(--fg-3); font-size: 13px; transform: none; }
+html:not(.immersive) [data-view="home"] .home-shortcuts > button:hover { background: var(--sunken); }
+html:not(.immersive) [data-view="home"] .home-shortcuts > button:hover .home-shortcut-ico { color: var(--accent); }
+html:not(.immersive) [data-view="home"] .home-shortcuts > button:hover > span:last-child { color: var(--accent); background: none; transform: none; }
+@media (min-width: 561px) and (max-width: 900px) { html:not(.immersive) [data-view="home"] .home-shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; } html:not(.immersive) [data-view="home"] .home-shortcuts > .home-eyebrow { grid-column: 1 / -1; } }
+
+/* 4b. App links: a list at the foot of the rail (home.js moves the bar here in the calm layout) */
+html:not(.immersive) [data-view="home"] .home-rail > .home-launch { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: none; }
+@media (min-width: 701px) {
+  html:not(.immersive) [data-view="home"] .home-rail > .home-launch { grid-template-columns: minmax(0, 1fr); gap: 2px 24px; align-content: start; padding: 16px 18px 12px; }
+  html:not(.immersive) [data-view="home"] .home-rail > .home-launch::before { content: "Apps"; grid-column: 1 / -1; margin: 0 0 6px; font: 600 15px/1.35 var(--font-ui); color: var(--fg); }
+  html:not(.immersive) [data-view="home"] .home-rail > .home-launch > * + *::before { content: none; }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-item {
+    flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; margin: 0 -8px; padding: 6px 8px; text-align: left;
+    border: 0; border-radius: var(--r-md); font: 500 14px/1.3 var(--font-ui); color: var(--fg); transform: none;
+  }
+  html:not(.immersive) [data-view="home"] .home-rail button.home-launch-item { width: calc(100% + 16px); }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-item:hover,
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-group.open > .home-launch-trigger { background: var(--sunken); }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-glyph { width: 32px; height: 32px; border-radius: 9px; background: var(--sunken); box-shadow: inset 0 0 0 1px var(--line); color: var(--fg-2); }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-glyph svg { width: 16px; height: 16px; }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-item:is(:hover, :focus-visible) .home-launch-glyph,
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-group.open .home-launch-glyph { color: var(--accent); }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-name { text-wrap: pretty; overflow-wrap: normal; }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-count { position: static; margin: 0 0 0 auto; padding: 2px 7px; border-radius: 10px; background: var(--accent-weak); box-shadow: none; color: var(--accent); font: 600 12px/1.3 var(--font-ui); }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-caret { position: static; margin: 0 0 0 auto; width: 12px; height: 12px; color: var(--fg-3); }
+  /* The card sits low on the page, so its menus open upward. */
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-menu { top: auto; bottom: calc(100% + 6px); min-width: max(100%, 220px); background: var(--surface-2); border: 1px solid var(--line-strong); border-radius: var(--r-lg); box-shadow: var(--shadow-overlay); transform-origin: 20% 100%; }
+  html:not(.immersive) [data-view="home"] .home-rail .home-launch-menu-item { padding: 8px 10px; border-radius: var(--r-md); font: 500 13px/1.3 var(--font-ui); }
+}
+@media (min-width: 701px) and (max-width: 900px) {
+  html:not(.immersive) [data-view="home"] .home-rail > .home-launch { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Today at a glance: priorities beside the next meeting */
+html:not(.immersive) [data-view="home"] .home-glance { padding-bottom: 10px; }
+#home-glance { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 4px 32px; }
+#home-glance > div { min-width: 0; }
+.home-glance-label { margin: 2px 0 2px; font: 500 12px/1.4 var(--font-ui); color: var(--fg-3); }
+.home-glance-none { margin: 0; padding: 8px 0 6px; font: 400 13px/1.5 var(--font-ui); color: var(--fg-3); }
+html:not(.immersive) [data-view="home"] .home-glance .home-item { padding: 8px; border-bottom: 0; }
+html:not(.immersive) [data-view="home"] .home-glance .home-item-face { width: 28px; height: 28px; border-radius: 8px; }
+html:not(.immersive) [data-view="home"] .home-glance .home-time { min-width: 0; padding: 0; font: 600 12px/1.4 var(--font-ui); color: var(--accent); white-space: nowrap; }
+@media (max-width: 700px) { #home-glance { grid-template-columns: minmax(0, 1fr); } #home-glance > div + div { margin-top: 8px; } }
+
+/* Team faces: five to a row where the rail allows it */
+html:not(.immersive) [data-view="home"] .home-agents-list { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); padding: 10px 8px 6px; gap: 2px 0; }
+html:not(.immersive) [data-view="home"] .home-agent-tile { padding-inline: 0; }
+/* A deployment in progress colours the figure, not the tile's divider. */
+html:not(.immersive) [data-view="home"] .home-kpis .chip.builds.deploying { border-color: var(--ov-line) !important; animation: none; }
+html:not(.immersive) [data-view="home"] .home-kpis .chip.builds.deploying .chip-sub { color: var(--accent); }
+/* Workstreams between 901px and 1499px: GitHub (the long list) takes the left column and the two
+   short cards stack beside it, so a tall card on the right no longer opens a gap on the left. */
+@media (min-width: 901px) and (max-width: 1499px) {
+  html:not(.immersive) [data-view="home"] .home-deck { grid-template-rows: auto 1fr; }
+  html:not(.immersive) [data-view="home"] .home-deck > .home-github { grid-column: 1; grid-row: 1 / span 2; }
+  html:not(.immersive) [data-view="home"] .home-deck > .home-knowledge { grid-column: 2; grid-row: 1; }
+  html:not(.immersive) [data-view="home"] .home-deck > .home-results { grid-column: 2; grid-row: 2; }
+}
+
+/* ---- Faces cropped to the head ----
+   The portraits are whole figures; at 30 to 60px the face is a few pixels. FACE() in script.js
+   wraps the picture and this zooms it onto the head. --face-zoom / --face-x / --face-y tune one
+   portrait whose head sits elsewhere. */
+.face-crop { display: block; overflow: hidden; }
+.face-crop > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.face-crop:not(.is-badge) > img { transform: scale(var(--face-zoom, 1.7)); transform-origin: var(--face-x, 50%) var(--face-y, 12%); }
+.face-crop[data-face="default"] { --face-zoom: 2.25; --face-y: 11%; }   /* Atlas is drawn smaller in the frame */
+.home-agent-pic { width: 50px; height: 50px; }
+.home-agent-pic > .face-crop { width: 100%; height: 100%; border-radius: 14px; background: color-mix(in srgb, var(--agent-tint) 16%, transparent); }
+.home-agent-pic > .face-crop > img { border-radius: 0; background: none; }
+.home-agent-tile.is-voice .home-agent-pic > .face-crop { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+.home-agent-tile.is-voice .home-agent-pic img { box-shadow: none; }
+.home-agent-dot, .home-agent-dot[data-state] { right: -7px; bottom: -6px; width: 22px; height: 22px; font-size: 12px; }
+.home-agent-hero-pic.face-crop { flex: none; }
+html:not(.immersive) [data-view="home"] .home-item-face.face-crop { display: block; padding: 0; }
+/* What the badges mean */
+.home-agents-legend { display: none; }
+html:not(.immersive) [data-view="home"] .home-agents-legend { order: 5; display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 12px 16px 0; font: 400 12px/1.4 var(--font-ui); color: var(--fg-3); }
+html:not(.immersive) [data-view="home"] .home-agents-legend:empty { display: none; }
+.home-agents-legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.home-agents-legend i { font-style: normal; font-size: 12px; }
+.home-agents-legend span[data-state="blk"] { color: var(--crit); }
+.home-agents-legend span[data-state="wait"] { color: var(--fg-2); }
+html:not(.immersive) [data-view="home"] .home-agents-list { order: 6; padding-top: 6px; }
+html:not(.immersive) [data-view="home"] .home-agent-hero { order: 7; }
