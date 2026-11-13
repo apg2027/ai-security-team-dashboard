@@ -1,18 +1,21 @@
-"""What agents may do in Jobs Manager: read it freely, and ask the owner before anything changes.
+"""What agents may do in Jobs Manager: read it freely, and make the changes listed here.
 
-Reads go straight to the local Jobs Manager API. A change is only recorded here; it waits in the dashboard's
-approval popup (the same queue as connected services) and runs when the owner approves it. Everything an
-agent can reach is listed in this file. Billing, admin, deleting the profile, sending messages to employers
-and filling in applications are absent on purpose.
+Reads go straight to the local Jobs Manager API. Every change is recorded in the dashboard's action queue (the
+same one as connected services). An operation in APPROVAL_REQUIRED waits in the approval popup until the owner
+approves it; any other runs straight away. Everything an agent can reach is listed in this file. Billing,
+admin, deleting the profile, sending messages to employers and filling in applications are absent on purpose.
 """
 import json
 import re
+import subprocess
+import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from pathlib import Path
 
 import jobsmgr_bridge as bridge
 
@@ -22,7 +25,7 @@ USER_AGENT = "MyPersonalAssistant-JobAgents/1.0"
 UUID_PATTERN = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 SCAN_POLL_SECONDS = 5
 SCAN_DEADLINE_SECONDS = 480             # the Jobs Manager page waits this long for a board too
-FOREGROUND_SECONDS = 20                 # a quick change reports its result to the approval popup directly
+FOREGROUND_SECONDS = 20                 # a quick change reports its result to the popup or agent directly
 POSTING_SECONDS = 60                    # longer than job_postings.py allows for the download
 
 # Personal details an agent has no need for (protected characteristics, home address, internal tokens) stay out.
@@ -129,6 +132,11 @@ ROLE_OPERATIONS = {
     "cv-adapter": ("tailor_cv", "update_material"),
     "job-reader": (),
 }
+
+# Changes that wait for the owner's approval. The owner judged everything above low-risk and chose to let the
+# agents make it straight away (13 Nov 2026). Submitting an application and contacting an employer or anyone
+# else are not operations at all; if one is ever added, it belongs in this set.
+APPROVAL_REQUIRED = frozenset()
 
 
 # Spends Bright Data credit without owner approval, so it is limited to the agent whose job needs it.
@@ -246,8 +254,9 @@ def tools(profile):
     guide = " ".join(f"{name}: {OPERATIONS[name]['description']}" for name in allowed)
     return listed + [
         {"name": "jobs_manager_request_change",
-         "description": "Ask the owner to approve a change in Jobs Manager. Nothing happens until they approve it in the "
-                        "dashboard. Do not resubmit a request; check it with jobs_manager_change_status. Operations: " + guide,
+         "description": "Make a change in Jobs Manager. It runs straight away and returns its result; a long one, "
+                        "such as a scan, returns 'executing' and finishes on its own. Do not resubmit a change; check "
+                        "it with jobs_manager_change_status. Operations: " + guide,
          "inputSchema": {"type": "object", "properties": {
              "operation": {"type": "string", "enum": list(allowed)},
              "arguments": {"type": "object"},
@@ -261,7 +270,7 @@ def tools(profile):
 
 
 def request_change(body, profile):
-    """Puts a change in the owner's approval queue. It never runs here."""
+    """Records a change, then runs it, or leaves it in the owner's approval queue if it needs approval."""
     import connection_actions as actions
     if not isinstance(body, dict) or not isinstance(body.get("arguments"), dict):
         raise JobsError("arguments must be an object.")
@@ -273,22 +282,66 @@ def request_change(body, profile):
     check(arguments, OPERATIONS[operation])
     slug, payload = SLUG_PREFIX + operation.upper(), json.dumps(arguments, sort_keys=True)
     key, now = uuid.uuid4().hex, time.time()
+    approval = operation in APPROVAL_REQUIRED
+    # An identical change still waiting or running is not added twice. A direct change that has finished may be
+    # made again (the owner may have changed the record since); one that failed definitely did not happen.
+    blocking = "('pending','executing','succeeded','uncertain')" if approval else "('pending','executing')"
     with actions.db() as connection:
         connection.execute("BEGIN IMMEDIATE")
         existing = connection.execute(
             "SELECT id,status FROM actions WHERE provider=? AND profile=? AND slug=? AND payload=? AND created>? "
-            "AND status NOT IN ('rejected','expired') ORDER BY created DESC LIMIT 1",
+            f"AND status IN {blocking} ORDER BY created DESC LIMIT 1",
             (PROVIDER, profile, slug, payload, now - 3600)).fetchone()
         if existing:
             return {"id": existing["id"], "status": existing["status"],
-                    "message": "This exact request already exists. Check its status instead of repeating it."}
-        if connection.execute("SELECT COUNT(*) FROM actions WHERE status='pending'").fetchone()[0] >= 100:
+                    "message": "This exact change already exists. Check its status instead of repeating it."}
+        if approval and connection.execute("SELECT COUNT(*) FROM actions WHERE status='pending'").fetchone()[0] >= 100:
             raise JobsError("The owner has too many requests waiting. Do not add more.")
         connection.execute(
             "INSERT INTO actions (id,created,expires,status,provider,profile,slug,payload,fingerprint,summary,result,account_label) "
             "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-            (key, now, now + 86400, "pending", PROVIDER, profile, slug, payload, "", body["summary"], None, None))
-    return {"id": key, "status": "pending", "message": "Waiting for the owner to approve it in the dashboard."}
+            (key, now, now + 86400, "pending" if approval else "executing", PROVIDER, profile, slug, payload, "",
+             body["summary"], None, None))
+    if approval:
+        return {"id": key, "status": "pending", "message": "Waiting for the owner to approve it in the dashboard."}
+    _start(key)
+    deadline = time.monotonic() + FOREGROUND_SECONDS
+    while True:
+        with actions.db() as connection:
+            row = connection.execute("SELECT status,result FROM actions WHERE id=?", (key,)).fetchone()
+        if row["status"] != "executing" or time.monotonic() >= deadline:
+            break
+        time.sleep(0.25)
+    if row["status"] == "executing":
+        return {"id": key, "status": "executing",
+                "message": "Still running; a scan takes a few minutes. Check it later with jobs_manager_change_status."}
+    return {"id": key, "status": row["status"], "result": row["result"]}
+
+
+def _start(key):
+    """Runs a recorded change in a process of its own, so a scan still finishes after the agent's turn ends."""
+    subprocess.Popen([sys.executable, str(Path(__file__).with_name("jobs_runtime.py")), "--run", key],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     cwd=str(Path(__file__).parent), start_new_session=True, close_fds=True)
+
+
+def run_recorded(key):
+    """Carries out one change that request_change recorded as executing. It runs once: nothing else picks it up."""
+    import connection_actions as actions
+    with actions.db() as connection:
+        row = connection.execute("SELECT id,profile,provider,slug,payload FROM actions "
+                                 "WHERE id=? AND provider=? AND status='executing' AND result IS NULL",
+                                 (key, PROVIDER)).fetchone()
+    if not row:
+        return
+    status, output = _outcome(row["slug"], json.loads(row["payload"]))
+    with actions.db() as connection:
+        connection.execute("UPDATE actions SET status=?,result=? WHERE id=?", (status, output[:150000], key))
+    try:
+        actions.c.context.audit(row["profile"], "connection.action_" + status,
+                                {"provider": PROVIDER, "id": key, "slug": row["slug"]})
+    except Exception:  # noqa: BLE001 - the change is already recorded; a missing audit line must not undo that
+        pass
 
 
 def change_status(body, profile):
@@ -369,6 +422,16 @@ def execute(slug, arguments):
         return {"error": str(error)}
 
 
+def _outcome(slug, arguments):
+    """(status, output) for one change: succeeded, failed (it definitely did not happen) or uncertain."""
+    try:
+        result = execute(slug, arguments)
+        status = "failed" if isinstance(result, dict) and result.get("error") else "succeeded"
+        return status, json.dumps(result, ensure_ascii=False)
+    except Exception:  # noqa: BLE001 - the change may have partly happened, so it is never retried
+        return "uncertain", "The change did not return a confirmed result. Check Jobs Manager before asking for it again."
+
+
 def run_approved(key, slug, arguments, finish):
     """Runs an approved change off the request thread, because a scan outlasts the approval popup's request.
 
@@ -377,13 +440,7 @@ def run_approved(key, slug, arguments, finish):
     outcome = {}
 
     def work():
-        try:
-            result = execute(slug, arguments)
-            status = "failed" if isinstance(result, dict) and result.get("error") else "succeeded"
-            output = json.dumps(result, ensure_ascii=False)
-        except Exception:  # noqa: BLE001 - the change may have partly happened, so it is never retried
-            status = "uncertain"
-            output = "The change did not return a confirmed result. Check Jobs Manager before asking for it again."
+        status, output = _outcome(slug, arguments)
         finish(status, output)
         outcome.update(status=status, result=output)
 

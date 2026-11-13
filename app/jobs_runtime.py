@@ -43,7 +43,10 @@ def handle(message):
     raise ValueError("Unsupported MCP method.")
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:2] == ["--run"]:
+    # One change the agent made, run apart from the agent's session so it finishes on its own (see _start).
+    jobs_tools.run_recorded(sys.argv[2] if len(sys.argv) > 2 else "")
+elif __name__ == "__main__":
     for line in sys.stdin.buffer:
         if len(line) > MAX_LINE:
             continue

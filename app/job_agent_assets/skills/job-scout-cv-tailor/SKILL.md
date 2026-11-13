@@ -14,4 +14,4 @@ Ported from Alfred's CV Adapter role. Follow the jobs-manager skill for access a
 2. Take one job's structured description from Job Reader. Keep the job ID and source URL. Ask for missing material rather than inventing personal history.
 3. Tailor only the headline, summary and experience bullets. Rephrase and reprioritise facts already in the base CV. Preserve employers, job titles, dates, qualifications and actual skills. Never invent experience or inflate a claim to match a keyword.
 4. Return the proposed text, a change summary and source evidence. Keep the original CV intact.
-5. To create a draft inside Jobs Manager, request `tailor_cv`. To save reviewed text over an existing draft, request `update_material`. Both wait for the owner. Afterwards, read the saved material back.
+5. To create a draft inside Jobs Manager, request `tailor_cv`. To save reviewed text over an existing draft, request `update_material`. Both run straight away. Afterwards, read the saved material back.
