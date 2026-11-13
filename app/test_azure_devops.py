@@ -159,5 +159,68 @@ class SimpleReadTests(unittest.TestCase):
         self.assertIn('repositories', str(caught.exception))
 
 
+class SignInTests(unittest.TestCase):
+    """How the server is told to sign in: a stored token, the managed identity in Azure, or the az CLI locally."""
+    BASE = {k: '' for k in ('SCYLAX_ADO_AUTH', 'SCYLAX_ADO_TENANT', 'IDENTITY_ENDPOINT', 'IDENTITY_HEADER',
+                            'AZURE_FEDERATED_TOKEN_FILE', 'SCYLAX_IMDS', 'AZURE_CLIENT_ID', 'AZURE_CLIENT_SECRET')}
+    AZURE = {'SCYLAX_ADO_AUTH': 'identity', 'IDENTITY_ENDPOINT': 'http://localhost:42356/msi/token',
+             'IDENTITY_HEADER': 'h', 'AZURE_CLIENT_ID': 'client-id', 'AZURE_CLIENT_SECRET': 'never-passed'}
+
+    def setUp(self):
+        self.saved = {}
+        loading = patch.object(c, 'load', lambda: self.saved)
+        loading.start()
+        self.addCleanup(loading.stop)
+
+    def launch(self, env, az='/opt/homebrew/bin/az'):
+        with patch.dict('os.environ', {**self.BASE, **env}), patch.object(ado, '_az', lambda: az), \
+                patch.object(ado, '_token', lambda org: 'the-pat'):
+            return ado._launch('org', '/opt/node/bin/npx')
+
+    def test_saved_setting_reaches_every_process_and_the_environment_wins(self):
+        self.saved = {'azure_devops': {'organization': 'org', 'auth': 'identity'}}
+        self.assertEqual(self.launch({})[0], ['-a', 'azcli'])
+        self.assertEqual(self.launch({'SCYLAX_ADO_AUTH': 'pat'})[0], ['-a', 'pat'])
+
+    def test_pat_by_default(self):
+        args, env = self.launch({})
+        self.assertEqual(args, ['-a', 'pat'])
+        self.assertIn('PERSONAL_ACCESS_TOKEN', env)
+
+    def test_managed_identity_in_azure_carries_no_token_or_secret(self):
+        args, env = self.launch(self.AZURE)
+        self.assertEqual(args, ['-a', 'env'])
+        self.assertEqual(env['AZURE_TOKEN_CREDENTIALS'], 'prod')
+        self.assertEqual((env['IDENTITY_ENDPOINT'], env['AZURE_CLIENT_ID']), (self.AZURE['IDENTITY_ENDPOINT'], 'client-id'))
+        self.assertNotIn('PERSONAL_ACCESS_TOKEN', env)
+        self.assertNotIn('AZURE_CLIENT_SECRET', env)
+
+    def test_az_cli_on_a_mac(self):
+        args, env = self.launch({'SCYLAX_ADO_AUTH': 'identity', 'SCYLAX_ADO_TENANT': 'tenant-id'})
+        self.assertEqual(args, ['-a', 'azcli', '-t', 'tenant-id'])
+        self.assertIn('/opt/homebrew/bin', env['PATH'].split(':'))
+        self.assertNotIn('PERSONAL_ACCESS_TOKEN', env)
+
+    def test_devops_only_az_login_is_used_when_signed_in(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.object(ado, 'AZ_PROFILE', Path(folder)):
+                self.assertNotIn('AZURE_CONFIG_DIR', self.launch({'SCYLAX_ADO_AUTH': 'identity'})[1])
+                (Path(folder) / 'azureProfile.json').write_text('{}')
+                self.assertEqual(self.launch({'SCYLAX_ADO_AUTH': 'identity'})[1]['AZURE_CONFIG_DIR'], folder)
+
+    def test_identity_without_az_or_azure_says_what_to_do(self):
+        with self.assertRaises(c.ConnectionError) as caught:
+            self.launch({'SCYLAX_ADO_AUTH': 'identity'}, az=None)
+        self.assertIn('az login', str(caught.exception))
+
+    def test_readiness_and_help_follow_the_mode(self):
+        with patch.dict('os.environ', {**self.BASE, **self.AZURE}):
+            self.assertTrue(ado.has_token('org'))
+            self.assertIn('managed identity', ado.token_help('org'))
+        with patch.dict('os.environ', {**self.BASE, 'SCYLAX_ADO_AUTH': 'nonsense'}):
+            self.assertFalse(ado.has_token('org'))
+            self.assertIn('pat or identity', ado.token_help('org'))
+
+
 if __name__ == '__main__':
     unittest.main()

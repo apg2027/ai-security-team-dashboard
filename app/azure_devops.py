@@ -1,9 +1,14 @@
 """Azure DevOps for agents, through Microsoft's Azure DevOps MCP server (@azure-devops/mcp, pinned below).
 
-The app starts the server itself for each request, signed in with a personal access token that the owner keeps in
-the app's secret store (secret_store.py: the macOS Keychain locally, Azure Key Vault when hosted). The token is read
-only to hand it to that one server process: it is never written to a file,
-returned, logged or put in an agent's environment. Agents reach DevOps only through the scylax_connection tools,
+The app starts the server itself for each request. How it signs in is the connection's saved "Sign in with"
+setting (connections.json, so the dashboard and every agent's tool process agree), or SCYLAX_ADO_AUTH when set:
+- pat (default): a personal access token that the owner keeps in the app's secret store (secret_store.py: the macOS
+  Keychain locally, Azure Key Vault when hosted). The token is read only to hand it to that one server process: it
+  is never written to a file, returned, logged or put in an agent's environment.
+- identity: no stored token. Hosted in Azure, the app's managed identity, added as a user of the DevOps
+  organization; on a Mac, the signed-in `az` CLI. The server fetches short-lived Entra tokens itself. When the
+  organization is reached with a different account from the one `az` normally uses, sign that account in to its
+  own az profile (AZ_PROFILE, see az_login_command) and DevOps uses it while everything else keeps the usual login. Agents reach DevOps only through the scylax_connection tools,
 so the usual rules apply: reads run straight away, and anything that could change DevOps waits in the owner review
 queue (connection_actions) unless the connection is set to full access.
 
@@ -30,6 +35,11 @@ PREFIX = 'AZURE_DEVOPS_'
 PACKAGE = '@azure-devops/mcp@2.11.0'
 SECRET_NAME = 'scylax-azure-devops'  # in the app's secret store (secret_store.py); account = organization
 KEYCHAIN_SERVICE = SECRET_NAME
+AUTH_MODES = ('pat', 'identity')
+# What the server's Azure sign-in may see in identity mode: where the managed identity answers and which one to use.
+# Never a client secret: a stored secret is what this mode exists to avoid.
+IDENTITY_VARS = ('IDENTITY_ENDPOINT', 'IDENTITY_HEADER', 'IDENTITY_SERVER_THUMBPRINT', 'IMDS_ENDPOINT', 'MSI_ENDPOINT',
+                 'MSI_SECRET', 'AZURE_CLIENT_ID', 'AZURE_TENANT_ID', 'AZURE_FEDERATED_TOKEN_FILE', 'AZURE_AUTHORITY_HOST')
 ORGANIZATION = re.compile(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,48}[A-Za-z0-9])?')
 
 # Read-only in 2.11.0 (the server marks each of these readOnlyHint).
@@ -60,13 +70,73 @@ def organization(row):
     return org
 
 
+def auth_mode():
+    """'pat' or 'identity'. SCYLAX_ADO_AUTH wins when set (a hosted deployment pins it); otherwise the connection's
+    saved setting, which every process reads from the same file; otherwise pat. Raises ConnectionError for anything
+    else."""
+    mode = (os.environ.get('SCYLAX_ADO_AUTH') or '').strip().lower()
+    if not mode:
+        saved = c.load().get(PROVIDER)
+        mode = str((saved if isinstance(saved, dict) else {}).get('auth') or 'pat').strip().lower()
+    if mode not in AUTH_MODES:
+        raise c.ConnectionError('SCYLAX_ADO_AUTH must be pat or identity.')
+    return mode
+
+
+def in_azure():
+    """Whether a managed (or workload) identity is there to sign in with: Container Apps and App Service set
+    IDENTITY_ENDPOINT, AKS workload identity sets AZURE_FEDERATED_TOKEN_FILE, and a VM opts in with SCYLAX_IMDS=1."""
+    return bool((os.environ.get('IDENTITY_ENDPOINT') and os.environ.get('IDENTITY_HEADER'))
+                or os.environ.get('AZURE_FEDERATED_TOKEN_FILE') or os.environ.get('SCYLAX_IMDS') == '1')
+
+
+def _az():
+    found = shutil.which('az')
+    for path in (found, '/opt/homebrew/bin/az', '/usr/local/bin/az'):
+        if path and Path(path).is_file():
+            return path
+    return None
+
+
+AZ_PROFILE = Path.home() / '.scylax' / 'azure-devops'  # an az config folder used for DevOps only, when present
+
+
+def az_profile():
+    """The az config folder for DevOps: AZ_PROFILE once an account is signed in there, else the usual one."""
+    if (AZ_PROFILE / 'azureProfile.json').is_file():
+        return str(AZ_PROFILE)
+    return os.environ.get('AZURE_CONFIG_DIR') or ''
+
+
+def az_login_command():
+    return f'AZURE_CONFIG_DIR={AZ_PROFILE} az login --allow-no-subscriptions'
+
+
 def has_token(org):
-    """Whether a token is stored for this organization, without reading it."""
+    """Whether the app has a way to sign in to this organization, without reading any secret: a stored token in
+    pat mode; in identity mode, a managed identity or the az CLI (whether DevOps accepts it shows on first use)."""
+    try:
+        if auth_mode() == 'identity':
+            return in_azure() or bool(_az())
+    except c.ConnectionError:
+        return False
     return secret_store.exists(SECRET_NAME, org)
 
 
 def token_help(org='<organization>'):
-    return 'Store an Azure DevOps personal access token first. ' + secret_store.how_to_store(SECRET_NAME, org)
+    try:
+        mode = auth_mode()
+    except c.ConnectionError as error:
+        return str(error)
+    if mode == 'pat':
+        return 'Store an Azure DevOps personal access token first. ' + secret_store.how_to_store(SECRET_NAME, org)
+    if in_azure():
+        return (f"Signs in as this app's managed identity. Add that identity to dev.azure.com/{org} under Organization "
+                'settings > Users, then give it access to the projects agents should see.')
+    if _az():
+        return (f'Signs in with the Azure CLI. Run  az login  as a user of dev.azure.com/{org}, or, to use a '
+                f'different account for DevOps only,  {az_login_command()}')
+    return 'Install the Azure CLI, then run  az login  as a user of dev.azure.com/' + org + '.'
 
 
 def _token(org):
@@ -99,16 +169,38 @@ def _command(npx):
     return [npx, '-y', PACKAGE]
 
 
+def _launch(org, npx):
+    """The sign-in arguments and environment for the server. A small environment on purpose: the server needs to
+    find Node and npm's cache, plus what its sign-in needs, and nothing else of ours."""
+    path = [str(Path(npx).parent), '/usr/bin', '/bin']
+    env = {'HOME': str(Path.home())}
+    if auth_mode() == 'pat':
+        env['PERSONAL_ACCESS_TOKEN'] = base64.b64encode((':' + _token(org)).encode()).decode()
+        args = ['-a', 'pat']
+    elif in_azure():
+        env.update({k: os.environ[k] for k in IDENTITY_VARS if os.environ.get(k)})
+        env['AZURE_TOKEN_CREDENTIALS'] = 'prod'  # managed or workload identity only, never a developer sign-in
+        args = ['-a', 'env']
+    else:
+        az = _az()
+        if not az:
+            raise c.ConnectionError(token_help(org))
+        path.insert(1, str(Path(az).parent))
+        if az_profile():
+            env['AZURE_CONFIG_DIR'] = az_profile()
+        tenant = (os.environ.get('SCYLAX_ADO_TENANT') or '').strip()
+        args = ['-a', 'azcli', *(['-t', tenant] if tenant else [])]
+    env['PATH'] = os.pathsep.join(dict.fromkeys(path))
+    return args, env
+
+
 def _session(org, requests, timeout=90):
     """Start the server, send initialize plus each (method, params), return the results in order."""
     npx = _npx()
-    secret = base64.b64encode((':' + _token(org)).encode()).decode()
-    # A small environment on purpose: the server needs to find Node and npm's cache, and nothing else of ours.
-    env = {'PATH': os.pathsep.join([str(Path(npx).parent), '/usr/bin', '/bin']), 'HOME': str(Path.home()),
-           'PERSONAL_ACCESS_TOKEN': secret}
+    args, env = _launch(org, npx)
     with tempfile.TemporaryDirectory(prefix='scylax-ado-') as work:
         try:
-            proc = subprocess.Popen([*_command(npx), org, '-a', 'pat'], cwd=work, env=env, stdin=subprocess.PIPE,
+            proc = subprocess.Popen([*_command(npx), org, *args], cwd=work, env=env, stdin=subprocess.PIPE,
                                     stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         except OSError:
             raise c.ConnectionError('Azure DevOps could not be started.') from None
@@ -127,7 +219,7 @@ def _session(org, requests, timeout=90):
                 except queue.Empty:
                     raise c.ConnectionError('Azure DevOps did not answer in time.') from None
                 if line is None:
-                    raise c.ConnectionError('Azure DevOps stopped unexpectedly. Check the organization and token.')
+                    raise c.ConnectionError('Azure DevOps stopped unexpectedly. Check the organization and sign-in.')
                 try:
                     message = json.loads(line)
                 except ValueError:

@@ -23,6 +23,33 @@ class ConnectionsTest(unittest.TestCase):
         for item in patches:item.start();self.addCleanup(item.stop)
     def assign(self):
         return c.configure({'provider':'obsidian','action':'save','vault':str(self.vault),'agents':['default']})
+    def test_apps_with_an_active_composio_account_are_listed(self):
+        catalog={'github':[{'id':'ca_g','status':'ACTIVE'}],
+                 'azure_monitor_activity_log':[{'id':'ca_a','status':'ACTIVE'}],
+                 'googlemeet':[{'id':'ca_m','status':'EXPIRED'},{'id':'ca_n','status':'ACTIVE'}],
+                 'cloudflare':[{'id':'ca_c','status':'EXPIRED'}],'slack':[{'id':'ca_s','status':'ACTIVE'}],
+                 'Bad Slug':[{'id':'ca_b','status':'ACTIVE'}]}
+        with patch.object(c,'accounts',lambda fresh=False:catalog):
+            rows={r['id']:r for r in c.snapshot()['connections']}
+        self.assertEqual(rows['azure_monitor_activity_log']['name'],'Azure Monitor Activity Log')
+        self.assertTrue(rows['azure_monitor_activity_log']['connected'])
+        self.assertEqual(rows['googlemeet']['name'],'Google Meet')
+        self.assertEqual(rows['github']['name'],'GitHub')  # built-in names win
+        for hidden in ('cloudflare','slack','Bad Slug'):self.assertNotIn(hidden,rows)
+    def test_assigned_app_stays_listed_after_its_account_expires(self):
+        self.root.joinpath('connections.json').write_text(json.dumps({'cloudflare':{'agents':['default']},'googledrive':{'agents':['default'],'removed':True}}))
+        listed=c.providers({'cloudflare':[{'id':'ca_c','status':'EXPIRED'}]})
+        self.assertIn('cloudflare',listed);self.assertNotIn('googledrive',listed)
+    def test_providers_without_a_catalog_never_call_composio(self):
+        with patch.object(c,'run',side_effect=AssertionError('called Composio')),patch.dict(c.CACHE,{'accounts':{'microsoft_teams':[{'id':'ca_t','status':'ACTIVE'}]}}):
+            self.assertEqual(c.providers()['microsoft_teams'][0],'Microsoft Teams')
+    def test_devops_sign_in_choice_is_saved_and_checked(self):
+        with patch.dict(os.environ,{'SCYLAX_ADO_AUTH':''}):
+            c.configure({'provider':'azure_devops','action':'save','organization':'hermes-admin','auth':'identity','agents':['default']})
+            self.assertEqual(c.load()['azure_devops']['auth'],'identity')
+            self.assertEqual(next(r for r in c.snapshot()['connections'] if r['id']=='azure_devops')['auth'],'identity')
+            with self.assertRaises(c.ConnectionError):
+                c.configure({'provider':'azure_devops','action':'save','organization':'hermes-admin','auth':'password','agents':['default']})
     def test_assigned_vault_and_existing_mcp(self):
         self.assign()
         result=c.read({'provider':'obsidian','operation':'note','query':'note.md'},profile='default')
