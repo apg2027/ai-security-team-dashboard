@@ -37,9 +37,37 @@ def cli():
         (Path.home()/'.composio/composio', Path.home()/'.local/bin/composio') if path.is_file()),
         str(Path.home()/'.local/bin/composio'))
 
-def providers():
+# Apps listed because they have an active Composio account, whoever connected them (this page, the Composio CLI or
+# website, another agent). Slack stays out, as in the app catalogue: it is set up under Channels.
+CONNECTED_SKIP=('slack',)
+CONNECTED_DESCRIPTION='Connected through Composio.'
+TOOLKIT_NAMES={'googlemeet':'Google Meet','googletasks':'Google Tasks','googlesheets':'Google Sheets',
+ 'googledocs':'Google Docs','googledrive':'Google Drive','serpapi':'SerpApi','microsoft_entra_id':'Microsoft Entra ID'}
+
+def toolkit_name(slug):
+    return TOOLKIT_NAMES.get(slug) or ' '.join(w.upper() if len(w)<=2 else w.capitalize() for w in slug.split('_'))
+
+def connected_toolkits(catalog):
+    """{slug:(name,description)} for each Composio toolkit with at least one ACTIVE account."""
     import connection_catalogue
-    return {**connection_catalogue.additions(), **PROVIDERS}
+    return {slug:(toolkit_name(slug),CONNECTED_DESCRIPTION) for slug,rows in (catalog or {}).items()
+            if isinstance(slug,str) and connection_catalogue.SLUG.fullmatch(slug) and slug not in CONNECTED_SKIP
+            and isinstance(rows,list) and any(isinstance(a,dict) and a.get('status')=='ACTIVE' for a in rows)}
+
+def providers(catalog=None):
+    """Every app the page shows: built-in ones, ones added from the catalogue, and ones with an active Composio
+    account. Without a catalog this uses the last account list already fetched, so it never calls Composio itself."""
+    import connection_catalogue
+    if catalog is None:catalog=CACHE['accounts'] or _recent_accounts()
+    # An app agents were given stays listed after its account expires, so it can still be seen and removed.
+    try:saved=load()
+    except ConnectionError:saved={}
+    assigned={key:(toolkit_name(key),CONNECTED_DESCRIPTION) for key,row in saved.items()
+              if isinstance(key,str) and connection_catalogue.SLUG.fullmatch(key) and key not in CONNECTED_SKIP
+              and isinstance(row,dict) and row.get('agents') and not row.get('removed')}
+    merged={**assigned,**connected_toolkits(catalog),**connection_catalogue.additions(),**PROVIDERS}
+    extra=sorted((key for key in merged if key not in PROVIDERS),key=lambda key:merged[key][0].lower())
+    return {key:merged[key] for key in [*PROVIDERS,*extra]}  # built-in apps first, the rest by name
 
 def tool_refusal(stdout):
     """The tool's own error from a failed `composio execute`, or '' when the output is not one."""
@@ -134,6 +162,13 @@ def _save_recent_accounts(catalog):
     except OSError:
         try:staging.unlink()
         except OSError:pass
+
+def _recent_accounts():
+    """The account list another process saved last, whatever its age ({} when there is none)."""
+    try:
+        saved=json.loads(_recent_accounts_file().read_text(encoding='utf-8'))
+        return saved['accounts'] if isinstance(saved.get('accounts'),dict) else {}
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):return {}
 
 def forget_recent_accounts():
     CACHE['at']=0
@@ -266,9 +301,14 @@ def local_vaults():
         return result
     except (OSError,ValueError,AttributeError,TypeError):return []
 
+def _ado_auth():
+    import azure_devops
+    try:return azure_devops.auth_mode()
+    except ConnectionError:return 'pat'
+
 def snapshot(fresh=False):
     catalog=accounts(fresh);settings=load();result=[]
-    for key,(name,description) in providers().items():
+    for key,(name,description) in providers(catalog).items():
         saved=settings.get(key,{})
         account=selected(key,settings,catalog)
         ready=bool(account and account['status']=='ACTIVE')
@@ -280,7 +320,7 @@ def snapshot(fresh=False):
             org=saved.get('organization') or ''
             ready=bool(azure_devops.ORGANIZATION.fullmatch(org) and azure_devops.has_token(org))
         result.append({'id':key,'name':name,'description':description,'connected':ready,
-          **({'organization':saved.get('organization') or '','keychain_service':KEYCHAIN_SERVICE,'secret_help':__import__('azure_devops').token_help(saved.get('organization') or 'organization')} if key=='azure_devops' else {}),
+          **({'organization':saved.get('organization') or '','keychain_service':KEYCHAIN_SERVICE,'secret_help':__import__('azure_devops').token_help(saved.get('organization') or 'organization'),'auth':_ado_auth()} if key=='azure_devops' else {}),
           'paused':bool(saved.get('paused')),'removed':bool(saved.get('removed')),
           'status':'removed' if saved.get('removed') else 'paused' if saved.get('paused') else 'connected' if ready else 'choose_account' if len(safe_accounts(key,catalog))>1 else 'not_connected',
           'accounts':safe_accounts(key,catalog),'account':account['id'] if account else '',
@@ -445,6 +485,10 @@ def configure(body):
                 org=body.get('organization','')
                 if not isinstance(org,str) or not azure_devops.ORGANIZATION.fullmatch(org.strip()):raise ConnectionError('Enter the organization name from dev.azure.com/<organization>.')
                 row['organization']=org.strip()
+                auth=body.get('auth')
+                if auth is not None:
+                    if auth not in azure_devops.AUTH_MODES:raise ConnectionError('Choose how to sign in to Azure DevOps.')
+                    row['auth']=auth
             else:
                 account=body.get('account','')
                 if not isinstance(account,str) or not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
