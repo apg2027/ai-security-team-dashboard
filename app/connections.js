@@ -30,8 +30,21 @@
     if(boxes&&selected)boxes.innerHTML=agentBoxes(selected,[...boxes.querySelectorAll('input:checked')].map(b=>b.value));
   }
   function card(c){const on=c.status==='connected';return `<button type="button" class="scenario-card connection-card ${on?'on':''} ${selected===c.id?'active':''}" data-connection="${c.id}" aria-pressed="${selected===c.id}"><span class="connection-card-top"><span class="connection-emblem">${icon(c.id==='github'?'code':c.id==='googlecalendar'?'radar':'book',18)}</span><span class="scenario-tag ${on?'live':''}">${E(c.status.replace(/_/g,' '))}</span></span><span class="scenario-name">${E(c.name)}</span><span class="scenario-line">${E(c.description)}</span><span class="connection-card-foot">${c.agents.length?c.agents.length+' assigned':c.connected?'Choose agents':c.id==='obsidian'?'Choose a vault':c.id==='azure_devops'?'Add organization and token':'Connect account'}<span>Manage ${icon('penline',11)}</span></span></button>`;}
+  // Cards are grouped by how they connect (Composio, or directly by this server), then by vendor.
+  const VENDORS=[['Google',/^(google|gmail)/],['Microsoft',/^(microsoft|azure|outlook|onedrive|sharepoint)/]];
+  const vendorOf=id=>(VENDORS.find(([,re])=>re.test(id))||['Other apps'])[0];
+  function group(title,lead,list){
+    const live=list.filter(c=>c.status==='connected').length;
+    const vendors=['Google','Microsoft','Other apps'].map(v=>[v,list.filter(c=>vendorOf(c.id)===v)]).filter(([,l])=>l.length);
+    return `<section class="connection-group"><header class="connection-group-head"><h3>${E(title)}</h3><span>${live} of ${list.length} connected</span></header>`+
+      (lead?`<div class="connection-cards">${lead}</div>`:'')+
+      vendors.map(([v,l])=>`<h4 class="connection-subhead">${E(v)} <span>${l.length}</span></h4><div class="connection-cards">${l.map(card).join('')}</div>`).join('')+'</section>';
+  }
   function drawCards(){
-    host.querySelector('#connection-cards').innerHTML=(window.ScylaxCoreConnections?.cards(state)||'')+state.connections.map(card).join('');
+    const core=document.createElement('template');core.innerHTML=window.ScylaxCoreConnections?.cards(state)||'';
+    const coreCard=id=>core.content.querySelector(`[data-connection="${id}"]`)?.outerHTML||'';
+    const local=state.connections.filter(c=>c.source==='local');
+    host.querySelector('#connection-cards').innerHTML=group('Composio',coreCard('composio'),state.connections.filter(c=>c.source!=='local'))+group('Direct connections',coreCard('wingman'),local);
     host.querySelector('#connection-account').textContent=state.error||'Composio connected · accounts are managed locally';
     host.querySelector('#connection-account').classList.toggle('warn',!!state.error);
     host.querySelector('#connection-signin').hidden=state.signed_in;
@@ -143,7 +156,7 @@
   }
   window.JarvisConnections={render(grid,voiceHtml){
     host=grid;
-    if(!host.querySelector('#connection-cards')){host.className='connection-workspace';host.innerHTML='<div class="connection-overview"><p id="connection-account" class="ctl-voice-sub">Checking connected accounts…</p><button type="button" class="model-refresh" id="connection-signin" hidden>Sign in to Composio</button><button type="button" class="model-refresh" id="connection-refresh">Refresh connections</button></div><p id="connection-feedback" role="status" aria-live="polite"></p><div id="connection-cards" class="connection-cards"></div><section id="connection-detail" class="connection-detail" hidden></section><div class="connection-voice"></div>';host.querySelector('#connection-signin').onclick=run(async()=>{const result=await request('/api/connections/login',{});if(result?.url){const anchor=document.createElement('a');anchor.href=result.url;anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.textContent='Continue Composio sign-in ↗';anchor.className='connection-auth-link';const feedback=host.querySelector('#connection-feedback');feedback.replaceChildren(anchor);status('Authorization link ready. Click the link above to log in.');}});host.querySelector('#connection-refresh').onclick=run(async()=>{await refresh(true);status('Connection status refreshed.');});refresh().catch(e=>status(e.message,true));}
+    if(!host.querySelector('#connection-cards')){host.className='connection-workspace';host.innerHTML='<div class="connection-overview"><p id="connection-account" class="ctl-voice-sub">Checking connected accounts…</p><button type="button" class="model-refresh" id="connection-signin" hidden>Sign in to Composio</button><button type="button" class="model-refresh" id="connection-refresh">Refresh connections</button></div><p id="connection-feedback" role="status" aria-live="polite"></p><div id="connection-cards" class="connection-groups"></div><section id="connection-detail" class="connection-detail" hidden></section><div class="connection-voice"></div>';host.querySelector('#connection-signin').onclick=run(async()=>{const result=await request('/api/connections/login',{});if(result?.url){const anchor=document.createElement('a');anchor.href=result.url;anchor.target='_blank';anchor.rel='noopener noreferrer';anchor.textContent='Continue Composio sign-in ↗';anchor.className='connection-auth-link';const feedback=host.querySelector('#connection-feedback');feedback.replaceChildren(anchor);status('Authorization link ready. Click the link above to log in.');}});host.querySelector('#connection-refresh').onclick=run(async()=>{await refresh(true);status('Connection status refreshed.');});refresh().catch(e=>status(e.message,true));}
     else syncAgents();
     if(voice!==voiceHtml){voice=voiceHtml;const voiceEl=host.querySelector('.connection-voice');voiceEl.innerHTML=voiceHtml;voiceEl.querySelectorAll('[data-intg]').forEach(b=>b.onclick=()=>intgAct(b.dataset.intg));}
   }};

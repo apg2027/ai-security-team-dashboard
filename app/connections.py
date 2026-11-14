@@ -39,8 +39,9 @@ def cli():
         str(Path.home()/'.local/bin/composio'))
 
 # Apps listed because they have an active Composio account, whoever connected them (this page, the Composio CLI or
-# website, another agent). Slack stays out, as in the app catalogue: it is set up under Channels.
-CONNECTED_SKIP=('slack',)
+# website, another agent). Slack is listed here too, so agents can read it as a tool; it still cannot be added from
+# the app catalogue, where it would be mistaken for the Slack chat channel set up under Channels.
+CONNECTED_SKIP=()
 CONNECTED_DESCRIPTION='Connected through Composio.'
 TOOLKIT_NAMES={'googlemeet':'Google Meet','googletasks':'Google Tasks','googlesheets':'Google Sheets',
  'googledocs':'Google Docs','googledrive':'Google Drive','serpapi':'SerpApi','microsoft_entra_id':'Microsoft Entra ID'}
@@ -333,6 +334,7 @@ def snapshot(fresh=False):
             import ms_security
             ready=ms_security.ready(saved)
         result.append({'id':key,'name':name,'description':description,'connected':ready,
+          'source':'local' if key in LOCAL_PROVIDERS else 'composio',
           **({'organization':saved.get('organization') or '','keychain_service':KEYCHAIN_SERVICE,'secret_help':__import__('azure_devops').token_help(saved.get('organization') or 'organization'),'auth':_ado_auth()} if key=='azure_devops' else {}),
           **(_mssec_view(saved) if key=='microsoft_security' else {}),
           'paused':bool(saved.get('paused')),'removed':bool(saved.get('removed')),

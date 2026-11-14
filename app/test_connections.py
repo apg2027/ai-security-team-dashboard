@@ -35,7 +35,8 @@ class ConnectionsTest(unittest.TestCase):
         self.assertTrue(rows['azure_monitor_activity_log']['connected'])
         self.assertEqual(rows['googlemeet']['name'],'Google Meet')
         self.assertEqual(rows['github']['name'],'GitHub')  # built-in names win
-        for hidden in ('cloudflare','slack','Bad Slug'):self.assertNotIn(hidden,rows)
+        self.assertEqual(rows['slack']['name'],'Slack')  # readable as a tool once its account is active
+        for hidden in ('cloudflare','Bad Slug'):self.assertNotIn(hidden,rows)
     def test_assigned_app_stays_listed_after_its_account_expires(self):
         self.root.joinpath('connections.json').write_text(json.dumps({'cloudflare':{'agents':['default']},'googledrive':{'agents':['default'],'removed':True}}))
         listed=c.providers({'cloudflare':[{'id':'ca_c','status':'EXPIRED'}]})
