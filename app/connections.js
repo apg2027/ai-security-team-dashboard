@@ -33,18 +33,30 @@
   // Cards are grouped by how they connect (Composio, or directly by this server), then by vendor.
   const VENDORS=[['Google',/^(google|gmail)/],['Microsoft',/^(microsoft|azure|outlook|onedrive|sharepoint)/]];
   const vendorOf=id=>(VENDORS.find(([,re])=>re.test(id))||['Other apps'])[0];
-  function group(title,lead,list){
+  // Groups fold to save space. Top groups start open and vendor sections start folded; what this viewer
+  // opens or folds is remembered on this device only. The section holding the open card always stays open.
+  const OPEN_KEY='scylax.integrations.open';
+  const opened=(()=>{try{return JSON.parse(localStorage.getItem(OPEN_KEY))||{};}catch{return {};}})();
+  const isOpen=(key,fallback)=>key in opened?!!opened[key]:fallback;
+  const chevron='<span class="connection-chevron" aria-hidden="true"></span>';
+  const short=name=>name.replace(/^(Google|Microsoft)\s+/,'');
+  function group(key,title,lead,list){
     const live=list.filter(c=>c.status==='connected').length;
     const vendors=['Google','Microsoft','Other apps'].map(v=>[v,list.filter(c=>vendorOf(c.id)===v)]).filter(([,l])=>l.length);
-    return `<section class="connection-group"><header class="connection-group-head"><h3>${E(title)}</h3><span>${live} of ${list.length} connected</span></header>`+
-      (lead?`<div class="connection-cards">${lead}</div>`:'')+
-      vendors.map(([v,l])=>`<h4 class="connection-subhead">${E(v)} <span>${l.length}</span></h4><div class="connection-cards">${l.map(card).join('')}</div>`).join('')+'</section>';
+    const sections=vendors.map(([v,l])=>{
+      const k=key+':'+v,on=l.filter(c=>c.status==='connected').length,holds=l.some(c=>c.id===selected);
+      return `<details class="connection-subgroup" data-group="${E(k)}" ${isOpen(k,false)||holds?'open':''}><summary class="connection-subhead">${chevron}${E(v)}<span class="connection-count">${on} of ${l.length}</span><span class="connection-preview">${E(l.map(c=>short(c.name)).join(' · '))}</span></summary><div class="connection-cards">${l.map(card).join('')}</div></details>`;
+    }).join('');
+    return `<details class="connection-group" data-group="${E(key)}" ${isOpen(key,true)?'open':''}><summary class="connection-group-head"><h3>${chevron}${E(title)}</h3><span>${live} of ${list.length} connected</span></summary><div class="connection-group-body">`+
+      (lead?`<div class="connection-cards">${lead}</div>`:'')+sections+'</div></details>';
   }
   function drawCards(){
     const core=document.createElement('template');core.innerHTML=window.ScylaxCoreConnections?.cards(state)||'';
     const coreCard=id=>core.content.querySelector(`[data-connection="${id}"]`)?.outerHTML||'';
     const local=state.connections.filter(c=>c.source==='local');
-    host.querySelector('#connection-cards').innerHTML=group('Composio',coreCard('composio'),state.connections.filter(c=>c.source!=='local'))+group('Direct connections',coreCard('wingman'),local);
+    const cards=host.querySelector('#connection-cards');
+    cards.innerHTML=group('composio','Composio',coreCard('composio'),state.connections.filter(c=>c.source!=='local'))+group('direct','Direct connections',coreCard('wingman'),local);
+    cards.querySelectorAll('details[data-group]').forEach(d=>d.addEventListener('toggle',()=>{opened[d.dataset.group]=d.open;try{localStorage.setItem(OPEN_KEY,JSON.stringify(opened));}catch{}}));
     host.querySelector('#connection-account').textContent=state.error||'Composio connected · accounts are managed locally';
     host.querySelector('#connection-account').classList.toggle('warn',!!state.error);
     host.querySelector('#connection-signin').hidden=state.signed_in;
