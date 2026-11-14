@@ -173,7 +173,8 @@ class WorkCrewUiTests(unittest.TestCase):
 
     def test_specialist_without_a_picture_shows_initials(self):
         page = self.open_work(tasks=[task("t2", "gate")])
-        page.wait_for_function("""document.querySelector('.wk-card[data-task-id="t2"] .wk-card-foot .wk-avatar')?.tagName === 'SPAN'""")
+        # A portrait sits in a span frame too, so wait for the monogram itself.
+        page.wait_for_function("""document.querySelector('.wk-card[data-task-id="t2"] .wk-card-foot .wk-avatar:not(.face-crop)')?.tagName === 'SPAN'""")
         self.assertEqual(page.locator('.wk-card[data-task-id="t2"] .wk-card-foot .wk-avatar').text_content(), "GA")
 
 

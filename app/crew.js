@@ -52,7 +52,7 @@
     list.innerHTML = shown.map(function (a) {
       var st = stateLine(a);
       return '<li class="cr-item' + (a.key === justMade ? " fresh" : "") + '">' +
-        '<span class="cr-ava"><img src="' + esc(window.AV ? window.AV(a.key) : "") + '" alt=""><i class="cr-dot ' + st.cls + '"></i></span>' +
+        '<span class="cr-ava">' + (window.FACE ? window.FACE(a.key) : "") + '<i class="cr-dot ' + st.cls + '"></i></span>' +
         '<span class="cr-text"><span class="cr-name"><b>' + esc(a.name) + "</b>" +
           (a.telegram_topic ? '<i class="cr-tg-tag" title="Has its own Telegram topic">Telegram</i>' : "") +
           (a.telegram_topic_lost ? '<i class="cr-tg-tag lost" title="Its Telegram topic was deleted. Use + Telegram to make a new one.">Topic deleted</i>' : "") +

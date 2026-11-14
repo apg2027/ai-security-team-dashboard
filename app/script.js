@@ -1777,8 +1777,7 @@ function renderHomeCrew() {
               aria-label="Talk to ${esc(c.name)}">
               <span class="ring"></span>
               <span class="key">${i + 1}</span>
-              <img src="${AV(c.key)}" alt=""
-                   onerror="this.style.display='none'">
+              ${FACE(c.key)}
               <span class="nm">${esc(c.name)}</span>
             </button>`;
   }).join("");

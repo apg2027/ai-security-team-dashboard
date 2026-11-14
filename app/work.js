@@ -49,12 +49,13 @@
   let crewSeen = '';
   const noPortrait = new Set();   // agents with no picture, so a missing one is only requested once
   const portrait = p => window.__CUSTOM_PORTRAITS__?.[p] || `/avatar-${p}-sm.webp`;
-  /* Agents show their portrait as a small rounded square, the same face as on Home. One with no
-     picture falls back to a monogram. `alt` becomes a tooltip where the name is not shown. */
+  /* Agents show their portrait as a small rounded square cropped to the head, the same face as on
+     Home (.face-crop in home.css does the crop from the full-size picture). One with no picture
+     falls back to a monogram. `alt` becomes a tooltip where the name is not shown. */
   function avatar(p, imgClass = 'wk-avatar', alt = '') {
     const ring = `style="--agent:${esc(AGENTS[p]?.color || FORMER_COLOR)}"`;
     if (!noPortrait.has(p) || window.__CUSTOM_PORTRAITS__?.[p]) {
-      return `<img class="${imgClass || 'wk-avatar'}" src="${esc(portrait(p))}" alt="${esc(alt)}"${alt ? ` title="${esc(alt)}"` : ''} ${ring} loading="lazy" data-agent-avatar="${esc(p)}">`;
+      return `<span class="${imgClass || 'wk-avatar'} face-crop" ${ring}${alt ? ` title="${esc(alt)}"` : ''} data-face="${esc(p)}"><img src="${esc(portrait(p))}" alt="${esc(alt)}" loading="lazy" data-agent-avatar="${esc(p)}"></span>`;
     }
     return `<span class="wk-avatar wk-mono" ${ring}${alt ? ` title="${esc(alt)}"` : ' aria-hidden="true"'}>${esc(initialsOf(p))}</span>`;
   }
@@ -69,9 +70,10 @@
     const fallback = document.createElement('span');
     fallback.className = 'wk-avatar';
     fallback.setAttribute('aria-hidden', 'true');
-    fallback.style.cssText = event.target.style.cssText;
+    const holder = event.target.closest('.face-crop') || event.target;   // the picture sits in its crop frame
+    fallback.style.cssText = holder.style.cssText;
     fallback.textContent = initialsOf(key);
-    event.target.replaceWith(fallback);
+    holder.replaceWith(fallback);
   }, true);
 
   /* Hermes statuses mapped to board sections mirroring Alfred's canonical columns. */

@@ -262,7 +262,9 @@
       const pic = NX.avatar(seat);
       const art = pic ? pic.thumb : seat.portrait ? new URL(`assets/thumbs/${seat.portrait}.webp`, document.baseURI).href : '';
       avatar.textContent = art ? '' : seat.code;
-      avatar.style.background = art ? `center/cover url('${art}')` : '';
+      // Cropped to the head like every other small portrait (same figures as .face-crop in home.css).
+      const head = !art || art.startsWith('data:') ? 'center/cover' : /agents\/default\.|avatar-default/.test(art) ? '50% 11%/225%' : '50% 12%/170%';
+      avatar.style.background = art ? `${head} no-repeat url('${art}')` : '';
       $('p', dossier).textContent = chosen.task || seat.role;
       const values = [NX.num(seat.stats.sessions_total), NX.tokens(seat.stats.tokens_24h), NX.secs(seat.stats.avg_response_s)];
       $$('.city-dossier-grid b', dossier).forEach((b, i) => { b.textContent = S.offline ? '—' : values[i]; });

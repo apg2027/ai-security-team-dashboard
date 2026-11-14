@@ -249,3 +249,27 @@ html[data-resolved-mode="light"] .wordmark { --wm-hi: #5b6576; --wm-mid: #1b222e
   .topbar .brand-wordmark.wordmark { --wm-h: 25px; --wm-gap: var(--surface); }
   .topbar .brand-descriptor { margin-top: 4px; }
 }
+
+/* ---------- Head crops ----------
+   The agents' portraits are whole figures, so anywhere one is shown small it is zoomed onto the
+   head, always from the full-size picture. Either FACE() (script.js) wraps the picture in a
+   .face-crop frame (home.css), or, where the picture already sits in a clipping frame, the
+   picture itself is zoomed here. Large portraits (profile pages, voice backdrops, the picture
+   chooser) stay whole. Generated initials badges are data: URLs and are left alone. */
+.av .av-img:not([src^="data:"]),
+.convo-avatar img:not([src^="data:"]),
+.as-agent-badge img {
+  transform: scale(var(--face-zoom, 1.7)); transform-origin: var(--face-x, 50%) var(--face-y, 12%);
+}
+/* Atlas is drawn smaller in the frame, so it takes a tighter crop wherever it appears. */
+.face-crop[data-face="default"], img[src*="agents/default."], img[src*="avatar-default-sm"] { --face-zoom: 2.25; --face-y: 11%; }
+/* Agents > Team cards and the Profiles rail */
+.cr-ava > .face-crop { width: 100%; height: 100%; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--hud) 25%, transparent); box-sizing: border-box; }
+.cr-ava > .face-crop > img { border: 0; border-radius: 0; }
+.pf-dot > .face-crop { width: 100%; height: 100%; border-radius: 10px; }
+.pf-dot > .face-crop > img { border-radius: 0; box-shadow: none; }
+.pf-dot.is-on > .face-crop { box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--agent); }
+/* The team ring around the assistant (Immersive Home) */
+.home-face > .face-crop { width: 100%; height: 100%; border-radius: 50%; filter: saturate(0.85) brightness(0.8); opacity: 0.88; transition: filter 200ms ease, opacity 200ms ease; }
+.home-face > .face-crop > img { border-radius: 0; filter: none; opacity: 1; }
+.home-face:hover > .face-crop, .home-face:focus-visible > .face-crop { filter: none; opacity: 1; }
