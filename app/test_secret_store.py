@@ -106,5 +106,104 @@ class KeyVaultTest(unittest.TestCase):
             s.get('scylax-azure-devops', 'org')
 
 
+class HashiCorpVaultTest(unittest.TestCase):
+    ENV = {'SCYLAX_SECRETS': 'hashicorp-vault', 'VAULT_ADDR': 'http://localhost:8220', 'VAULT_TOKEN': 'tok-123',
+           'SCYLAX_VAULT_MOUNT': '', 'SCYLAX_VAULT_PATH': '', 'VAULT_NAMESPACE': ''}
+
+    def setUp(self):
+        p = mock.patch.dict(os.environ, self.ENV); p.start(); self.addCleanup(p.stop)
+        self.calls = []
+
+    def serve(self, routes):
+        def opened(request):
+            self.calls.append((request.full_url, dict(request.header_items())))
+            for suffix, (code, body) in routes.items():
+                if request.full_url.endswith(suffix):
+                    if code != 200:
+                        raise urllib.error.HTTPError(request.full_url, code, 'err', {}, io.BytesIO(b'{}'))
+                    return io.BytesIO(json.dumps(body).encode())
+            raise AssertionError('unexpected ' + request.full_url)
+        return mock.patch.object(s, '_hcv_open', side_effect=opened)
+
+    def test_get_reads_the_value_field_with_the_token(self):
+        routes = {'/v1/secret/data/scylax/scylax-microsoft-security/app-id': (200, {'data': {'data': {'value': SECRET}}})}
+        with self.serve(routes):
+            self.assertEqual(s.get('scylax-microsoft-security', 'app-id'), SECRET)
+        self.assertEqual(self.calls[0][1].get('X-vault-token'), 'tok-123')
+
+    def test_exists_uses_metadata_never_the_value(self):
+        routes = {'/v1/secret/metadata/scylax/scylax-microsoft-security/app-id': (200, {'data': {'current_version': 1}})}
+        with self.serve(routes):
+            self.assertTrue(s.exists('scylax-microsoft-security', 'app-id'))
+        self.assertIn('/metadata/', self.calls[0][0])
+
+    def test_missing_says_how_to_store_it_without_a_value(self):
+        routes = {'/data/scylax/scylax-microsoft-security/app-id': (404, None),
+                  '/metadata/scylax/scylax-microsoft-security/app-id': (404, None)}
+        with self.serve(routes):
+            self.assertFalse(s.exists('scylax-microsoft-security', 'app-id'))
+            with self.assertRaises(s.SecretError) as caught:
+                s.get('scylax-microsoft-security', 'app-id')
+        self.assertIn('vault kv put -mount=secret scylax/scylax-microsoft-security/app-id value=-', str(caught.exception))
+        self.assertNotIn('tok-123', str(caught.exception))
+
+    def test_refused_sealed_and_redirect_are_clear_errors_without_the_token(self):
+        for code, words in ((403, 'refused'), (503, 'sealed'), (307, 'redirected'), (500, '500')):
+            with self.serve({'/data/scylax/a/b': (code, None)}), self.assertRaises(s.SecretError) as caught:
+                s.get('a', 'b')
+            self.assertIn(words, str(caught.exception))
+            self.assertNotIn('tok-123', str(caught.exception))
+
+    def test_a_secret_without_a_string_value_counts_as_missing(self):
+        with self.serve({'/data/scylax/a/b': (200, {'data': {'data': {'value': {'x': 1}}}})}), self.assertRaises(s.SecretError):
+            s.get('a', 'b')
+
+    def test_custom_mount_path_and_namespace(self):
+        env = {'SCYLAX_VAULT_MOUNT': 'kv', 'SCYLAX_VAULT_PATH': 'team/scylax', 'VAULT_NAMESPACE': 'ns1'}
+        with mock.patch.dict(os.environ, env), self.serve({'/v1/kv/data/team/scylax/a/b': (200, {'data': {'data': {'value': SECRET}}})}):
+            self.assertEqual(s.get('a', 'b'), SECRET)
+        self.assertEqual(self.calls[0][1].get('X-vault-namespace'), 'ns1')
+        for bad in ({'SCYLAX_VAULT_MOUNT': '../x'}, {'SCYLAX_VAULT_PATH': 'a/../b'}, {'SCYLAX_VAULT_PATH': '/'}):
+            with mock.patch.dict(os.environ, bad), self.assertRaises(s.SecretError):
+                s.get('a', 'b')
+
+    def test_the_token_never_goes_over_plain_http_to_another_host(self):
+        for addr in ('http://vault.example.com:8200', 'ftp://localhost', 'localhost:8220', '', 'http://localhost/x'):
+            with mock.patch.dict(os.environ, {'VAULT_ADDR': addr}), self.assertRaises(s.SecretError):
+                s.get('a', 'b')
+        for addr in ('https://vault.example.com:8200', 'http://127.0.0.1:8200'):
+            with mock.patch.dict(os.environ, {'VAULT_ADDR': addr}), self.serve({'/metadata/scylax/a/b': (404, None)}):
+                self.assertFalse(s.exists('a', 'b'))
+
+    def test_token_file_is_used_when_no_env_token(self):
+        opened = mock.mock_open(read_data='file-token\n')
+        with mock.patch.dict(os.environ, {'VAULT_TOKEN': ''}), mock.patch('builtins.open', opened), \
+                self.serve({'/data/scylax/a/b': (200, {'data': {'data': {'value': SECRET}}})}):
+            self.assertEqual(s.get('a', 'b'), SECRET)
+        self.assertEqual(self.calls[0][1].get('X-vault-token'), 'file-token')
+        with mock.patch.dict(os.environ, {'VAULT_TOKEN': ''}), mock.patch('builtins.open', side_effect=OSError), \
+                self.assertRaises(s.SecretError) as caught:
+            s.get('a', 'b')
+        self.assertIn('No Vault token', str(caught.exception))
+
+    def test_the_apps_own_token_file_is_preferred_over_the_owners_login(self):
+        seen = []
+        real = mock.mock_open(read_data='app-token\n')
+
+        def opening(path, *args, **kwargs):
+            seen.append(path)
+            return real(path, *args, **kwargs)
+        with mock.patch.dict(os.environ, {'VAULT_TOKEN': '', 'SCYLAX_VAULT_TOKEN_FILE': '~/.scylax/vault-token'}), \
+                mock.patch('builtins.open', side_effect=opening), \
+                self.serve({'/data/scylax/a/b': (200, {'data': {'data': {'value': SECRET}}})}):
+            s.get('a', 'b')
+        self.assertTrue(seen[0].endswith('/.scylax/vault-token'))
+        self.assertEqual(self.calls[0][1].get('X-vault-token'), 'app-token')
+
+    def test_redirects_are_not_followed(self):
+        handler = s._NoRedirect()
+        self.assertIsNone(handler.redirect_request(mock.Mock(), None, 307, 'x', {}, 'http://evil.example/'))
+
+
 if __name__ == '__main__':
     unittest.main()

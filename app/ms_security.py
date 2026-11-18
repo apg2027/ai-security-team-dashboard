@@ -67,6 +67,28 @@ NEEDS = {
     'isolate_device': 'Machine.Isolate (WindowsDefenderATP)', 'release_device': 'Machine.Isolate (WindowsDefenderATP)',
     'run_antivirus_scan': 'Machine.Scan (WindowsDefenderATP)',
 }
+# Microsoft refuses with 403 both for a missing permission and for a tenant without the product's licence. These
+# are its licence wordings (Graph security: "Account is not provisioned"; Defender for Endpoint: "No active license
+# found"; Entra sign-in logs: "... doesn't have premium license"), so the error can name the licence instead.
+LICENCE_REFUSAL = re.compile(r'not provisioned|no active licen[cs]e|premium licen[cs]e|licen[cs]e (?:is )?required', re.I)
+LICENCES = {
+    'defender_xdr': 'a Microsoft Defender XDR licence (for example Microsoft 365 E5, or a Defender for Office 365 or '
+                    'Defender for Endpoint plan), then security.microsoft.com opened once so the service is set up',
+    'entra_premium': 'Microsoft Entra ID P1 or P2, which sign-in and audit logs require',
+    'endpoint': 'a Microsoft Defender for Endpoint licence (Plan 1 or 2, or Microsoft 365 E5)',
+}
+LICENCE_FOR = {
+    **dict.fromkeys(('list_incidents', 'get_incident', 'list_alerts', 'get_alert', 'run_hunting_query',
+                     'update_incident', 'update_alert'), 'defender_xdr'),
+    **dict.fromkeys(('list_sign_ins', 'list_directory_audits'), 'entra_premium'),
+}
+
+
+def licence_needed(api, name):
+    """The licence a tool's Microsoft service needs, for an error that says the tenant lacks one."""
+    if api == 'defender':
+        return LICENCES['endpoint']
+    return LICENCES.get(LICENCE_FOR.get(name), 'the licence for this Microsoft service')
 ALWAYS_REVIEW = frozenset({'isolate_device'})  # cuts a device off the network: never runs without the owner
 
 
@@ -248,7 +270,11 @@ def _request(row, api, method, path, name, body=None, query=None, timeout=60):
         if message:
             text += ': ' + str(message)[:400]
         if error.code in (401, 403):
-            text += f'. The app may be missing {NEEDS.get(name, "a permission")}, or admin consent.'
+            if LICENCE_REFUSAL.search(str(message or '')):
+                text += ('. This is a licensing gap, not a missing permission: the tenant needs '
+                         + licence_needed(api, name) + '.')
+            else:
+                text += f'. The app may be missing {NEEDS.get(name, "a permission")}, or admin consent.'
         raise ToolFailed(text) from None
     except (OSError, ValueError):
         raise Unanswered(f'{LABEL[api]} did not answer. Check the service before trying again.') from None

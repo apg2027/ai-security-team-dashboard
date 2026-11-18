@@ -203,5 +203,46 @@ class QueueTests(unittest.TestCase):
         self.assertIn('admin role', decided['result'])
 
 
+class RefusalWordingTests(unittest.TestCase):
+    """A 403 names the missing licence when Microsoft's answer says so, and the permission otherwise."""
+
+    def refuse(self, api, name, message, code=403):
+        import io
+        import json
+        import urllib.error
+        body = io.BytesIO(json.dumps({'error': {'code': 'Forbidden', 'message': message}}).encode())
+        error = urllib.error.HTTPError('https://example.invalid', code, 'Forbidden', {}, body)
+        self.addCleanup(error.close)
+        with patch.object(ms, '_token', return_value='tok'), \
+                patch.object(ms.urllib.request, 'urlopen', side_effect=error), \
+                self.assertRaises(ms.ToolFailed) as caught:
+            ms._request({}, api, 'GET', '/x', name)
+        return str(caught.exception)
+
+    def test_defender_xdr_not_provisioned(self):
+        text = self.refuse('graph', 'list_incidents', 'Unauthorized request - Account is not provisioned.')
+        self.assertIn('licensing gap, not a missing permission', text)
+        self.assertIn('Microsoft Defender XDR', text)
+        self.assertNotIn('SecurityIncident.Read.All', text)
+
+    def test_endpoint_without_licence(self):
+        text = self.refuse('defender', 'list_devices', 'Unauthorized request - No active license found')
+        self.assertIn('Defender for Endpoint licence', text)
+        self.assertNotIn('Machine.Read.All', text)
+
+    def test_sign_in_logs_need_entra_premium(self):
+        text = self.refuse('graph', 'list_sign_ins', "Tenant is not a B2C tenant and doesn't have premium license")
+        self.assertIn('Entra ID P1 or P2', text)
+
+    def test_unknown_tool_with_a_licence_refusal_still_says_licence(self):
+        text = self.refuse('graph', 'get_user', 'Account is not provisioned.')
+        self.assertIn('the licence for this Microsoft service', text)
+
+    def test_a_real_permission_refusal_still_names_the_permission(self):
+        text = self.refuse('graph', 'list_alerts', 'Insufficient privileges to complete the operation.')
+        self.assertIn('SecurityAlert.Read.All, or admin consent', text)
+        self.assertNotIn('licen', text)
+
+
 if __name__ == '__main__':
     unittest.main()
