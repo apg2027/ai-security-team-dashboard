@@ -75,7 +75,7 @@
       </article>`).join("");
     rail.innerHTML = `<span class="pf-count" aria-live="polite"></span>` + list.map((c, i) => `
       <button type="button" class="pf-dot" data-pf-go="${esc(c.key)}" style="--agent:${accentOf(i)}" aria-label="${esc(c.name)}">
-        <img src="${esc(portrait(c.key))}" alt="" loading="lazy"><span class="pf-dot-name">${esc(c.name)}</span>
+        ${typeof FACE === "function" ? FACE(c.key) : ""}<span class="pf-dot-name">${esc(c.name)}</span>
       </button>`).join("");
     feed.querySelectorAll(".pf-page").forEach((p) => observer.observe(p));
   }

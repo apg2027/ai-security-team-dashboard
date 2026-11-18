@@ -4,7 +4,7 @@
   "local_engine": "piper",
   "speed": 1.0,
   "auto_greet": false,
-  "always_listen": false,
+  "always_listen": true,
   "input_mode": "browser",
   "interaction_mode": "hands_free",
   "cast": {

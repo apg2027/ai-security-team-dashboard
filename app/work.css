@@ -630,13 +630,17 @@ html[data-resolved-mode="light"] .wk-form-msg { color: #B42318; }
 .wk-prio-cell { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; color: var(--fg-2); }
 .wk-table-title { font: 500 13.5px/1.4 var(--font-ui); color: var(--fg); }
 
-/* Portraits on the board: small rounded squares, like the team panel on Home. */
-img.wk-avatar { width: 24px; height: 24px; border-radius: 7px; object-fit: cover; box-shadow: none; background: color-mix(in srgb, var(--agent-tint) 16%, transparent); transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
-.wk-card:hover img.wk-avatar { transform: scale(1.15) rotate(-3deg); }
-.wk-chip img.wk-avatar { width: 20px; height: 20px; border-radius: 6px; }
-.wk-agent-md img.wk-avatar { width: 30px; height: 30px; border-radius: 9px; }
-.wk-mission .wk-avatars img.wk-avatar + img.wk-avatar { margin-left: -8px; box-shadow: 0 0 0 2px var(--surface); }
-@media (prefers-reduced-motion: reduce) { img.wk-avatar { transition: none; } }
+/* Portraits on the board: small rounded squares cropped to the head, like the team panel on
+   Home. The frame is a span (work.js avatar()); .face-crop in home.css zooms the picture inside it. */
+.wk-avatar.face-crop { display: inline-block; width: 26px; height: 26px; border-radius: 7px; overflow: hidden; box-shadow: none; background: color-mix(in srgb, var(--agent-tint) 16%, transparent); transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.wk-avatar.face-crop > img { width: 100%; height: 100%; border-radius: 0; }
+.wk-avatars > .wk-avatar.face-crop { overflow: hidden; }
+.wk-card:hover .wk-avatar.face-crop { transform: scale(1.15) rotate(-3deg); }
+.wk-chip .wk-avatar.face-crop { width: 22px; height: 22px; border-radius: 6px; }
+.wk-agent-md .wk-avatar.face-crop { width: 32px; height: 32px; border-radius: 9px; }
+.wk-pick-item .wk-avatar.face-crop { width: 32px; height: 32px; border-radius: 9px; }
+.wk-mission .wk-avatars .wk-avatar.face-crop + .wk-avatar.face-crop { margin-left: -8px; box-shadow: 0 0 0 2px var(--surface); }
+@media (prefers-reduced-motion: reduce) { .wk-avatar.face-crop { transition: none; } }
 
 /* Empty lanes really are 40px rails. An older rule (#work-columns > .wk-lane:not(:has(...))) was
    more specific and kept them at 116px, which pushed the Done lane off the right edge. */

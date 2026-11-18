@@ -5,3 +5,16 @@ PyYAML==6.0.3
 # Versions match Hermes' uv.lock; tornado is the [webhooks] extra, listed because installs use --no-deps.
 python-telegram-bot==22.8
 tornado==6.5.8
+# Slack (Socket Mode) for the app's gateway, for the same reason. Versions match Hermes' [slack] extra;
+# aiohttp already comes from uv.lock.
+slack-bolt==1.30.0
+slack-sdk==3.44.1
+# Microsoft Teams (Bot Framework) for the app's gateway. Versions match Hermes' [teams] extra in uv.lock;
+# its dependencies are listed too because installs use --no-deps.
+microsoft-teams-apps==2.0.13.4
+microsoft-teams-api==2.0.16
+microsoft-teams-cards==2.0.16
+microsoft-teams-common==2.0.16
+dependency-injector==4.49.1
+msal==1.38.0
+pydantic-settings==2.15.0
