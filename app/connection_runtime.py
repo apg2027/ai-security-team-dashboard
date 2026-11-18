@@ -5,6 +5,7 @@ import packaged_env  # noqa: F401  (Hermes filters this process's environment; s
 import json
 import connections
 import connection_tasks
+import agent_post
 
 profile=sys.argv[1] if len(sys.argv)>1 else ''
 
@@ -17,9 +18,12 @@ def permitted():
             and (key not in connections.MULTI_ACCOUNT or visible(key) or not connections.linked_accounts(key))]
 
 def tools():
+    try:own=agent_post.tool(profile)
+    except Exception:own=None
     providers=permitted()
-    if not providers:return []
+    if not providers:return [own] if own else []
     common={'provider':{'type':'string','enum':providers}}
+    as_owner=(' Slack and Microsoft Teams messages sent this way appear from the owner, not from you: to post as yourself, use scylax_post_as_agent.' if own and {'slack','microsoft_teams'}&set(providers) else '')
     labels=sorted({a['label'] for p in providers if p in connections.MULTI_ACCOUNT and len(connections.linked_accounts(p))>1 for a in visible(p)})
     if labels:common['account']={'type':'string','description':'Gmail and Calendar only: which account to use ('+', '.join(labels)+'). Reads default to the first; changes must name one.'}
     def tool(name,description,props,required):
@@ -30,10 +34,11 @@ def tools():
       tool('scylax_connection_search','Discover available service actions for an assigned connection.',{'query':{'type':'string','maxLength':1000}},['query']),
       tool('scylax_connection_schema','Inspect an action input schema before preparing an action.',{'slug':{'type':'string'}},['slug']),
       tool('scylax_connection_execute_read','Run a discovered GET, FETCH, LIST, SEARCH, READ, FIND, RETRIEVE, QUERY or CHECK action on the assigned account. For azure_devops and microsoft_security, run actions whose search result says kind "read". To total or rank records (most frequent, how many per value), add count_by with a field name (dots for nested, e.g. operation_name): the app pages through the results and returns counts per value instead of the records. A start_time/end_time range is counted a day at a time (busy days split further), and the result lists every window counted, with records and complete, as evidence. Changes use request_action.',{'slug':{'type':'string'},'arguments':{'type':'object'},'count_by':{'type':'string','maxLength':100},'max_pages':{'type':'integer','minimum':1,'maximum':50}},['slug','arguments']),
-      tool('scylax_connection_request_action','Prepare a service action. In approval mode the owner reviews it in Integrations. Full access executes immediately. Do not resubmit an executing, uncertain or completed request.',{'slug':{'type':'string'},'arguments':{'type':'object'},'summary':{'type':'string','maxLength':500}},['slug','arguments']),
+      tool('scylax_connection_request_action','Prepare a service action. In approval mode the owner reviews it in Integrations. Full access executes immediately. Do not resubmit an executing, uncertain or completed request.'+as_owner,{'slug':{'type':'string'},'arguments':{'type':'object'},'summary':{'type':'string','maxLength':500}},['slug','arguments']),
       {'name':'scylax_connection_result_part','description':'Read the next part of a large read result (it says result_id and how many parts).','inputSchema':{'type':'object','properties':{'result_id':{'type':'string'},'part':{'type':'integer','minimum':2}},'required':['result_id','part'],'additionalProperties':False}},
       {'name':'scylax_connection_action_status','description':'Check the submitted action without repeating it.','inputSchema':{'type':'object','properties':{'id':{'type':'string'}},'required':['id'],'additionalProperties':False}},
       *connection_tasks.tools(providers),
+      *([own] if own else []),
     ]
 
 def handle(message):
@@ -56,6 +61,7 @@ def handle(message):
                 if body.get('provider')=='obsidian' and body.get('operation')=='note':
                     import hashlib
                     result['data']['version']=hashlib.sha256(result['data']['text'].encode()).hexdigest()
+            elif name=='scylax_post_as_agent':result=agent_post.post(body,profile)
             elif name in connection_tasks.HANDLERS:result=connection_tasks.HANDLERS[name](body,profile)
             elif name=='scylax_connection_search':result=connection_actions.search(body,profile)
             elif name=='scylax_connection_schema':result=connection_actions.schema(body,profile)
