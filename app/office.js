@@ -78,7 +78,8 @@
     };
     window.NX.applyAll();
     if (rebuildScene && window.__cityUnbind && window.__cityBind) {
-      window.__cityUnbind();
+      window.__city3dRebuilding = true;                      // a rebuild, not leaving the page
+      try { window.__cityUnbind(); } finally { window.__city3dRebuilding = false; }
       requestAnimationFrame(() => window.__cityBind());
     }
   }
@@ -250,7 +251,16 @@
       }
       cardState = key;
       const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-      feedCard.innerHTML = `<small>Live transfers</small>` + (rows.length ? rows.map(h => `<div class="city-handoff"><i>${esc(h.from)}</i>`
+      // The badge is the sender's face, cropped to the head like the dossier avatar; without a
+      // portrait, its initial. The raw profile key ("default" for Atlas) never reaches the screen.
+      const badge = code => {
+        const seat = seatOf(code), pic = seat && NX.avatar(seat);
+        const art = pic ? pic.thumb : seat && seat.portrait ? new URL(`assets/thumbs/${seat.portrait}.webp`, document.baseURI).href : '';
+        if (!art) return `<i aria-hidden="true">${esc(String(shortOf(code)).slice(0, 1).toUpperCase())}</i>`;
+        const head = art.startsWith('data:') ? 'center/cover' : /agents\/default\.|avatar-default/.test(art) ? '50% 11%/225%' : '50% 12%/170%';
+        return `<i class="has-face" aria-hidden="true" style="background:${head} no-repeat url('${esc(art)}')"></i>`;
+      };
+      feedCard.innerHTML = `<small>Live transfers</small>` + (rows.length ? rows.map(h => `<div class="city-handoff">${badge(h.from)}`
         + `<div><b>${esc(shortOf(h.from))} → ${esc(shortOf(h.to))}</b><span>${esc(h.title || 'Board task')}</span></div>`
         + `<em>${h.open ? (h.status === 'running' ? 'In transit' : 'Queued') : esc(NX.ago(h.at))}</em></div>`).join('')
         : `<div class="city-handoff"><i>↔</i><div><b>${S.offline ? 'Live data unavailable' : 'No handoffs right now'}</b>`
@@ -595,11 +605,15 @@
         window.__olvCityDrop.push(() => {
           document.removeEventListener('fullscreenchange', syncFullscreen);
           document.removeEventListener('keydown', exitOnEscape);
+          fullscreenButton.remove();
+          // A rebuild (new handoffs, a crew change) builds the room again inside the same shell: the
+          // owner is still looking at it, so stay fullscreen and keep Watch panels where they are.
+          if (window.__city3dRebuilding) return;
           closeExpanded();
           movePanels(document.body);
           if (document.fullscreenElement === office) document.exitFullscreen().catch(() => {});
-          fullscreenButton.remove();
         });
+        syncFullscreen();   // a rebuilt toolbar starts out saying "Exit fullscreen" when it should
       }
     }
     const resetButton = document.querySelector('[data-city3d="reset"]');
@@ -3117,13 +3131,18 @@
   // design's own global `renderPage`. Here that only ever means: tear the city down and build it again.
   window.renderPage = page => {
     if (page !== 'city3d') return;
-    city3dCleanup();
-    city3dCleanup = () => {};
-    const host = document.querySelector('#city3d-stage');
-    if (!host) return;
-    host.replaceChildren();                                  // drop the old canvas, pins and cards
-    document.querySelectorAll('.city3d-footer').forEach(f => { f.hidden = false; });
-    initCity3D();
+    window.__city3dRebuilding = true;                        // keeps fullscreen through the teardown
+    try {
+      city3dCleanup();
+      city3dCleanup = () => {};
+      const host = document.querySelector('#city3d-stage');
+      if (!host) return;
+      host.replaceChildren();                                // drop the old canvas, pins and cards
+      document.querySelectorAll('.city3d-footer').forEach(f => { f.hidden = false; });
+      return initCity3D();
+    } finally {
+      window.__city3dRebuilding = false;
+    }
   };
 
   // Called by app.js when #city is rendered. The roster has to be in hand before the scene is built,
