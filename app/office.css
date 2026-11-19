@@ -563,3 +563,18 @@ html[data-theme-preset="ember"] .dos-figs>div,html[data-theme-preset="ember-dark
 .city3d-shell .city-dossier.is-expanded > p {
   display: block; -webkit-line-clamp: unset; max-height: 220px; overflow-y: auto; scrollbar-width: thin; cursor: zoom-out;
 }
+
+/* Draggable Office cards (office.js dock()): grab by the header, double-click it to reset. */
+@media (min-width: 801px) {
+  .city3d-shell .city-live-feed .ho-head,
+  .city3d-shell .city-dossier-head { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .city3d-shell .city-live-feed .ho-head::before,
+  .city3d-shell .city-dossier-head::before {
+    content: ""; position: absolute; top: 6px; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 3px;
+    background: color-mix(in srgb, var(--cp-ink, var(--foreground)) 22%, transparent); opacity: 0; transition: opacity .15s;
+  }
+  .city3d-shell :is(.city-live-feed, .city-dossier):hover :is(.ho-head, .city-dossier-head)::before { opacity: 1; }
+  .city3d-shell :is(.city-live-feed, .city-dossier).is-placed { right: auto; bottom: auto; }
+  .city3d-shell :is(.city-live-feed, .city-dossier).is-dragging { cursor: grabbing; box-shadow: 0 30px 70px rgb(0 0 0 / .45); opacity: .97; transition: none; }
+  .city3d-shell :is(.city-live-feed, .city-dossier).is-dragging :is(.ho-head, .city-dossier-head) { cursor: grabbing; }
+}

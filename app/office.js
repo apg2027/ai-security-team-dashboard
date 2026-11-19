@@ -233,6 +233,52 @@
       + '<div class="city-dossier-grid"><div><small>Sessions</small><b></b></div><div><small>Tokens</small><b></b></div>'
       + '<div><small>Reply</small><b></b></div></div>';
     host.append(feedCard, dossier);
+    /* The two cards can be dragged by their header and stay where they are dropped (saved as a
+       fraction of the stage, so a resize keeps them in proportion and inside). Double-click a
+       header to send the card back to its corner. Pointer events stop at the card, so dragging
+       one never turns the camera. Desktop widths only: under 800px the cards are laid out by CSS. */
+    const dock = (card, key, handleSel) => {
+      const store = 'city3d-card-' + key;
+      const place = () => {
+        let pos = null;
+        try { pos = JSON.parse(localStorage.getItem(store) || 'null'); } catch {}
+        if (!pos || innerWidth <= 800) { card.classList.remove('is-placed'); card.style.left = card.style.top = ''; return; }
+        const W = host.clientWidth, H = host.clientHeight, w = card.offsetWidth, h = card.offsetHeight;
+        card.classList.add('is-placed');
+        card.style.left = Math.round(Math.max(8, Math.min(W - w - 8, pos.x * W))) + 'px';
+        card.style.top = Math.round(Math.max(8, Math.min(H - h - 8, pos.y * H))) + 'px';
+      };
+      card.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        const handle = e.target.closest(handleSel);
+        if (!handle || e.button !== 0 || innerWidth <= 800 || e.target.closest('button, a, summary, input')) return;
+        e.preventDefault();
+        const box = host.getBoundingClientRect(), start = card.getBoundingClientRect();
+        const dx = e.clientX - start.left, dy = e.clientY - start.top;
+        card.classList.add('is-placed', 'is-dragging');
+        const move = ev => {
+          const x = Math.max(8, Math.min(box.width - start.width - 8, ev.clientX - box.left - dx));
+          const y = Math.max(8, Math.min(box.height - start.height - 8, ev.clientY - box.top - dy));
+          card.style.left = Math.round(x) + 'px'; card.style.top = Math.round(y) + 'px';
+        };
+        const up = () => {
+          removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+          card.classList.remove('is-dragging');
+          try { localStorage.setItem(store, JSON.stringify({ x: card.offsetLeft / host.clientWidth, y: card.offsetTop / host.clientHeight })); } catch {}
+        };
+        // On the window, not the handle: the feed repaints its header when data arrives, mid-drag or not.
+        addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+      });
+      card.addEventListener('dblclick', e => {
+        if (!e.target.closest(handleSel)) return;
+        try { localStorage.removeItem(store); } catch {}
+        place();
+      });
+      new ResizeObserver(place).observe(host);
+      requestAnimationFrame(place);
+    };
+    dock(feedCard, 'feed', '.ho-head, .city-live-feed > small');
+    dock(dossier, 'dossier', '.city-dossier-head');
     // A task brief can run to hundreds of words: the card shows the first lines and expands on click.
     dossier.addEventListener('click', e => {
       const para = e.target.closest('.city-dossier > p');
