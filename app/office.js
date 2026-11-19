@@ -233,6 +233,57 @@
       + '<div class="city-dossier-grid"><div><small>Sessions</small><b></b></div><div><small>Tokens</small><b></b></div>'
       + '<div><small>Reply</small><b></b></div></div>';
     host.append(feedCard, dossier);
+    /* The two cards can be dragged by their header and stay where they are dropped (saved as a
+       fraction of the stage, so a resize keeps them in proportion and inside). Double-click a
+       header to send the card back to its corner. Pointer events stop at the card, so dragging
+       one never turns the camera. Desktop widths only: under 800px the cards are laid out by CSS. */
+    const dock = (card, key, handleSel) => {
+      const store = 'city3d-card-' + key;
+      const place = () => {
+        let pos = null;
+        try { pos = JSON.parse(localStorage.getItem(store) || 'null'); } catch {}
+        if (!pos || innerWidth <= 800) { card.classList.remove('is-placed'); card.style.left = card.style.top = ''; return; }
+        const W = host.clientWidth, H = host.clientHeight, w = card.offsetWidth, h = card.offsetHeight;
+        card.classList.add('is-placed');
+        card.style.left = Math.round(Math.max(8, Math.min(W - w - 8, pos.x * W))) + 'px';
+        card.style.top = Math.round(Math.max(8, Math.min(H - h - 8, pos.y * H))) + 'px';
+      };
+      card.addEventListener('pointerdown', e => {
+        e.stopPropagation();
+        const handle = e.target.closest(handleSel);
+        if (!handle || e.button !== 0 || innerWidth <= 800 || e.target.closest('button, a, summary, input')) return;
+        e.preventDefault();
+        const box = host.getBoundingClientRect(), start = card.getBoundingClientRect();
+        const dx = e.clientX - start.left, dy = e.clientY - start.top;
+        card.classList.add('is-placed', 'is-dragging');
+        const move = ev => {
+          const x = Math.max(8, Math.min(box.width - start.width - 8, ev.clientX - box.left - dx));
+          const y = Math.max(8, Math.min(box.height - start.height - 8, ev.clientY - box.top - dy));
+          card.style.left = Math.round(x) + 'px'; card.style.top = Math.round(y) + 'px';
+        };
+        const up = () => {
+          removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+          card.classList.remove('is-dragging');
+          try { localStorage.setItem(store, JSON.stringify({ x: card.offsetLeft / host.clientWidth, y: card.offsetTop / host.clientHeight })); } catch {}
+        };
+        // On the window, not the handle: the feed repaints its header when data arrives, mid-drag or not.
+        addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+      });
+      card.addEventListener('dblclick', e => {
+        if (!e.target.closest(handleSel)) return;
+        try { localStorage.removeItem(store); } catch {}
+        place();
+      });
+      new ResizeObserver(place).observe(host);
+      requestAnimationFrame(place);
+    };
+    dock(feedCard, 'feed', '.ho-head, .city-live-feed > small');
+    dock(dossier, 'dossier', '.city-dossier-head');
+    // A task brief can run to hundreds of words: the card shows the first lines and expands on click.
+    dossier.addEventListener('click', e => {
+      const para = e.target.closest('.city-dossier > p');
+      if (para && para.scrollHeight > para.clientHeight + 2 || para && dossier.classList.contains('is-expanded')) dossier.classList.toggle('is-expanded');
+    });
     let cardState = '', cardFor;
     const paintCards = () => {
       const f = fleet();
@@ -248,6 +299,7 @@
       if (chosen && chosen.id !== cardFor) {
         if (cardFor !== undefined) { dossier.classList.remove('is-fresh'); void dossier.offsetWidth; dossier.classList.add('is-fresh'); }
         cardFor = chosen.id;
+        dossier.classList.remove('is-expanded');   // a new agent starts with the brief folded
       }
       cardState = key;
       const esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -260,10 +312,30 @@
         const head = art.startsWith('data:') ? 'center/cover' : /agents\/default\.|avatar-default/.test(art) ? '50% 11%/225%' : '50% 12%/170%';
         return `<i class="has-face" aria-hidden="true" style="background:${head} no-repeat url('${esc(art)}')"></i>`;
       };
-      feedCard.innerHTML = `<small>Live transfers</small>` + (rows.length ? rows.map(h => `<div class="city-handoff">${badge(h.from)}`
-        + `<div><b>${esc(shortOf(h.from))} → ${esc(shortOf(h.to))}</b><span>${esc(h.title || 'Board task')}</span></div>`
-        + `<em>${h.open ? (h.status === 'running' ? 'In transit' : 'Queued') : esc(NX.ago(h.at))}</em></div>`).join('')
-        : `<div class="city-handoff"><i>↔</i><div><b>${S.offline ? 'Live data unavailable' : 'No handoffs right now'}</b>`
+      /* One compact row per handoff: both faces, who to whom, the brief's first sentence and a
+         status pill. The full brief opens in place (a <details>), and an opened row stays open when
+         the feed repaints. Briefs run to hundreds of words, so they are never shown whole by default. */
+      const lead = text => {
+        const t = String(text || 'Board task').replace(/\s+/g, ' ').trim();
+        const cut = t.search(/[.!?](\s|$)/);
+        const first = cut > 0 ? t.slice(0, cut) : t;
+        return first.length > 96 ? first.slice(0, 93).replace(/\s+\S*$/, '') + '…' : first;
+      };
+      const rowId = h => [h.from, h.to, h.at || '', h.status || ''].join('|');
+      const keepOpen = new Set([...feedCard.querySelectorAll('details[open]')].map(d => d.dataset.id));
+      const pill = h => h.open
+        ? (h.status === 'running' ? '<em class="ho-pill is-moving"><i></i>In transit</em>' : '<em class="ho-pill is-queued">Queued</em>')
+        : `<em class="ho-pill is-done">${esc(NX.ago(h.at))}</em>`;
+      feedCard.innerHTML = `<header class="ho-head"><small>Live transfers</small>${rows.length ? `<span class="ho-count">${rows.length}</span>` : ''}</header>`
+        + (rows.length ? '<div class="ho-list">' + rows.map(h => {
+            const full = String(h.title || 'Board task').replace(/\s+/g, ' ').trim(), short = lead(full);
+            const more = full.length > short.length + 2;
+            return `<details class="city-handoff ho-row${more ? '' : ' is-short'}" data-id="${esc(rowId(h))}"${keepOpen.has(rowId(h)) ? ' open' : ''}>`
+              + `<summary><span class="ho-faces">${badge(h.from)}<span class="ho-arrow" aria-hidden="true">→</span>${badge(h.to)}</span>`
+              + `<span class="ho-text"><b>${esc(shortOf(h.from))} → ${esc(shortOf(h.to))}</b><span>${esc(short)}</span></span>${pill(h)}</summary>`
+              + (more ? `<p class="ho-brief">${esc(full)}</p>` : '') + '</details>';
+          }).join('') + '</div>'
+        : `<div class="city-handoff ho-empty"><i>↔</i><div><b>${S.offline ? 'Live data unavailable' : 'No handoffs right now'}</b>`
           + `<span>Couriers set off when one agent passes work to another</span></div><em></em></div>`);
       if (!chosen || !seat) { $('h3', dossier).textContent = 'No agents yet'; $('p', dossier).textContent = 'Deploy an agent to give them a desk in your office.'; return; }
       $('small', dossier).textContent = `${chosen.role || seat.name} · ${S.offline ? 'Offline' : seat.status_label}`;

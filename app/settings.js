@@ -21,6 +21,13 @@
   /* Scylax Enterprise (dark and light) is the default: neutral surfaces and one blue accent.
      --hud-amber carries the same blue so the old cyan-plus-gold pairing collapses to one accent. */
   var THEMES = [
+    /* Webnisa family (from website-automation): charcoal-style grounds, one orange accent, Geist type.
+       webnisa.css adds the rest of the look for any preset whose id starts with "wn-". */
+    { id:"wn-original", label:"Original", note:"Charcoal · original palette", hud:"#FF4F2E", glow:"#FF7A5C", amber:"#FF4F2E", bg:"#0F1012", fg:"#F1F1EE", dim:"#9A9CA1", mode:"dark" },
+    { id:"wn-midnight", label:"Midnight", note:"Deep navy · cool silver", hud:"#FF4F2E", glow:"#FF7A5C", amber:"#FF4F2E", bg:"#0C121C", fg:"#E9F0F8", dim:"#9BAFC5", mode:"dark" },
+    { id:"wn-aurora", label:"Aurora Glass", note:"Frosted navy · blue & violet", hud:"#FF4F2E", glow:"#FF7A5C", amber:"#FF4F2E", bg:"#0B1426", fg:"#F4F8FF", dim:"#BDCBE0", mode:"dark" },
+    { id:"wn-clear", label:"Clear Glass", note:"Transparent · light through glass", hud:"#FF4F2E", glow:"#FF7A5C", amber:"#FF4F2E", bg:"#11151D", fg:"#F8F9FC", dim:"#D0D2DC", mode:"dark" },
+    { id:"wn-nexora", label:"NEXORA", note:"Warm cream · orange", hud:"#E5431F", glow:"#FF6A45", amber:"#E5431F", bg:"#F1EBE1", fg:"#221E1B", dim:"#6A625A", mode:"light" },
     { id:"scylax-enterprise", label:"Scylax Dark", note:"Neutral · one blue accent", hud:"#5C9DFF", glow:"#8DB8FF", amber:"#5C9DFF", bg:"#0B0D12", fg:"#E8EBF1", dim:"#A7B0BF", mode:"dark" },
     { id:"scylax-enterprise-light", label:"Scylax Light", note:"White · slate · one blue accent", hud:"#1E5FD0", glow:"#3B78E0", amber:"#1E5FD0", bg:"#F6F7F9", fg:"#101828", dim:"#475467", mode:"light" },
     { id:"scylax-midnight", label:"Scylax Midnight", note:"Navy · cyan · warm gold", hud:"#72D7FF", glow:"#A6ECFF", amber:"#D5B37B", bg:"#090C14", fg:"#FFFFFF", dim:"#9EB4C9", mode:"dark" },
@@ -31,10 +38,11 @@
     { id:"ember-dark", label:"Ember Dark", note:"Near black · vivid orange · cream", hud:"#FF4A0B", glow:"#FF7540", amber:"#E0A06D", bg:"#100F0D", fg:"#F1EDE4", dim:"#B7AEA2", mode:"dark" }
   ];
   var SIZES = [90, 100, 110, 120];
-  var DEFAULT = { accent: "cyan", size: 100, mode: "dark", theme:"scylax-enterprise", immersive: false };
-  /* Version 2 moved the default from Scylax Midnight to Scylax Dark. A device still on the old
-     default is moved once; anyone who picks Midnight again after that keeps it. */
-  var APPEARANCE_VERSION = 2;
+  var DEFAULT = { accent: "cyan", size: 100, mode: "dark", theme:"wn-original", immersive: false };
+  /* Version 3 moved the default to the webnisa Original theme. A device still on an old default
+     (Scylax Dark or Scylax Midnight) is moved once; anyone who picks one again after that keeps it. */
+  var APPEARANCE_VERSION = 3;
+  var OLD_DEFAULTS = ["scylax-enterprise", "scylax-midnight"];
   var MODES = [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: "System" }];
 
   function $(id) { return document.getElementById(id); }
@@ -42,7 +50,7 @@
   function load() {
     try {
       var a = JSON.parse(localStorage.getItem(KEY) || "{}");
-      if (a.v !== APPEARANCE_VERSION && (!a.theme || a.theme === "scylax-midnight")) a.theme = DEFAULT.theme;
+      if (a.v !== APPEARANCE_VERSION && (!a.theme || OLD_DEFAULTS.indexOf(a.theme) >= 0)) { a.theme = DEFAULT.theme; a.mode = "dark"; }
       return { immersive: a.immersive === true, accent: a.accent || DEFAULT.accent, size: SIZES.indexOf(a.size) >= 0 ? a.size : DEFAULT.size,
         mode: MODES.some(function (m) { return m.id === a.mode; }) ? a.mode : DEFAULT.mode,
         theme: THEMES.some(function (t) { return t.id === a.theme; }) ? a.theme : DEFAULT.theme };
@@ -218,10 +226,33 @@
   function renderAppearance() {
     var a = load();
     var themes = $("set-themes");
-    if (themes) themes.innerHTML = THEMES.map(function (t) {
-      var on = t.id === a.theme;
-      return '<button type="button" class="set-theme-card' + (on ? " on" : "") + '" role="radio" aria-checked="' + on + '" data-theme-choice="' + t.id + '" style="--theme-bg:' + t.bg + ';--theme-fg:' + t.fg + ';--theme-accent:' + t.hud + ';--theme-glow:' + t.glow + '"><span class="set-theme-preview"><i></i><i></i><i></i></span><span class="set-theme-name">' + t.label + '</span><span class="set-theme-note">' + t.note + '</span></button>';
-    }).join("");
+    if (themes) {
+      /* Webnisa themes first, as big cards with a mini preview (like webnisa's own Settings);
+         the older themes stay one click away under "More themes". */
+      var card = function (t, big) {
+        var on = t.id === a.theme;
+        var style = 'style="--theme-bg:' + t.bg + ';--theme-fg:' + t.fg + ';--theme-accent:' + t.hud + ';--theme-glow:' + t.glow + '"';
+        if (!big) return '<button type="button" class="set-theme-card' + (on ? " on" : "") + '" role="radio" aria-checked="' + on + '" data-theme-choice="' + t.id + '" ' + style + '><span class="set-theme-preview"><i></i><i></i><i></i></span><span class="set-theme-name">' + t.label + '</span><span class="set-theme-note">' + t.note + '</span></button>';
+        return '<button type="button" class="wn-theme-card' + (on ? " on" : "") + '" role="radio" aria-checked="' + on + '" data-theme-choice="' + t.id + '" data-wn-theme="' + t.id + '" ' + style + '>' +
+          '<span class="wn-theme-mini" aria-hidden="true"><i class="d"></i><i class="n"></i><b><i class="l1"></i><i class="l2"></i><i class="btn"></i></b></span>' +
+          '<span class="wn-theme-copy"><strong>' + t.label + '</strong><small>' + t.note + '</small></span>' +
+          '<span class="wn-theme-check" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg></span></button>';
+      };
+      var wn = THEMES.filter(function (t) { return t.id.indexOf("wn-") === 0; });
+      var rest = THEMES.filter(function (t) { return t.id.indexOf("wn-") !== 0; });
+      var restOn = rest.some(function (t) { return t.id === a.theme; });
+      themes.innerHTML = '<div class="wn-theme-grid">' + wn.map(function (t) { return card(t, true); }).join("") + '</div>' +
+        '<p class="wn-theme-hint">Your choice is kept in this browser.</p>' +
+        '<details class="set-more-themes"' + (restOn ? " open" : "") + '><summary>More themes (' + rest.length + ')</summary><div class="set-themes-classic">' +
+        rest.map(function (t) { return card(t, false); }).join("") + '</div></details>';
+    }
+    /* Webnisa puts Dark / Light on the right of the Appearance heading: move the mode picker there once. */
+    var modeField = $("set-modes"), head = document.querySelector('[data-set-panel="appearance"] .set-panel-head');
+    if (modeField && head && modeField.parentElement !== head) {
+      var oldField = modeField.closest(".set-field");
+      head.appendChild(modeField);
+      if (oldField) oldField.hidden = true;
+    }
     var modes = $("set-modes");
     if (modes) modes.innerHTML = MODES.map(function (m) {
       var on = m.id === a.mode;
