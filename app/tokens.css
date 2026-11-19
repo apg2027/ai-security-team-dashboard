@@ -426,3 +426,77 @@ html[data-resolved-mode="light"][data-theme-preset="wn-nexora"] .home-page {
   --home-card-bg: #FBF8F3; --home-card-line: rgb(34 30 27 / .10);
   background: transparent;
 }
+
+/* ---------- Webnisa: Agent Office palette ----------
+   office.css builds every Office surface by mixing the background with --hud. That works when
+   --hud is a cool accent beside a separate gold, but the webnisa themes put the same orange in
+   --hud and --hud-amber, so the whole building was dyed red and all five themes looked alike.
+   Here surfaces mix with a neutral tint chosen per theme, lights use a per-theme glow, orange is
+   kept for accents (pins, labels) and "working" gets its own green. office.js rebuilds the scene
+   on every theme change, so these are picked up straight away. */
+html[data-theme-preset^="wn-"] .agent-city {
+  --oc-tint: #9A9CA1; --oc-glow: #FFB27A; --oc-work: #3CCB8B;
+  --font-sans: var(--font-ui);
+  --accent-2: var(--oc-glow);
+  --accent-text: var(--hud-glow);
+  --ink-elevated: color-mix(in oklab, var(--background) 86%, var(--oc-tint) 14%);
+  --ink-foreground: color-mix(in oklab, var(--background) 38%, var(--foreground) 62%);
+  --secondary: color-mix(in oklab, var(--background) 82%, var(--oc-tint) 18%);
+  --secondary-foreground: color-mix(in oklab, var(--background) 44%, var(--oc-tint) 56%);
+  --city-campus: color-mix(in oklab, var(--background) 92%, var(--oc-tint) 8%);
+  --city-chrome: color-mix(in oklab, var(--background) 86%, var(--oc-tint) 14%);
+  --city-chrome-border: color-mix(in srgb, var(--oc-tint) 22%, transparent);
+  --city-btn: color-mix(in oklab, var(--background) 84%, var(--oc-tint) 16%);
+  --city-btn-border: color-mix(in srgb, var(--oc-tint) 26%, transparent);
+  --city-pin: color-mix(in oklab, var(--background) 86%, var(--oc-tint) 14%);
+  --city-pin-border: color-mix(in srgb, var(--hud) 55%, transparent);
+  --city-divider: color-mix(in srgb, var(--oc-tint) 18%, transparent);
+  --city-footer-value: var(--oc-glow);
+  --city-badge: color-mix(in oklab, var(--background) 74%, var(--oc-tint) 26%);
+  --city-badge-border: color-mix(in srgb, var(--oc-tint) 30%, transparent);
+  --city-badge-ink: var(--foreground);
+  --city-card: color-mix(in srgb, color-mix(in oklab, var(--background) 92%, var(--oc-tint) 8%) 94%, transparent);
+  --city-card-rule: color-mix(in srgb, var(--oc-tint) 22%, transparent);
+  --city-tile: color-mix(in srgb, var(--oc-tint) 9%, transparent);
+  --city-feed: color-mix(in srgb, color-mix(in oklab, var(--background) 92%, var(--oc-tint) 8%) 94%, transparent);
+  --city-feed-rule: color-mix(in srgb, var(--oc-tint) 20%, transparent);
+  --city-feed-em: var(--hud);
+  --city-work: var(--oc-work);
+  --city-pop-glow: color-mix(in srgb, var(--oc-tint) 26%, transparent);
+  --cp-line: color-mix(in srgb, var(--oc-tint) 22%, transparent);
+  --cp-panel: color-mix(in oklab, var(--background) 86%, var(--oc-tint) 14%);
+  --city3d-sky: color-mix(in oklab, var(--background) 88%, var(--oc-tint) 12%);
+  --city3d-sun: var(--oc-glow);
+  --city3d-ground: color-mix(in oklab, var(--background) 84%, var(--oc-tint) 16%);
+  --city3d-building: color-mix(in oklab, var(--background) 74%, var(--oc-tint) 26%);
+  --city3d-roof: color-mix(in oklab, var(--background) 78%, var(--oc-tint) 22%);
+  --city3d-glass: color-mix(in oklab, var(--background) 58%, var(--oc-tint) 42%);
+  --city3d-land: color-mix(in oklab, var(--background) 74%, var(--oc-tint) 26%);
+  --city3d-water: color-mix(in oklab, var(--background) 62%, var(--oc-tint) 38%);
+  --city3d-tree: color-mix(in oklab, var(--background) 55%, #6FA58C 45%);
+  --city3d-trim: color-mix(in oklab, var(--background) 34%, var(--oc-tint) 66%);
+  --city3d-park: color-mix(in oklab, var(--background) 66%, #6FA58C 34%);
+  --city3d-path: color-mix(in oklab, var(--background) 50%, var(--oc-tint) 50%);
+  --city3d-lit: var(--oc-glow);
+  --city3d-lit-glow: var(--oc-glow);
+  --city3d-window: var(--oc-glow);
+  --city3d-window-glow: color-mix(in oklab, var(--oc-glow) 60%, #fff 40%);
+  --city3d-work: var(--oc-work);
+  --city3d-accent: var(--hud);
+  --city3d-amber: var(--oc-glow);
+}
+html[data-theme-preset="wn-midnight"] .agent-city { --oc-tint: #7FA3C9; --oc-glow: #9EC9FF; --oc-work: #4FD6B0; }
+html[data-theme-preset="wn-aurora"] .agent-city { --oc-tint: #8C86FF; --oc-glow: #B9A8FF; --oc-work: #78DFC1; }
+html[data-theme-preset="wn-clear"] .agent-city { --oc-tint: #CFE0F5; --oc-glow: #E8F3FF; --oc-work: #99E8CC; }
+/* NEXORA is light: office.css swaps in a cool blue-grey light palette, so give it warm cream instead */
+html[data-resolved-mode="light"][data-theme-preset="wn-nexora"] .agent-city {
+  --light-accent: #E5431F;
+  --cp-bg: #EDE5D8; --city-tile: #F3ECE1; --city-work: #1F9D55;
+  --city3d-sky: #EADFCF; --city3d-sun: #FBE6C8; --city3d-fill: #D8C9B4; --city3d-bounce: #BBA88F;
+  --city3d-ground: #DCCFBC; --city3d-building: #CFC0AA; --city3d-roof: #A8957C; --city3d-glass: #C3B7A6;
+  --city3d-road: #A59684; --city3d-land: #D3C6B2; --city3d-water: #BFC6BC; --city3d-tree: #7E9A7C;
+  --city3d-trim: #8A7966; --city3d-park: #BFC7AE; --city3d-path: #D8C8B0; --city3d-pebble: #8C7B68;
+  --city3d-lit: #F0B27A; --city3d-lit-glow: #F7C997; --city3d-window: #F2CFA0; --city3d-window-glow: #FBE9D2;
+  --city3d-work: #1F9D55; --city3d-accent: #E5431F; --city3d-void: #7A6A58;
+  --city3d-metal: #8E7F6E; --city3d-amber: #E8A866;
+}
