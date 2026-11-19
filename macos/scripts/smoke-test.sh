@@ -4,6 +4,7 @@
 #   2. a second copy exits without starting another backend (single instance)
 #   3. SIGTERM to the app stops the backend it started and frees the port
 # It never touches a backend it did not start.
+# build-app.sh removes the loose .app after zipping, so build with MPA_KEEP_BUILD_APP=1 before running this.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
