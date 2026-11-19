@@ -158,10 +158,21 @@ cat > "$BUILD_DIR/$ARTIFACT.manifest.json" <<JSON
   "signing": "$SIGN_MODE",
   "notarized": false,
   "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
-  "bundle": "$APP",
   "archive": "$BUILD_DIR/$ARTIFACT.zip"
 }
 JSON
-echo "==> Built: $APP"
+
+# The zip is the build's output. A loose .app left in macos/build shows up in Launchpad and Spotlight
+# as a second copy next to the installed one, and can be opened by mistake. Set MPA_KEEP_BUILD_APP=1
+# to keep it (smoke-test.sh runs it from here).
+if [[ "${MPA_KEEP_BUILD_APP:-0}" == "1" ]]; then
+  echo "==> Built: $APP (kept: MPA_KEEP_BUILD_APP=1)"
+else
+  chmod -R u+w "$APP"   # the runtime's folders are read-only once signed
+  rm -rf "$APP"
+  echo "==> Built (the loose .app was removed; install from the zip)"
+fi
 echo "    archive: $BUILD_DIR/$ARTIFACT.zip"
 echo "    manifest: $BUILD_DIR/$ARTIFACT.manifest.json"
+echo "    install: quit the app, move the installed copy to the Trash, then"
+echo "             ditto -x -k \"$BUILD_DIR/$ARTIFACT.zip\" \"\$HOME/Applications\""

@@ -20,6 +20,14 @@ Repository: [AISWFACTORY/my-personal-assistant](https://github.com/AISWFACTORY/m
 macos/scripts/build-app.sh      # Swift release build, runtime, bundle, nested signing, zip + manifest
 ```
 
+The zip in `macos/build/` is the output. The script then removes the loose `.app` from `macos/build/`, which otherwise
+shows up in Launchpad and Spotlight as a second copy. Set `MPA_KEEP_BUILD_APP=1` to keep it. To install, quit the app and move the installed copy to the Trash (unzipping over
+it merges old files into the bundle and breaks its signature), then:
+
+```bash
+ditto -x -k macos/build/My-Personal-Assistant-<version>-<build>-<commit>.zip ~/Applications
+```
+
 `macos/scripts/smoke-test.sh` was written before packaged port ranges and needs updating: packaged builds ignore
 `MPA_PORT`, so it cannot pass as written. `macos/scripts/verify_maintenance.py <binary> <scratch-dir>` exercises backup,
 restore, rollback and crash recovery on scratch folders only.
