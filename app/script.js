@@ -2052,6 +2052,12 @@ document.addEventListener("click", function (e) {
    API cost and nothing to install. Requires a secure context: an HTTPS url, or localhost.
    Cannot be tested headlessly (no microphone), so the wiring is verified by structure only. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Set once the browser's recogniser refuses service (see pttStart's onerror). From then on
+// listening records and the server transcribes, as scenario 3 does.
+let SR_REFUSED = false;
+function canServerTranscribe() {
+  return !!(VOICE_CFG.el_key_present && navigator.mediaDevices && window.MediaRecorder);
+}
 // Kept as the empty string rather than deleted: several paths still reset to "rest", and a
 // single named constant makes it obvious that rest means SHOWING NOTHING, not a hint.
 const IDLE_HINT = "";
@@ -3373,7 +3379,7 @@ function recStart() {
       const t = sttClean(raw);
       if (t) { pttSaid(t); chatLiveUser(t); }
     };
-    if (SR) {
+    if (SR && !SR_REFUSED) {
       try {
         prev = new SR();
         prev.lang = "en-GB";
@@ -3563,6 +3569,7 @@ function pttStart(keepReply, capture = null) {
   ptt.abort = false;
   vsBeginTurn(keepReply);             // wipes the previous exchange off the globe
   if (VOICE_CFG.input_mode === "studio" || VOICE_CFG.input_mode === "google") return recStart();
+  if ((!SR || SR_REFUSED) && canServerTranscribe()) return recStart();
   if (!SR) { pttState("this browser cannot listen, use comms", "bad"); return; }
   try {
     const rec = capture ? capture.rec : new SR();
@@ -3613,6 +3620,17 @@ function pttStart(keepReply, capture = null) {
       // "no-speech" and "aborted" are normal while waiting through a pause. Ending the
       // turn on those would reintroduce exactly the bug this is fixing.
       if (e.error === "no-speech" || e.error === "aborted") return;
+      // The browser's own recogniser refused, not the microphone: the desktop app's WebKit
+      // (Apple's recogniser) answers service-not-allowed, Brave answers network. Record and let
+      // the server transcribe instead, for this turn and every later one on this page.
+      if ((e.error === "service-not-allowed" || e.error === "network") && canServerTranscribe()) {
+        SR_REFUSED = true;
+        ptt.rec = null;                 // retire this recogniser: its onend must not act
+        ptt.listening = false;
+        convoDisarm(); vwStopMic(); vwStop();
+        recStart();
+        return;
+      }
       ptt.listening = false;
       ptt.latched = false;
       ptt.stopping = false;
