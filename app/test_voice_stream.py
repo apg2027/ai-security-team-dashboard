@@ -280,10 +280,11 @@ class VoiceStreamTests(unittest.TestCase):
         for key in ("gate", "ledger", "patch", "proof", "relay", "scout", "signal", "steward", "trace", "watch"):
             self.assertTrue(agents[key]["google"], key)
 
-    def _first_turn(self, created):
+    def _first_turn(self, created, previous=(None, None)):
         member = {"key": "gate", "name": "Gate", "home": Path("/unused")}
         done = (event for event in [("delta", {"text": "Hi."}), ("done", {"reply": "Hi.", "session_id": "new-session", "timing": {"transport": "api"}})])
-        with (mock.patch.object(server, "newest_session", return_value=(None, None)),
+        with (mock.patch.object(server, "newest_session", return_value=previous),
+              mock.patch.object(server, "session_can_resume", return_value=True),
               mock.patch.object(server, "_voice_api_key", return_value="key"),
               mock.patch.object(server, "_jev_route_for", return_value=None),
               mock.patch.object(server, "_voice_api_url", side_effect=lambda m, path: "http://local" + path),
@@ -304,6 +305,26 @@ class VoiceStreamTests(unittest.TestCase):
         cli.assert_not_called()
         self.assertEqual(events[-1][0], "done")
         self.assertIn("new-session", remember.call_args.args[1])
+
+    def test_voice_opens_an_api_session_instead_of_resuming_another_surface(self):
+        for source in ("oneshot", "cli", "telegram", "slack"):
+            with self.subTest(source=source):
+                events, create, stream, cli, _ = self._first_turn(
+                    lambda *a, **k: "new-session", ("foreign-session", source))
+                create.assert_called_once()
+                self.assertIn("/new-session/chat/stream", stream.call_args.args[0])
+                cli.assert_not_called()
+                self.assertEqual(events[-1][0], "done")
+
+    def test_voice_keeps_resuming_compatible_api_conversations(self):
+        for source in ("api_server", "bot_room"):
+            with self.subTest(source=source):
+                events, create, stream, cli, _ = self._first_turn(
+                    lambda *a, **k: "new-session", ("existing", source))
+                create.assert_not_called()
+                self.assertIn("/existing/chat/stream", stream.call_args.args[0])
+                cli.assert_not_called()
+                self.assertEqual(events[-1][0], "done")
 
     def test_a_first_conversation_uses_the_slow_route_if_hermes_cannot_open_one(self):
         import voice_runtime

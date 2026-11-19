@@ -3399,13 +3399,17 @@ def _voice_api_opener():
 def stream_agent_turn(member, text):
     """Prefer the warm native API; preserve CLI sessions and never retry an accepted turn."""
     import voice_runtime
-    session_id, _ = newest_session(member)
+    session_id, source = newest_session(member)
     key = _voice_api_key(member)
     if not key:
         yield from _stream_cli_agent_turn(member, text)
         return
     # Nothing to resume: open the new conversation on the running Hermes, not by starting another one.
-    new_conversation = not session_id or not session_can_resume(member, session_id)
+    # Hermes admits API turns only to API/bot-room sessions. A valid model and
+    # identity do not make a CLI, job or Telegram conversation API-owned.
+    # Open a separate conversation; leave the other surface's history intact.
+    new_conversation = (not session_id or source not in ("api_server", "bot_room")
+                        or not session_can_resume(member, session_id))
     if new_conversation:
         session_id = None
     route = _jev_route_for(member, session_id, text)

@@ -162,7 +162,7 @@ class NativeVoiceTests(unittest.TestCase):
 
     def test_profile_session_is_addressed_directly_and_errors_do_not_repeat_turn(self):
         member = {'key': 'dev', 'home': Path('/unused'), 'name': 'DEV'}
-        with (mock.patch.object(server, 'newest_session', return_value=('existing', 'cli')),
+        with (mock.patch.object(server, 'newest_session', return_value=('existing', 'api_server')),
               mock.patch.object(server, '_voice_api_key', return_value='key'),
               mock.patch.object(server, 'session_uses_profile_model', return_value=True),
               mock.patch.object(server, '_jev_route_for', return_value=None),
@@ -182,7 +182,7 @@ class NativeVoiceTests(unittest.TestCase):
             raise voice_runtime.Unavailable()
             yield
         for native_impl, expect_cli in ((successful, False), (unavailable, True)):
-            with (mock.patch.object(server, 'newest_session', return_value=('existing', 'cli')),
+            with (mock.patch.object(server, 'newest_session', return_value=('existing', 'api_server')),
                   mock.patch.object(server, '_voice_api_key', return_value='key'),
                   mock.patch.object(server, 'session_uses_profile_model', return_value=True),
                   mock.patch.object(server, '_jev_route_for', return_value=None),
