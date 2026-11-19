@@ -2,6 +2,14 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "web-app",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "scripts/run-local-dev.sh"
+      ],
+      "port": 8898
+    },
+    {
       "name": "dashboard",
       "runtimeExecutable": "bash",
       "runtimeArgs": [
