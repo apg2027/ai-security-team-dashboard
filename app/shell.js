@@ -182,3 +182,139 @@
   if (trigger) trigger.addEventListener("click", open);
   window.ScylaxCommandPalette = { open: open, close: close };
 })();
+
+/* ---------- Webnisa layout: HeyGen-style icon rail + section panel ----------
+   With a "wn-" theme at desktop widths (shell.css), the sidebar becomes a narrow icon rail and
+   this panel sits beside it, listing the current section's sub-pages: Home and Agents tabs, the
+   Settings sections (plus Admin and Help), or the Tools. Every entry clicks the real control, so
+   routing and state stay where they were; the panel only mirrors them. */
+(function () {
+  "use strict";
+  var topbar = document.querySelector(".topbar");
+  if (!topbar) return;
+  var TOOLS = ["agent-setup", "jobsmgr", "spatial", "terminal"];
+  var BLURB = {
+    chat: "Talk to any agent, one to one or as a team.",
+    work: "Everything your crew is doing, on one board.",
+    schedule: "Jobs that run on their own, on a schedule.",
+    library: "Documents and files your agents keep.",
+    knowledge: "What your crew knows, and where it came from.",
+  };
+  var KEY = "scylax-wn-panel";
+  var override = null;   // "tools" while the Tools rail item is showing its list
+
+  var panel = document.createElement("aside");
+  panel.id = "wn-panel";
+  panel.className = "wn-panel";
+  panel.setAttribute("aria-label", "Section navigation");
+  topbar.insertAdjacentElement("afterend", panel);
+
+  var opener = document.createElement("button");
+  opener.type = "button";
+  opener.className = "wn-panel-open";
+  opener.title = "Show the section panel";
+  opener.setAttribute("aria-label", "Show the section panel");
+  opener.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>';
+  var brand = topbar.querySelector(".brand");
+  if (brand) brand.insertAdjacentElement("afterend", opener);
+
+  function setClosed(closed) {
+    document.documentElement.classList.toggle("wn-panel-closed", closed);
+    try { localStorage.setItem(KEY, closed ? "closed" : "open"); } catch (e) {}
+    window.dispatchEvent(new Event("resize"));
+  }
+  try { if (localStorage.getItem(KEY) === "closed") document.documentElement.classList.add("wn-panel-closed"); } catch (e) {}
+  opener.addEventListener("click", function () { setClosed(false); });
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function label(el) { return (el.textContent || "").replace(/[⌄›]/g, "").replace(/\s+/g, " ").trim(); }
+  function current() {
+    var a = topbar.querySelector(".nav-tools-item.active[data-nav], .nav-tab.active[data-nav]");
+    return a ? a.getAttribute("data-nav") : "home";
+  }
+  function section(nav) {
+    if (override) return override;
+    if (TOOLS.indexOf(nav) >= 0) return "tools";
+    if (nav === "admin" || nav === "docs") return "settings";
+    return nav;
+  }
+
+  var actions = [];   // index -> function, for the delegated click below
+  function item(text, on, run, note) {
+    actions.push(run);
+    return '<button type="button" class="wn-panel-item' + (on ? " on" : "") + '"' + (on ? ' aria-current="page"' : "") +
+      ' data-wn-act="' + (actions.length - 1) + '"><span>' + esc(text) + "</span>" + (note ? "<small>" + esc(note) + "</small>" : "") + "</button>";
+  }
+
+  var lastHtml = "";
+  function render() {
+    var nav = current(), sec = section(nav);
+    var railBtn = sec === "tools" ? document.getElementById("nav-tools-toggle") : topbar.querySelector('.nav-tab[data-nav="' + sec + '"]');
+    var title = railBtn ? label(railBtn) : "Home";
+    actions = [];
+    var body = "";
+    var sub = document.querySelector('[data-subnav="' + sec + '"]');
+    if (sub) {
+      body += '<p class="wn-panel-label">Pages</p>';
+      sub.querySelectorAll("[data-sub]").forEach(function (b) {
+        body += item(label(b), b.getAttribute("aria-selected") === "true", function () { b.click(); });
+      });
+    } else if (sec === "settings") {
+      body += '<p class="wn-panel-label">Settings</p>';
+      document.querySelectorAll(".set-rail-item").forEach(function (b) {
+        var name = b.querySelector(".set-rail-top"), note = b.querySelector(".set-rail-note");
+        body += item(name ? label(name).replace(/^[^A-Za-z]+/, "") : label(b), nav === "settings" && b.classList.contains("on"), function () {
+          if (current() !== "settings") { var s = topbar.querySelector('.nav-tab[data-nav="settings"]'); if (s) s.click(); }
+          b.click();
+        }, note ? label(note) : "");
+      });
+      body += '<p class="wn-panel-label">More</p>';
+      topbar.querySelectorAll("#nav-settings-menu [data-nav]").forEach(function (b) {
+        body += item(label(b), nav === b.getAttribute("data-nav"), function () { b.click(); });
+      });
+    } else if (sec === "tools") {
+      body += '<p class="wn-panel-label">Tools</p>';
+      topbar.querySelectorAll("#nav-tools-menu [data-nav]").forEach(function (b) {
+        body += item(label(b), nav === b.getAttribute("data-nav"), function () { override = null; b.click(); });
+      });
+    } else if (BLURB[sec]) {
+      body += '<p class="wn-panel-blurb">' + esc(BLURB[sec]) + "</p>";
+    }
+    var html = '<div class="wn-panel-head"><h2>' + esc(title) + '</h2><button type="button" class="wn-panel-close" title="Hide the section panel" aria-label="Hide the section panel">' +
+      '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg></button></div>' +
+      '<button type="button" class="wn-panel-search"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search or jump to…<kbd>⌘K</kbd></button>' +
+      '<nav class="wn-panel-nav">' + body + "</nav>";
+    if (html !== lastHtml) { panel.innerHTML = html; lastHtml = html; }
+    document.documentElement.dataset.wnSection = sec;
+  }
+
+  panel.addEventListener("click", function (e) {
+    if (e.target.closest(".wn-panel-close")) { setClosed(true); return; }
+    if (e.target.closest(".wn-panel-search")) { if (window.ScylaxCommandPalette) window.ScylaxCommandPalette.open(); return; }
+    var b = e.target.closest("[data-wn-act]");
+    if (b && actions[+b.getAttribute("data-wn-act")]) actions[+b.getAttribute("data-wn-act")]();
+  });
+
+  // In the rail, Tools shows its list in the panel instead of opening a dropdown.
+  var toolsToggle = document.getElementById("nav-tools-toggle");
+  function railMode() {
+    return matchMedia("(min-width: 1100px)").matches && (document.documentElement.dataset.themePreset || "").indexOf("wn-") === 0 &&
+      !document.querySelector('.view[data-view="spatial"]:not([hidden])');
+  }
+  if (toolsToggle) toolsToggle.addEventListener("click", function (e) {
+    if (!railMode()) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    override = "tools"; setClosed(false); render();
+  }, true);
+  topbar.addEventListener("click", function (e) {
+    if (e.target.closest(".nav-tab[data-nav], .nav-tools-item[data-nav]")) override = null;
+  }, true);
+
+  var pending = false;
+  function schedule() { if (pending) return; pending = true; requestAnimationFrame(function () { pending = false; render(); }); }
+  var watch = { attributes: true, subtree: true, attributeFilter: ["class", "aria-selected"] };
+  new MutationObserver(schedule).observe(topbar, watch);
+  document.querySelectorAll("[data-subnav], .set-rail").forEach(function (el) { new MutationObserver(schedule).observe(el, watch); });
+  document.addEventListener("scylax:theme", schedule);
+  render();
+})();

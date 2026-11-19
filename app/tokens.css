@@ -273,3 +273,156 @@ html[data-resolved-mode="light"] .wordmark { --wm-hi: #5b6576; --wm-mid: #1b222e
 .home-face > .face-crop { width: 100%; height: 100%; border-radius: 50%; filter: saturate(0.85) brightness(0.8); opacity: 0.88; transition: filter 200ms ease, opacity 200ms ease; }
 .home-face > .face-crop > img { border-radius: 0; filter: none; opacity: 1; }
 .home-face:hover > .face-crop, .home-face:focus-visible > .face-crop { filter: none; opacity: 1; }
+
+/* ============================================================
+   4. WEBNISA DESIGN LAYER  (presets whose id starts with "wn-")
+   ------------------------------------------------------------
+   Brought over from website-automation (webnisa): Geist and Geist Mono,
+   one orange accent, mono overline labels with a dot, pill controls,
+   22px panels and a warm glow behind the page. Glass presets (Aurora,
+   Clear) make the cards translucent over a coloured backdrop.
+   Kept here rather than in its own file so the packaged app picks it up
+   without a backend change (its server only serves known files).
+   ============================================================ */
+html[data-theme-preset^="wn-"],
+html[data-theme-preset^="wn-"] body {
+  --font-ui: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "Geist Mono", "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r-md: 10px;
+  --r-lg: 18px;
+  --accent-weak: color-mix(in srgb, var(--hud) 16%, transparent);
+  --home-accent: var(--hud);
+  --home-radius: 22px;
+  --home-card-line: color-mix(in srgb, var(--foreground) 10%, transparent);
+  --home-card-bg: color-mix(in srgb, var(--background) 92%, var(--foreground));
+  --home-card-shadow: none;
+  --wn-glow-a: color-mix(in srgb, var(--hud) 30%, transparent);
+  --wn-glow-b: rgb(78 86 170 / .20);
+  --wn-pill-on: color-mix(in srgb, var(--hud) 20%, var(--background));
+  --wn-pill-line: color-mix(in srgb, var(--hud) 72%, transparent);
+}
+
+/* Warm glow top left, cool glow top right, fixed behind everything */
+html[data-theme-preset^="wn-"] body,
+html[data-theme-preset^="wn-"]:not(.immersive) .app {
+  background:
+    radial-gradient(1100px 520px at 24% -22%, var(--wn-glow-a), transparent 64%),
+    radial-gradient(900px 560px at 104% -16%, var(--wn-glow-b), transparent 62%),
+    var(--background);
+  background-attachment: fixed;
+}
+
+/* Type: a slightly heavier display weight, tight tracking */
+html[data-theme-preset^="wn-"] .home-heading h1 { font-weight: 600; letter-spacing: -.035em; }
+html[data-theme-preset^="wn-"] .home-section h2 { font-weight: 550; letter-spacing: -.01em; }
+
+/* Overline labels: "● DESIGN IN ORBIT" in Geist Mono */
+html[data-theme-preset^="wn-"] .home-eyebrow,
+html[data-theme-preset^="wn-"] #home-date {
+  display: flex; align-items: center; gap: .6rem;
+  font: 500 11px/1.6 var(--font-code); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--hud-dim);
+}
+html[data-theme-preset^="wn-"] .home-eyebrow::before,
+html[data-theme-preset^="wn-"] #home-date::before {
+  content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--hud);
+}
+
+/* Top navigation: a pill bar, the active tab tinted orange with an orange edge */
+html[data-theme-preset^="wn-"] .nav-tabs {
+  border-color: var(--home-card-line);
+  background: color-mix(in srgb, var(--background) 70%, transparent);
+  padding: 5px;
+}
+html[data-theme-preset^="wn-"] .nav-tab { font: 500 13px/1 var(--font-ui); padding: 8px 14px; color: var(--hud-dim); }
+html[data-theme-preset^="wn-"] .nav-tab.active {
+  background: var(--wn-pill-on); color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--wn-pill-line), 0 6px 18px -10px var(--hud);
+}
+html[data-theme-preset^="wn-"] .nav-tab.active svg { color: var(--hud); }
+html[data-theme-preset^="wn-"] .nav-tab.active::after { display: none; }
+html[data-theme-preset^="wn-"] .topbar { border-bottom-color: var(--home-card-line); background: color-mix(in srgb, var(--background) 60%, transparent); }
+
+/* Sidebar navigation (wide screens, shell.css): same pill treatment */
+html[data-theme-preset^="wn-"]:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar button.nav-tab,
+html[data-theme-preset^="wn-"]:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-item { border-radius: 999px; font-family: var(--font-ui); }
+html[data-theme-preset^="wn-"]:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar button.nav-tab.active,
+html[data-theme-preset^="wn-"]:not(:has(.view[data-view="spatial"]:not([hidden]))) .topbar .nav-tools-item.active {
+  background: var(--wn-pill-on); box-shadow: inset 0 0 0 1px var(--wn-pill-line);
+}
+
+/* Sub-page tabs */
+html[data-theme-preset^="wn-"] .subnav { background: color-mix(in srgb, var(--background) 82%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+html[data-theme-preset^="wn-"] .subnav button { font-family: var(--font-ui); }
+
+/* Panels: 22px corners, quiet border, no drop shadow */
+html[data-theme-preset^="wn-"] .home-section::before { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--hud) 45%, transparent), transparent); opacity: .6; }
+
+/* Buttons: solid orange pill for the one primary action, outline pills for the rest */
+html[data-theme-preset^="wn-"] .home-primary {
+  border-radius: 999px; color: #fff; background: var(--hud); border: 1px solid transparent;
+  box-shadow: 0 10px 28px -12px var(--hud);
+}
+html[data-theme-preset^="wn-"] .home-primary:hover { background: var(--hud-glow); box-shadow: 0 14px 34px -12px var(--hud); }
+html[data-theme-preset^="wn-"] .home-icon-button,
+html[data-theme-preset^="wn-"] .home-heading-actions .home-review-button { border-radius: 999px; background: transparent; }
+
+/* Settings: picked items read like webnisa's "● Dark" pills */
+html[data-theme-preset^="wn-"] .set-seg-item { border-radius: 999px; }
+html[data-theme-preset^="wn-"] .set-seg-item.on {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--wn-pill-on); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--wn-pill-line);
+}
+html[data-theme-preset^="wn-"] .set-seg-item.on::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--hud); }
+html[data-theme-preset^="wn-"] .set-theme-card { border-radius: 16px; }
+html[data-theme-preset^="wn-"] .set-panel { border-radius: 22px; }
+
+/* Aurora Glass: frosted navy cards over a blue and violet aurora */
+html[data-theme-preset="wn-aurora"],
+html[data-theme-preset="wn-aurora"] body {
+  --wn-glow-a: rgb(255 79 46 / .16);
+  --wn-glow-b: rgb(122 92 255 / .34);
+  --home-card-bg: rgb(32 53 79 / .58);
+  --home-card-line: rgb(202 225 255 / .16);
+}
+html[data-theme-preset="wn-aurora"] body,
+html[data-theme-preset="wn-aurora"]:not(.immersive) .app {
+  background:
+    radial-gradient(900px 600px at 0% -10%, var(--wn-glow-a), transparent 60%),
+    radial-gradient(1100px 700px at 100% 0%, var(--wn-glow-b), transparent 62%),
+    radial-gradient(900px 700px at 40% 110%, rgb(46 120 255 / .22), transparent 60%),
+    #0B1426;
+  background-attachment: fixed;
+}
+html[data-theme-preset="wn-aurora"] .home-section { box-shadow: inset 0 1px 0 rgb(235 245 255 / .2), inset 0 0 0 1px rgb(206 229 255 / .08); }
+
+/* Clear Glass: almost transparent panes with a bright top edge */
+html[data-theme-preset="wn-clear"],
+html[data-theme-preset="wn-clear"] body {
+  --wn-glow-a: rgb(255 79 46 / .18);
+  --wn-glow-b: rgb(120 160 255 / .18);
+  --home-card-bg: rgb(255 255 255 / .04);
+  --home-card-line: rgb(255 255 255 / .16);
+}
+html[data-theme-preset="wn-clear"] .home-section {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .34), inset 1px 0 0 rgb(255 255 255 / .12), 0 16px 48px rgb(0 0 0 / .17);
+}
+
+/* NEXORA: the light one, warm cream with orange */
+html[data-theme-preset="wn-nexora"],
+html[data-theme-preset="wn-nexora"] body {
+  --surface: #FBF8F3;
+  --home-card-bg: #FBF8F3;
+  --home-card-line: rgb(34 30 27 / .10);
+  --wn-glow-a: rgb(229 67 31 / .12);
+  --wn-glow-b: rgb(229 160 90 / .14);
+  --wn-pill-on: color-mix(in srgb, var(--hud) 12%, #FBF8F3);
+}
+html[data-theme-preset="wn-nexora"] .home-section { box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 10px 30px -18px rgb(34 30 27 / .25); }
+/* home.css repaints Home in a cool grey for every light preset except Scylax Enterprise; keep NEXORA cream */
+html[data-resolved-mode="light"][data-theme-preset="wn-nexora"] .home-page {
+  --background: #F1EBE1; --foreground: #221E1B; --hud-dim: #6A625A;
+  --hud: #E5431F; --hud-amber: #E5431F;
+  --home-card-bg: #FBF8F3; --home-card-line: rgb(34 30 27 / .10);
+  background: transparent;
+}

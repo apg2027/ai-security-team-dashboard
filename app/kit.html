@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scylax UI Kit</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap">
+<link rel="stylesheet" href="/kit.css">
+</head>
+<body>
+
+<!-- Icon sprite: 24px, 1.8 stroke, round caps -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-agents" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.5a6.5 6.5 0 0 1 11 0"/></symbol>
+    <symbol id="i-build" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><path d="M17 14v6M14 17h6"/></symbol>
+    <symbol id="i-work" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-plans" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M9 3l3 6 3-6M12 9v12"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-plug" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16l-6 8v6l-4 2v-8z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M4 12h7M4 18h4M18 5v14M15 16l3 3 3-3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2.2-2.4 3.7M12 17h.01"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h3"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  </defs>
+</svg>
+
+<div class="k-app" id="app" data-panel="open" data-drawer="closed">
+
+  <!-- 1. ICON RAIL -->
+  <nav class="k-rail" aria-label="Sections">
+    <div class="k-logo" aria-hidden="true">S</div>
+    <button class="k-rail-item" data-go="home" aria-current="page" style="--acc: var(--k-acc-home)"><span class="k-rail-icon"><svg><use href="#i-home"/></svg></span>Home</button>
+    <button class="k-rail-item" data-go="agents" style="--acc: var(--k-acc-agents)"><span class="k-rail-icon"><svg><use href="#i-agents"/></svg></span>Agents</button>
+    <button class="k-rail-item" data-go="build" style="--acc: var(--k-acc-build)"><span class="k-rail-icon"><svg><use href="#i-build"/></svg></span>Kit</button>
+    <button class="k-rail-item" data-go="apps" style="--acc: var(--k-acc-work)"><span class="k-rail-icon"><svg><use href="#i-plug"/></svg></span>Apps</button>
+    <span class="k-rail-sep" aria-hidden="true"></span>
+    <button class="k-rail-item" data-go="work" style="--acc: var(--k-acc-plans)"><span class="k-rail-icon"><svg><use href="#i-work"/></svg></span>Projects</button>
+    <div class="k-rail-foot">
+      <button class="k-icon-btn ghost" id="theme" title="Toggle light / dark"><svg><use href="#i-sun"/></svg><span class="k-sr">Toggle theme</span></button>
+      <button class="k-icon-btn ghost" title="Developer"><svg><use href="#i-code"/></svg><span class="k-sr">Developer</span></button>
+      <button class="k-gem" data-open="pricing" title="Upgrade">💎<span class="k-sr">Upgrade</span></button>
+      <button class="k-me" popovertarget="account-menu" title="Account"><img src="/avatar-default-sm.webp" alt="Your account"></button>
+    </div>
+  </nav>
+
+  <!-- 2. SECTION PANEL (contents swap per section, see kit.js) -->
+  <aside class="k-panel" aria-label="Section navigation">
+    <div class="k-panel-head">
+      <h2 class="k-panel-title" id="panel-title">Home</h2>
+      <button class="k-icon-btn ghost" id="collapse" title="Collapse panel"><svg><use href="#i-panel"/></svg><span class="k-sr">Collapse panel</span></button>
+    </div>
+    <div id="panel-body"></div>
+  </aside>
+
+  <!-- 3. CANVAS -->
+  <main class="k-main" id="main">
+
+    <!-- HOME -->
+    <section class="k-page is-active" data-page="home">
+      <div class="k-profile">
+        <span class="k-face" data-status="online"><img src="/avatar-default-sm.webp" alt=""></span>
+        <div class="grow">
+          <h2>Good evening 👋</h2>
+          <button class="k-btn k-btn-glass k-btn-sm">✨ Personalise your crew</button>
+        </div>
+        <button class="k-btn k-btn-outline">Add agent</button>
+        <button class="k-icon-btn" title="Switch workspace"><svg><use href="#i-sort"/></svg></button>
+      </div>
+
+      <div class="k-row-head"><h3><svg width="20" height="20"><use href="#i-agents"/></svg> Your crew</h3><a href="#" data-go="agents">See all</a></div>
+      <div class="k-team" id="team"></div>
+
+      <div class="k-row-head"><h3><svg width="20" height="20"><use href="#i-work"/></svg> Recent work</h3><a href="#" data-go="work">See all</a></div>
+      <div class="k-cards">
+        <button class="k-card k-card-add" data-toast="New task started"><span class="k-btn k-btn-glass"><svg><use href="#i-plus"/></svg>New task</span></button>
+        <div class="k-card k-card-state"><svg><use href="#i-alert"/></svg>Gateway is offline<button class="k-btn k-btn-secondary k-btn-sm">Reconnect</button></div>
+        <div class="k-card"><div class="k-card-media" style="background-image:url(/team-intro-poster.jpg)"><span class="k-chip k-dur">▶ 0:42</span></div></div>
+        <div class="k-card k-card-state"><svg><use href="#i-alert"/></svg>Needs approval<button class="k-link" data-go="work">Review</button></div>
+      </div>
+
+      <div class="k-row-head"><h3><svg width="20" height="20"><use href="#i-build"/></svg> Quick start</h3><a href="#" data-go="apps">See all</a></div>
+      <div class="k-shortcuts">
+        <button class="k-shortcut"><span class="ic">🛡️</span>Security scan</button>
+        <button class="k-shortcut"><span class="ic">📬</span>Triage inbox</button>
+        <button class="k-shortcut"><span class="ic">🗓️</span>Plan my day</button>
+        <button class="k-shortcut"><span class="ic">🎙️</span>Voice call</button>
+      </div>
+    </section>
+
+    <!-- AGENTS -->
+    <section class="k-page" data-page="agents">
+      <h1 class="k-h1">Agents</h1>
+      <p class="k-sub">Everyone on your crew, what they're doing and how to reach them.</p>
+      <div class="k-seg" role="tablist" data-seg>
+        <button role="tab" aria-selected="true">All</button><button role="tab">Online</button><button role="tab">Busy</button><button role="tab">Away</button>
+      </div>
+      <div class="k-cards" id="agent-cards" style="margin-top:24px"></div>
+    </section>
+
+    <!-- KIT: tokens + every component -->
+    <section class="k-page" data-page="build">
+      <h1 class="k-h1">Component kit</h1>
+      <p class="k-sub">Tokens and building blocks. Prefix <code>k-</code>, styles in <code>kit.css</code>.</p>
+
+      <h2 class="k-h2" id="tokens">Colour tokens</h2>
+      <div class="k-swatches" id="swatches"></div>
+
+      <h2 class="k-h2" id="type">Type</h2>
+      <div class="k-spec" style="flex-direction:column;align-items:flex-start">
+        <div class="k-h1">Display 52 / 800</div>
+        <div style="font:800 30px/1 var(--k-font-display)">Card title 30 / 800</div>
+        <div style="font-size:17px">Subtitle 17 / 400, secondary colour for supporting lines.</div>
+        <div>Body 14 / 400, Inter. Labels never go below 12px.</div>
+        <div class="k-h2" style="margin:0">Overline 13 / 700 caps</div>
+      </div>
+
+      <h2 class="k-h2" id="buttons">Buttons</h2>
+      <div class="k-spec">
+        <button class="k-btn k-btn-primary">Primary</button>
+        <button class="k-btn k-btn-secondary">Secondary</button>
+        <button class="k-btn k-btn-outline">Outline <svg><use href="#i-arrow"/></svg></button>
+        <span class="k-on-image" style="padding:10px;border-radius:999px;background:url(/logo-art.jpg) center/cover"><button class="k-btn k-btn-glass">Glass on image <svg><use href="#i-arrow"/></svg></button></span>
+        <button class="k-btn k-btn-dark">Dark</button>
+        <button class="k-btn k-btn-primary" disabled>Disabled</button>
+        <button class="k-btn k-btn-secondary k-btn-sm">Small</button>
+        <button class="k-icon-btn"><svg><use href="#i-search"/></svg></button>
+        <button class="k-link">Text link</button>
+      </div>
+
+      <h2 class="k-h2" id="tabs">Tabs &amp; toggles</h2>
+      <div class="k-spec" style="flex-direction:column;align-items:flex-start;gap:24px">
+        <div class="k-seg" role="tablist" data-seg><button role="tab" aria-selected="true">All Apps</button><button role="tab">Create</button><button role="tab">Enhance</button><button role="tab">Edit</button><button role="tab">Interactive</button></div>
+        <div style="width:100%">
+          <div class="k-tabbar">
+            <div class="k-tabs" role="tablist" data-seg><button role="tab" aria-selected="true">My Projects</button><button role="tab">Agent</button><button role="tab">Voice</button><button role="tab">Assets</button></div>
+            <div class="k-toolbar"><button class="k-icon-btn"><svg><use href="#i-search"/></svg></button><button class="k-icon-btn"><svg><use href="#i-filter"/></svg></button><button class="k-icon-btn"><svg><use href="#i-list"/></svg></button><button class="k-icon-btn"><svg><use href="#i-sort"/></svg></button></div>
+          </div>
+        </div>
+        <div class="k-toggle-row">Monthly <button class="k-switch" role="switch" aria-checked="false" data-switch></button> Annual <span class="k-chip k-chip-hot">2 months free</span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><span class="k-chip">Default</span><span class="k-chip k-chip-gold">Most popular</span><span class="k-chip k-chip-ok">● Connected</span><span class="k-chip k-chip-bad">● Failed</span></div>
+      </div>
+
+      <h2 class="k-h2" id="forms">Form fields</h2>
+      <div class="k-spec" style="display:block">
+        <div class="k-grid-2">
+          <div class="k-field"><label for="f1">Agent name</label><input id="f1" class="k-input" value="Research"></div>
+          <div class="k-field"><label for="f2">Model</label><select id="f2" class="k-input k-select"><option>claude-opus-5-5</option><option>claude-sonnet-5-5</option></select></div>
+        </div>
+        <p class="k-help">Help text sits under the field in the tertiary colour.</p>
+      </div>
+
+      <h2 class="k-h2" id="cards">Cards</h2>
+      <div class="k-cards">
+        <button class="k-card k-card-add"><span class="k-btn k-btn-glass"><svg><use href="#i-plus"/></svg>Add new</span></button>
+        <div class="k-tile-wrap">
+          <div class="k-card k-card-state"><svg><use href="#i-alert"/></svg>Out of credits for this run<button class="k-btn k-btn-secondary k-btn-sm" data-open="pricing">Upgrade plan</button></div>
+          <div class="k-card-meta"><b>Weekly security digest</b><small>8 months ago · Watch</small></div>
+        </div>
+        <div class="k-tile-wrap">
+          <div class="k-card"><div class="k-card-media" style="background-image:url(/splash-poster.jpg)"><span class="k-chip k-dur">▶ 0:04</span></div></div>
+          <div class="k-card-meta"><b>Crew intro</b><small>Today · Assistant</small></div>
+        </div>
+      </div>
+
+      <h2 class="k-h2" id="overlays">Overlays</h2>
+      <div class="k-spec">
+        <button class="k-btn k-btn-secondary" data-open="settings">Settings modal</button>
+        <button class="k-btn k-btn-secondary" data-open="pricing">Pricing modal</button>
+        <button class="k-btn k-btn-secondary" popovertarget="account-menu">Account menu</button>
+        <button class="k-btn k-btn-secondary" data-drawer-toggle>Assistant drawer</button>
+        <button class="k-btn k-btn-secondary" data-toast="Saved. Research is on it 🔍">Toast</button>
+      </div>
+    </section>
+
+    <!-- APPS -->
+    <section class="k-page" data-page="apps">
+      <h1 class="k-h1">App Library</h1>
+      <div class="k-hero" style="margin-top:24px">
+        <div>
+          <h2>Prompt to mission</h2>
+          <p>Describe the outcome. Your crew splits it into tasks, picks the right agent for each and reports back.</p>
+          <button class="k-btn k-btn-glass" data-drawer-toggle>Try it with Assistant <svg><use href="#i-arrow"/></svg></button>
+        </div>
+        <div class="k-hero-art" id="hero-art"></div>
+      </div>
+      <div class="k-center" style="margin:32px 0 24px">
+        <div class="k-seg" role="tablist" data-seg><button role="tab" aria-selected="true">All Apps</button><button role="tab">Security</button><button role="tab">Comms</button><button role="tab">Dev</button></div>
+      </div>
+      <div class="k-cards">
+        <div class="k-card"><div class="k-card-media" style="background-image:url(/logo-art.jpg)"><h4>Security Center</h4><button class="k-btn k-btn-glass">Open Security <svg><use href="#i-arrow"/></svg></button></div></div>
+        <div class="k-card"><div class="k-card-media" style="background-image:url(/team-intro-poster.jpg)"><h4>Voice Calls</h4><button class="k-btn k-btn-glass">Start a call <svg><use href="#i-arrow"/></svg></button></div></div>
+        <div class="k-card"><div class="k-card-media" style="background-image:url(/splash-poster.jpg)"><h4>Knowledge Base</h4><button class="k-btn k-btn-glass">Browse <svg><use href="#i-arrow"/></svg></button></div></div>
+      </div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="k-page" data-page="work">
+      <h1 class="k-h1">Projects</h1>
+      <div class="k-tabbar" style="margin:20px 0 28px">
+        <div class="k-tabs" role="tablist" data-seg><button role="tab" aria-selected="true">My Projects</button><button role="tab">Missions</button><button role="tab">Reports</button><button role="tab">Assets</button></div>
+        <div class="k-toolbar"><button class="k-icon-btn"><svg><use href="#i-search"/></svg></button><button class="k-icon-btn"><svg><use href="#i-filter"/></svg></button><button class="k-icon-btn"><svg><use href="#i-list"/></svg></button><button class="k-icon-btn"><svg><use href="#i-sort"/></svg></button></div>
+      </div>
+      <div class="k-h2" style="margin-top:0">November 19, 2026</div>
+      <div class="k-cards">
+        <div class="k-tile-wrap"><div class="k-card k-card-state"><svg><use href="#i-alert"/></svg>Waiting for your approval<button class="k-btn k-btn-secondary k-btn-sm">Review</button></div><div class="k-card-meta"><b>Rotate Azure keys</b><small>2h ago · Gate</small></div></div>
+        <div class="k-tile-wrap"><div class="k-card"><div class="k-card-media" style="background-image:url(/logo-art.jpg)"><span class="k-chip k-chip-ok k-dur">● Done</span></div></div><div class="k-card-meta"><b>Phishing sweep</b><small>Yesterday · Watch</small></div></div>
+        <div class="k-tile-wrap"><div class="k-card k-card-state"><svg><use href="#i-alert"/></svg>Run failed<button class="k-link">See log</button></div><div class="k-card-meta"><b>Nightly backup check</b><small>3 days ago · Dev</small></div></div>
+      </div>
+      <p style="text-align:center;color:var(--k-text-3);margin-top:40px">You've reached the end 🎉</p>
+    </section>
+  </main>
+
+  <!-- 4. ASSISTANT DRAWER -->
+  <aside class="k-drawer" aria-label="Assistant" id="drawer">
+    <div class="k-drawer-inner">
+      <div class="k-drawer-head">
+        <div class="k-drawer-who"><span class="k-face" data-status="online"><img src="/avatar-assistant-sm.webp" alt=""></span><div><b>Assistant</b><small>Usually replies in seconds</small></div></div>
+        <button class="k-icon-btn ghost" data-drawer-toggle title="Close"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div class="k-drawer-body" id="chat">
+        <div class="k-msg">Hi! I can open any page, start a mission or explain what an agent is doing. What do you need?</div>
+        <div class="k-reacts"><button class="k-icon-btn ghost" title="Helpful">👍</button><button class="k-icon-btn ghost" title="Not helpful">👎</button></div>
+        <div class="k-suggest">
+          <button class="k-btn k-btn-primary" data-go="work"><svg><use href="#i-arrow"/></svg>Take me to Projects</button>
+          <button class="k-btn k-btn-outline">Run a security scan</button>
+          <button class="k-btn k-btn-outline" data-go="agents">Who's online?</button>
+        </div>
+      </div>
+      <form class="k-composer" id="composer">
+        <input id="ask" placeholder="Ask a follow up" autocomplete="off" aria-label="Message">
+        <button type="button" class="k-icon-btn ghost" title="Voice"><svg><use href="#i-mic"/></svg></button>
+        <button class="k-send" id="send" title="Send"><svg width="20" height="20"><use href="#i-up"/></svg></button>
+      </form>
+    </div>
+  </aside>
+
+  <button class="k-ask" data-drawer-toggle>
+    <span class="k-face" data-status="online"><img src="/avatar-assistant-sm.webp" alt=""><span class="k-badge-dot">1</span></span>
+    <span class="label">Ask Assistant</span>
+  </button>
+</div>
+
+<!-- ACCOUNT POPOVER -->
+<div class="k-menu" id="account-menu" popover>
+  <div class="k-menu-head">you@workspace</div>
+  <div class="k-menu-ws"><span class="k-face"><img src="/avatar-default-sm.webp" alt=""></span><div><b>Scylax HQ</b><small>👥 4 agents · Free plan</small></div><span style="margin-left:auto;color:var(--k-text-3)">›</span></div>
+  <button data-open="pricing">💎 Upgrade plan</button>
+  <button data-open="settings"><svg width="20" height="20"><use href="#i-gear"/></svg>Settings</button>
+  <button><svg width="20" height="20"><use href="#i-help"/></svg>Help<span class="chev">›</span></button>
+  <hr>
+  <button><svg width="20" height="20"><use href="#i-out"/></svg>Log out</button>
+</div>
+
+<!-- SETTINGS MODAL -->
+<dialog class="k-modal" id="settings">
+  <div class="k-modal-grid">
+    <div class="k-modal-side">
+      <h5>Profile</h5>
+      <nav class="k-nav" data-seg>
+        <a href="#" aria-current="true"><svg><use href="#i-user"/></svg>Account</a>
+        <a href="#"><svg><use href="#i-sliders"/></svg>Preferences</a>
+        <a href="#"><svg><use href="#i-agents"/></svg>Personalisation</a>
+      </nav>
+      <h5>Workspace</h5>
+      <nav class="k-nav" data-seg>
+        <a href="#"><svg><use href="#i-gear"/></svg>General</a>
+        <a href="#"><svg><use href="#i-card"/></svg>Plan &amp; billing</a>
+        <a href="#"><svg><use href="#i-clock"/></svg>Usage &amp; history</a>
+        <a href="#"><svg><use href="#i-lock"/></svg>Security</a>
+        <a href="#"><svg><use href="#i-plug"/></svg>Connections</a>
+      </nav>
+    </div>
+    <div class="k-modal-main">
+      <button class="k-icon-btn ghost k-modal-close" data-close title="Close"><svg><use href="#i-x"/></svg></button>
+      <h2>Account</h2>
+      <div class="k-setting">
+        <h3>Profile picture</h3>
+        <div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+          <span class="k-face" style="width:96px;height:96px"><img src="/avatar-default-sm.webp" alt=""></span>
+          <div style="display:flex;flex-direction:column;gap:10px"><button class="k-btn k-btn-primary">Choose from agents</button><button class="k-btn k-btn-secondary">Upload photo</button></div>
+          <span class="k-help">PNG or JPG, up to 2 MB.</span>
+        </div>
+      </div>
+      <div class="k-setting k-grid-2">
+        <div class="k-field"><label for="fn">First name</label><input id="fn" class="k-input" placeholder="First name"></div>
+        <div class="k-field"><label for="ln">Last name</label><input id="ln" class="k-input" placeholder="Last name"></div>
+      </div>
+      <div class="k-setting">
+        <h3>Two-factor authentication</h3>
+        <div style="display:flex;align-items:center;gap:12px"><button class="k-switch" role="switch" aria-checked="false" data-switch></button><span id="tfa">Off</span></div>
+        <p class="k-help">Ask for a code from your authenticator app when signing in.</p>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- PRICING MODAL -->
+<dialog class="k-modal k-pricing-modal" id="pricing">
+  <div class="top">
+    <div class="k-seg" role="tablist" data-seg><button role="tab" aria-selected="true">Individual</button><button role="tab">Business</button></div>
+    <div style="display:flex;align-items:center;gap:16px"><button class="k-link">Looking for API plans?</button><button class="k-icon-btn ghost" data-close title="Close"><svg><use href="#i-x"/></svg></button></div>
+  </div>
+  <h2>Pick your plan</h2>
+  <div class="k-center"><div class="k-toggle-row">Monthly <button class="k-switch" role="switch" aria-checked="false" data-switch data-annual></button> Annual <span class="k-chip k-chip-hot">2 months free</span></div></div>
+  <div class="k-plans">
+    <div class="k-plan">
+      <div class="k-plan-head"><div class="top"><h3>Free</h3><span class="price">£0</span></div><p>For trying it out</p><button class="k-btn k-btn-secondary k-btn-block" disabled>Current plan</button></div>
+      <div class="k-plan-body"><h4>Meet your crew</h4><ul class="k-checks"><li>2 agents</li><li>50 tasks a month</li><li>Slack and email connections</li></ul></div>
+    </div>
+    <div class="k-plan gold">
+      <div class="k-plan-head"><div class="top"><h3>Team</h3><span class="price" data-price="21">£21<small>/mo</small></span></div><p>For daily work</p><button class="k-btn k-btn-dark k-btn-block">Get started</button></div>
+      <div class="k-plan-body"><h4>Everything in Free, plus</h4><ul class="k-checks"><li>Unlimited agents</li><li>Voice calls with your crew</li><li>Approval center</li></ul></div>
+    </div>
+    <div class="k-plan cyan">
+      <div class="k-plan-head"><div class="top"><h3>Pro <span class="k-chip k-chip-gold">Most popular</span></h3><span class="price" data-price="37">£37<small>/mo</small></span></div><p>For security teams</p><button class="k-btn k-btn-dark k-btn-block">Get started</button></div>
+      <div class="k-plan-body"><h4>Frontier features</h4><ul class="k-checks"><li>Microsoft Security and Azure</li><li>Audit log export</li></ul><div class="k-callout"><b>Pro only:</b> priority models and a dedicated security agent.</div></div>
+    </div>
+  </div>
+</dialog>
+
+<div class="k-toast" id="toast" role="status"><span class="k-face"><img src="/avatar-research-sm.webp" alt=""></span><span id="toast-text"></span></div>
+
+<script src="/kit.js"></script>
+</body>
+</html>
