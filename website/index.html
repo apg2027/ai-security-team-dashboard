@@ -1,0 +1,2156 @@
+<!doctype html>
+<html lang="en-GB"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scylax — Security at agentic speed</title>
+<meta name="description" content="As AI accelerates cyberattacks, Scylax gives stretched security teams specialist agents to investigate alerts, coordinate response and verify fixes using the tools they already have.">
+<style>[hidden]{display:none!important}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+/* Capacity gap → attacker advantage → agent assistance → human authority. */
+:root{
+  --bg:#111110;
+  --bg-2:#151514;
+  --card:#1b1b19;
+  --rule:#343431;
+  --line:#464541;
+  --ink:#f5f2ea;
+  --muted:#b9b7ad;
+  --dim:#96958a;
+  --accent:#efba7c;
+  --accent-hover:#ffd19d;
+  --mid:#797973;
+  --success:#bed5ac;
+  --text-soft:#d3d0c5;
+  --sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --max:1200px;
+  --radius:18px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1rem/1.65 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:60;background:var(--bg)}
+a{color:inherit}
+button{font:inherit;color:inherit}
+img{max-width:100%;display:block}
+.skip{position:absolute;left:16px;top:-100px;z-index:100;background:var(--bg);padding:12px}.skip:focus{top:8px}
+:focus-visible{outline:2px solid var(--success);outline-offset:3px;border-radius:6px}
+section,footer{scroll-margin-top:calc(env(safe-area-inset-top,0px) + 72px)}
+.wrap{max-width:calc(var(--max) + 32px);margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* type */
+.eyebrow{font:500 .74rem/1.4 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin:0}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.035em;line-height:1.06;text-wrap:balance}
+h1{font-size:clamp(2.6rem,6.2vw,4.9rem);letter-spacing:-.045em}
+h2{font-size:clamp(2rem,4.2vw,3.15rem)}
+h3{font-size:1.2rem;letter-spacing:-.02em;line-height:1.25}
+.lede{font-size:1.12rem;line-height:1.65;color:var(--muted);margin:0;max-width:36em;text-wrap:pretty}
+.small{font-size:.86rem;color:var(--dim)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;padding:13px 22px;border-radius:999px;border:1px solid var(--accent);background:var(--accent);color:#21170d;font:650 .95rem/1.2 var(--sans);text-decoration:none;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.btn:hover{background:var(--accent-hover);border-color:var(--accent-hover);transform:translateY(-1px)}
+.btn.ghost{background:var(--bg-2);border-color:var(--line);color:var(--ink)}
+.btn.ghost:hover{border-color:var(--accent);background:var(--card)}
+.btn.sm{padding:10px 16px;font-size:.88rem}
+
+/* surfaces */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius)}
+.pill{display:inline-flex;align-items:center;gap:7px;border-radius:999px;padding:5px 11px;font:500 .66rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+.pill.ok{color:var(--success);background:rgba(190,213,172,.08);border:1px solid rgba(190,213,172,.4)}
+.pill.wait{color:var(--accent);background:rgba(239,186,124,.08);border:1px solid rgba(239,186,124,.5)}
+
+/* nav */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:50;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:68px}
+.mark{font:700 1.05rem/1 var(--mono);letter-spacing:.34em;color:var(--ink);text-decoration:none}
+.nav nav{display:flex;gap:30px}
+.nav nav a{font-size:.9rem;color:var(--muted);text-decoration:none}
+.nav nav a:hover{color:var(--ink)}
+@media (max-width:900px){.nav nav{display:none}}
+
+/* sections */
+.band{position:relative;padding-block:128px}
+.band::before{content:"";position:absolute;inset:0 0 auto;height:1px;background:var(--rule)}
+.band.alt{background:var(--bg-2)}
+.sh{display:grid;gap:18px;max-width:760px;margin-bottom:60px}
+.sh.center{margin-inline:auto;text-align:center;justify-items:center}
+@media (max-width:760px){.band{padding-block:84px}.sh{margin-bottom:40px}}
+
+/* hero */
+.hero{padding-block:clamp(64px,8vw,114px) 72px}
+.hero .copy{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:end;gap:clamp(28px,4vw,64px)}
+.hero-heading{display:grid;gap:18px}
+.hero h1{font-size:clamp(2.95rem,1.7rem + 5.7vw,7rem);line-height:.99;letter-spacing:-.07em;text-wrap:wrap}
+.hero h1 span{display:block;color:var(--accent)}
+.hero-detail{display:grid;justify-items:start;gap:20px;padding-bottom:3px}
+.hero .lede{font-size:clamp(1rem,.92rem + .32vw,1.2rem);max-width:41ch;color:var(--text-soft)}
+.cta{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}
+.hero-link{display:inline-flex;align-items:center;gap:8px;color:var(--ink);font-size:.92rem;font-weight:600;text-decoration-thickness:1px;text-underline-offset:5px}
+.hero-integrations{color:var(--muted);font-size:.84rem;text-underline-offset:4px}
+.hero-link:hover,.hero-integrations:hover{color:var(--accent)}
+.screen{margin-top:clamp(32px,5.5vw,74px);position:relative}
+.tour-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rule)}
+.tour-markers,.tour-arrows{display:flex;gap:4px;flex-wrap:wrap}
+.tour-controls button{min-height:46px;background:none;border:0;padding:6px 11px;color:var(--muted);cursor:pointer;font-size:.88rem}
+.tour-controls button:hover{color:var(--ink)}
+.tour-markers button{border-bottom:2px solid transparent}
+.tour-markers button[aria-current="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tour-arrows button{min-width:38px;color:var(--ink)}
+.tour-arrows button[aria-disabled="true"]{opacity:.45;cursor:default}
+
+.tour-transport{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;padding:12px 0}
+.tour-transport[hidden]{display:none}
+.tour-playback-buttons{display:flex;gap:8px;flex:none}
+.tour-transport button{min-height:38px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font:500 .78rem/1.3 var(--sans);cursor:pointer}
+.tour-transport button:hover{border-color:var(--accent)}
+.tour-transport #tourPlay{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+.tour-run-progress{display:flex;align-items:center;justify-content:flex-end;gap:16px;min-width:0}
+.tour-run-progress p{margin:0;color:var(--muted);font:400 .68rem/1.5 var(--mono)}
+.tour-run-progress progress{width:112px;height:4px;flex:none;border:0;background:var(--rule);accent-color:var(--accent)}
+.tour-run-progress progress::-webkit-progress-bar{background:var(--rule)}
+.tour-run-progress progress::-webkit-progress-value{background:var(--accent)}
+.tour-run-progress progress::-moz-progress-bar{background:var(--accent)}
+@media (max-width:640px){
+  .tour-transport{flex-wrap:wrap;gap:10px;padding-block:10px}
+  .tour-run-progress{flex-basis:100%;justify-content:space-between;gap:10px}
+  .tour-run-progress p{font-size:.62rem}
+  .tour-run-progress progress{width:88px}
+}
+
+.tour-track{display:flex;position:relative;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.tour-track:focus-visible{outline-offset:-3px}
+.tour-slide{flex:0 0 100%;min-width:0;scroll-snap-align:start;display:flex;flex-direction:column}
+.tour-visual{position:relative;overflow:hidden;display:grid;align-items:center;min-height:clamp(370px,45vw,540px);height:100%;background:var(--bg-2)}
+.tour-office video,.tour-office::before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tour-office .toggle{position:absolute;right:16px;bottom:16px;background:rgba(17,17,16,.85)}
+.tour-caption{padding:18px 0;display:flex;justify-content:space-between;align-items:center;gap:12px 24px;flex-wrap:wrap}
+.tour-caption h2{font-size:clamp(1.1rem,2vw,1.45rem)}
+.tour-caption p{margin:5px 0 0;color:var(--muted);font-size:.94rem}
+.tour-caption .btn{line-height:1.25;white-space:normal}
+.tour-dashboard,.tour-briefing{padding:clamp(16px,3vw,34px)}
+.tour-app{width:min(100%,920px);margin-inline:auto;border:1px solid var(--line);background:var(--card);border-radius:12px;overflow:hidden}
+.tour-workstream{width:min(100%,920px);margin-inline:auto}
+.tour-app-head{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--rule);font-weight:650}
+.tour-app-head .small{color:var(--muted)}
+.tour-owner{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.75rem;line-height:1.3}
+.tour-owner img{width:25px;height:25px;border:1px solid var(--rule);border-radius:50%;object-fit:cover}
+.tour-graph{padding:clamp(12px,3vw,30px)}
+.tour-graph-window{position:relative;overflow:hidden;min-width:0;aspect-ratio:2.16;border:1px solid var(--rule);border-radius:12px;background:#080d1b}
+.tour-graph-window img{position:absolute;max-width:none;width:179%;height:auto;left:-39%;top:-24%}
+
+/* Agent responses: one workspace, three agents, a visible handoff. */
+.response-visual{padding:clamp(16px,3vw,28px)}
+.response-lab{width:min(100%,960px);margin-inline:auto;display:grid;gap:20px}
+.response-heading{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+.response-heading h3{font-size:1rem;letter-spacing:-.01em}
+.response-heading span{font:400 .7rem/1.4 var(--mono);color:var(--muted)}
+.response-agents{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.response-handoff{position:absolute;top:38px;left:16.67%;right:16.67%;height:1px;background:var(--line)}
+.response-handoff::after{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left}
+.response-lab[data-step="1"] .response-handoff::after{transform:scaleX(.5)}
+.response-lab[data-step="2"] .response-handoff::after{transform:scaleX(1)}
+.response-agent{position:relative;display:grid;justify-items:center;gap:7px;min-width:0;padding:0 4px 8px;border:0;border-bottom:2px solid transparent;background:none;cursor:pointer}
+.response-agent img{width:76px;height:76px;object-fit:cover;border:2px solid var(--line);border-radius:50%;background:var(--bg)}
+.response-agent b{font-size:.95rem;line-height:1.2}
+.response-agent span{font:400 .65rem/1.4 var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.response-agent[aria-current="step"]{border-bottom-color:var(--accent)}
+.response-agent[aria-current="step"] img{border-color:var(--accent);box-shadow:0 0 0 5px var(--bg-2),0 0 0 6px var(--accent)}
+.response-agent[aria-current="step"] span{color:var(--accent)}
+.response-workspace{min-width:0;min-height:220px}
+.response-stage[hidden]{display:none}
+.response-stage{position:relative;display:grid;gap:12px}
+.response-stage-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:5px 16px}
+.response-stage-head h4{margin:0;font-size:.96rem;font-weight:600;line-height:1.4}
+.response-stage-head span{font:400 .68rem/1.4 var(--mono);color:var(--accent)}
+.php-assets{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 20px;list-style:none;padding:0;margin:0;overflow:hidden}
+.php-assets::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent 65%,color-mix(in srgb,var(--accent) 10%,transparent));border-right:1px solid var(--accent)}
+.php-asset{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center;gap:0 10px;min-width:0;padding:12px 0;border-bottom:1px solid var(--rule)}
+.php-asset svg{grid-row:1 / 3;width:30px;height:30px;color:var(--dim)}
+.php-asset b{font:500 .78rem/1.5 var(--mono);overflow-wrap:anywhere}
+.php-asset span{font-size:.72rem;line-height:1.5;color:var(--muted)}
+.php-asset.is-checked svg{color:var(--success)}
+.php-asset.is-checked[data-result="Upgrade needed"] svg,.php-asset.is-checked[data-result="Unreachable"] svg{color:var(--accent)}
+.php-asset.is-checked[data-result="Upgrade needed"] span,.php-asset.is-checked[data-result="Unreachable"] span{color:var(--accent)}
+.response-note{margin:0;color:var(--muted);font-size:.78rem;line-height:1.5}
+.php-proposal{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;gap:24px}
+.php-diff{padding:16px 0;border-block:1px solid var(--rule);display:grid;gap:8px;min-width:0}
+.php-diff small{font:400 .66rem/1.4 var(--mono);color:var(--muted)}
+.php-diff code{display:block;padding:8px 12px;font:500 .85rem/1.5 var(--mono);overflow-wrap:anywhere;white-space:normal}
+.php-diff .php-before{color:var(--muted);text-decoration:line-through}
+.php-diff .php-after{color:var(--success);background:color-mix(in srgb,var(--success) 7%,transparent)}
+.response-checks{display:grid;gap:12px;list-style:none;padding:0;margin:0}
+.response-checks li{display:flex;align-items:flex-start;gap:9px;font-size:.8rem;line-height:1.45;color:var(--muted)}
+.response-checks li::before{content:"○";flex:none;width:16px;color:var(--dim)}
+.response-checks li.is-checked{color:var(--ink)}
+.response-checks li.is-checked::before{content:"✓";color:var(--success)}
+.response-proof{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:28px;max-width:580px;margin:8px auto;width:100%}
+.response-seal{position:relative;display:grid;place-items:center;aspect-ratio:1;border:1px dashed var(--line);border-radius:50%;color:var(--muted)}
+.response-seal::after{content:"";position:absolute;inset:7px;border:2px solid transparent;border-top-color:var(--accent);border-radius:50%;opacity:0}
+.response-seal svg{width:54px;height:54px}
+.response-seal.is-checked{border-style:solid;border-color:var(--success);color:var(--success)}
+.response-seal.is-checked::after{opacity:0}
+.response-open{padding:8px 0;color:var(--accent);font-size:.76rem;border-top:1px solid var(--rule)}
+.response-controls{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:14px}
+.response-controls[hidden]{display:none}
+.response-controls button{min-height:40px;padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:none;font-size:.79rem;cursor:pointer}
+.response-controls button:hover{border-color:var(--accent)}
+.response-controls button:first-child{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600}
+.response-controls button:disabled{opacity:.5;cursor:default}
+.response-controls p{margin:0;flex:1;min-width:8em;color:var(--muted);font:400 .68rem/1.5 var(--mono)}
+.php-source{flex-basis:100%;font-size:.75rem!important;margin:0!important}
+@media (prefers-reduced-motion:no-preference){
+  .response-agent img,.response-handoff::after{transition:transform .5s ease}
+  .response-agent[aria-current="step"] img{transform:scale(1.04)}
+  .response-running .response-stage:not([hidden]){animation:php-arrive .4s ease both}
+  .response-running .php-assets::after{opacity:1;animation:php-sweep 7s linear both}
+  .response-running .response-seal:not(.is-checked)::after{opacity:1;animation:php-verify 2.4s linear infinite}
+  .response-running .is-checked svg,.response-running .response-checks .is-checked{animation:php-arrive .35s ease both}
+  .response-lab:not(.response-running) *,.response-lab:not(.response-running) ::after{animation-play-state:paused}
+  @keyframes php-arrive{from{opacity:.25;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes php-sweep{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+  @keyframes php-verify{to{transform:rotate(360deg)}}
+}
+@media (max-width:640px){
+  .response-lab{gap:16px}
+  .response-heading h3{font-size:.9rem}
+  .response-agent img{width:54px;height:54px}
+  .response-agent b{font-size:.84rem}
+  .response-agent span{font-size:.56rem;letter-spacing:0}
+  .response-handoff{top:27px}
+  .response-workspace{min-height:328px}
+  .php-assets{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+  .php-asset{grid-template-columns:25px minmax(0,1fr);gap:0 7px;padding:12px 0}
+  .php-asset svg{width:23px;height:23px}
+  .php-asset b{font-size:.7rem}
+  .php-asset span{font-size:.66rem}
+  .response-stage-head h4{font-size:.85rem}
+  .php-proposal{grid-template-columns:1fr;gap:14px}
+  .php-diff{padding:10px 0;gap:4px}
+  .php-diff code{padding:5px 8px;font-size:.78rem}
+  .response-checks{gap:10px}
+  .response-proof{grid-template-columns:64px minmax(0,1fr);gap:16px;margin-block:20px}
+  .response-seal svg{width:38px;height:38px}
+  .response-controls{gap:8px}
+  .response-controls p{flex-basis:100%;order:-1}
+}
+
+
+/* Work moves between owners and lanes; mission steps keep a shared record. */
+.work-board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-height:254px;gap:16px}
+.work-lane{min-width:0;display:flex;flex-direction:column;gap:12px}
+.work-lane + .work-lane{border-left:1px solid var(--rule);padding-left:16px}
+.work-lane h4{display:flex;justify-content:space-between;gap:6px;margin:0;font-size:.8rem;font-weight:500;color:var(--muted)}
+.work-lane:last-child h4{color:var(--success)}
+.work-lane-count{font:400 .68rem/1.5 var(--mono)}
+.work-lane ul{list-style:none;padding:0;margin:0;display:grid;align-content:start;gap:10px;min-height:180px}
+.work-ticket{min-width:0;padding:12px 10px;display:grid;gap:12px;border:1px solid var(--line);border-left:2px solid var(--accent);border-radius:6px;background:var(--card);view-transition-class:kanban-task}
+.work-ticket[data-verified="true"]{border-left-color:var(--success)}
+.work-ticket-title{display:flex;align-items:baseline;gap:6px}
+.work-ticket-title small{font:400 .6rem/1.4 var(--mono);color:var(--muted)}
+.work-ticket-title b{font-size:.82rem;line-height:1.4}
+.work-assignee{display:flex;align-items:center;gap:8px;min-width:0}
+.work-assignee img{width:30px;height:30px;object-fit:cover;border-radius:50%;border:1px solid var(--line)}
+.work-assignee span{display:grid;gap:3px;min-width:0}
+.work-assignee strong{font-size:.75rem;font-weight:500;line-height:1.2}
+.work-ticket-state{font:400 .61rem/1.4 var(--mono);color:var(--muted)}
+.work-ticket[data-verified="true"] .work-ticket-state{color:var(--success)}
+.work-approval{display:flex;align-items:center;gap:10px;border-top:1px solid var(--rule);padding-top:12px;color:var(--accent);font-size:.74rem;line-height:1.5}
+.work-approval img{width:28px;height:28px;border:1px solid var(--line);border-radius:50%;object-fit:cover;flex:none}
+.work-owner-strip{display:flex;align-items:center;gap:8px;font:400 .68rem/1.4 var(--mono);color:var(--muted)}
+.work-owner-strip img{width:30px;height:30px;object-fit:cover;border:1px solid var(--line);border-radius:50%}
+.mission-steps{position:relative;list-style:none;margin:0;padding:0;display:grid}
+.mission-steps::before,.mission-steps::after{content:"";position:absolute;left:28px;top:44px;bottom:44px;width:1px;background:var(--line)}
+.mission-steps::after{background:var(--accent);transform:scaleY(var(--mission-path,0));transform-origin:top}
+.mission-task{position:relative;display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:16px;min-height:92px;padding:12px 0}
+.mission-task + .mission-task{border-top:1px solid var(--rule)}
+.mission-avatar.response-agent{padding:0;border:0;z-index:1}
+.mission-avatar.response-agent img{width:56px;height:56px}
+.mission-task-copy{display:grid;gap:5px;min-width:0}
+.mission-owner{font:400 .65rem/1.4 var(--mono);color:var(--muted)}
+.mission-task h4{margin:0;font-size:.92rem;font-weight:600;line-height:1.4}
+.mission-task-state{font:500 .68rem/1.4 var(--mono);color:var(--muted);text-align:right}
+.mission-task[data-state="active"] .mission-task-state{color:var(--accent)}
+.mission-task[data-state="verified"] .mission-task-state{color:var(--success)}
+.mission-progress{display:flex;align-items:center;gap:16px;margin-block:10px 16px}
+.mission-progress progress{flex:1;min-width:0;height:5px;accent-color:var(--success);border:0;border-radius:0;background:var(--rule)}
+.mission-progress progress::-webkit-progress-bar{background:var(--rule)}
+.mission-progress progress::-webkit-progress-value{background:var(--success)}
+.mission-progress progress::-moz-progress-bar{background:var(--success)}
+.mission-progress span{font:400 .68rem/1.4 var(--mono);color:var(--muted)}
+.mission-handoff{display:grid;gap:10px;padding:12px 0 16px}
+.mission-delivery{display:flex;align-items:center;gap:12px}
+.mission-delivery img{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);object-fit:cover}
+.mission-handoff-path{position:relative;height:1px;width:96px;background:var(--line)}
+.mission-handoff-path::after{content:"";position:absolute;inset:0;background:var(--accent);transform:scaleX(var(--delivery-progress,0));transform-origin:left}
+.mission-handoff[data-sent="true"] .mission-handoff-path::after{background:var(--success)}
+.mission-handoff p{margin:0;font-size:.79rem;color:var(--text-soft)}
+:root{view-transition-name:none}
+::view-transition{pointer-events:none}
+@media (prefers-reduced-motion:no-preference){
+  .work-ticket[data-work-item="sessions"]{view-transition-name:kanban-sessions}
+  .work-ticket[data-work-item="address"]{view-transition-name:kanban-address}
+  ::view-transition-group(kanban-sessions),::view-transition-group(kanban-address){animation-duration:.7s;animation-timing-function:cubic-bezier(.22,.8,.28,1)}
+  ::view-transition-group(.kanban-task){animation-duration:.7s;animation-timing-function:cubic-bezier(.22,.8,.28,1)}
+  .response-running .mission-steps::after,.response-running .mission-handoff-path::after{transition:transform .6s ease}
+}
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+@media (max-width:640px){
+  .work-board{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px;min-height:444px;grid-auto-rows:1fr}
+  .work-lane + .work-lane{border-left:0;padding-left:0}
+  .work-lane h4{font-size:.73rem}
+  .work-lane ul{gap:8px;min-height:170px}
+  .work-ticket{padding:9px 7px;gap:8px}
+  .work-ticket-title{gap:4px}
+  .work-ticket-title b{font-size:.74rem}
+  .work-ticket-title small{font-size:.53rem}
+  .work-assignee{gap:6px}
+  .work-assignee img{width:25px;height:25px}
+  .work-assignee strong{font-size:.68rem}
+  .work-ticket-state{font-size:.55rem}
+  .work-approval{font-size:.7rem}
+  .mission-task{grid-template-columns:48px minmax(0,1fr);gap:5px 14px;min-height:108px}
+  .mission-avatar.response-agent{grid-row:1 / 3}
+  .mission-avatar.response-agent img{width:48px;height:48px}
+  .mission-task h4{font-size:.84rem}
+  .mission-task-state{grid-column:2;text-align:left;font-size:.64rem}
+  .mission-steps::before,.mission-steps::after{left:24px;top:54px;bottom:54px}
+  .mission-progress{gap:8px}
+  .mission-progress span{font-size:.58rem}
+  .mission-delivery{gap:10px}
+  .mission-handoff p{font-size:.74rem}
+}
+
+
+/* Shared memory: source evidence, connected knowledge, then shared context. */
+#brainResponse{gap:16px}
+.brain-map{position:relative;height:330px;width:100%}
+.brain-net{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.brain-wire{fill:none;stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.65}
+.brain-wire.is-linked{stroke:var(--accent);opacity:1}
+.brain-wire.is-shared{stroke:var(--success);opacity:1}
+.brain-constellation{fill:var(--dim);stroke:var(--line);stroke-width:.5;vector-effect:non-scaling-stroke;opacity:.28}
+.brain-point{fill:var(--bg-2);stroke:var(--line);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.brain-point.is-added{fill:var(--accent);stroke:var(--accent)}
+.brain-point.is-linked{fill:var(--success);stroke:var(--success)}
+.brain-packet{fill:var(--accent);stroke:var(--accent);stroke-width:1;vector-effect:non-scaling-stroke;opacity:0;transform-box:view-box;transform-origin:0 0}
+.brain-core{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:128px;height:128px;display:grid;align-content:center;justify-items:center;gap:7px;padding:10px;border:1px solid var(--accent);border-radius:50%;background:var(--bg-2);box-shadow:0 0 36px color-mix(in srgb,var(--accent) 7%,transparent);text-align:center}
+.brain-core[data-shared="true"]{border-color:var(--success)}
+.brain-core > span{font:500 .75rem/1.3 var(--mono);color:var(--accent)}
+.brain-core h4{margin:0;font-size:.8rem;font-weight:600;line-height:1.4}
+.brain-core small{font:400 .6rem/1.5 var(--mono);color:var(--muted);white-space:pre-line}
+.brain-person,.brain-person.response-agent{position:absolute;width:64px;height:64px;padding:0;border:0;display:block;transform:translate(-50%,-50%);z-index:1;background:none}
+.brain-person img,.brain-person.response-agent img{width:64px;height:64px;object-fit:cover;border:2px solid var(--line);border-radius:50%;background:var(--bg-2)}
+.brain-person.response-agent[aria-current="step"] img{border-color:var(--accent)}
+.brain-person .brain-person-label{position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);width:108px;display:grid;gap:3px;text-align:center;text-transform:none;letter-spacing:0;font:inherit;line-height:1.3;color:var(--ink)}
+.brain-person-label b{font-size:.8rem;font-weight:600;color:var(--ink)}
+.brain-person-label small{font:400 .6rem/1.4 var(--mono);color:var(--muted)}
+.brain-person[aria-current="step"] .brain-person-label small{color:var(--accent)}
+.brain-watch{left:16%;top:18%}
+.brain-ledger{left:50%;top:80%}
+.brain-atlas{left:84%;top:18%}
+.brain-proof{left:16%;top:72%}
+.brain-relay{left:84%;top:72%}
+.brain-receiver[data-ready="true"] img{border-color:var(--success)}
+.brain-receiver[data-ready="true"] small{color:var(--success)}
+.brain-records{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;list-style:none;padding:0;margin:0}
+.brain-records li{display:grid;align-content:start;gap:6px;border-top:1px solid var(--rule);padding-top:10px;min-width:0}
+.brain-record-head{display:flex;align-items:flex-start;gap:8px}
+.brain-record-head svg{width:16px;height:18px;flex:none;color:var(--muted)}
+.brain-record-head b{font-size:.79rem;font-weight:500;line-height:1.4}
+.brain-record-status{font:400 .65rem/1.4 var(--mono);color:var(--muted);min-height:2.8em}
+.brain-records li[data-state="added"] .brain-record-status{color:var(--accent)}
+.brain-records li[data-state="linked"] .brain-record-status{color:var(--success)}
+.brain-activity{margin:0;min-height:2.9em;font-size:.8rem;line-height:1.45;color:var(--text-soft)}
+.brain-evidence{flex-basis:100%;font-size:.78rem;color:var(--muted)}
+.brain-evidence summary{cursor:pointer;text-decoration:underline;text-underline-offset:4px;width:fit-content;min-height:28px;padding-block:4px}
+.brain-evidence .tour-graph-window{margin-top:12px;max-width:700px}
+@media (prefers-reduced-motion:no-preference){
+  .brain-wire{transition:opacity .4s ease}
+  .response-running[data-step="0"] .brain-packet-signin{animation:brain-ingest-signin 2.6s linear infinite}
+  .response-running[data-step="0"] .brain-packet-firewall{animation:brain-ingest-firewall 2.6s .8s linear infinite}
+  .response-running[data-step="1"] .brain-packet-ledger{animation:brain-link-memory 2.6s linear infinite}
+  .response-running[data-step="2"] .brain-packet-atlas{animation:brain-share-atlas 2.6s linear infinite}
+  .response-running[data-step="2"] .brain-packet-relay{animation:brain-share-relay 2.6s .5s linear infinite}
+  .response-running[data-step="2"] .brain-packet-proof{animation:brain-share-proof 2.6s 1s linear infinite}
+  @keyframes brain-ingest-signin{0%{transform:translate(160px,180px);opacity:0}10%{opacity:1}30%{transform:translate(300px,180px)}60%{transform:translate(300px,320px)}90%{opacity:1}100%{transform:translate(500px,400px);opacity:0}}
+  @keyframes brain-ingest-firewall{0%{transform:translate(160px,180px);opacity:0}10%{opacity:1}30%{transform:translate(300px,180px)}60%{transform:translate(300px,520px)}90%{opacity:1}100%{transform:translate(500px,400px);opacity:0}}
+  @keyframes brain-link-memory{0%{transform:translate(500px,800px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(500px,400px);opacity:0}}
+  @keyframes brain-share-atlas{0%{transform:translate(500px,400px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(840px,180px);opacity:0}}
+  @keyframes brain-share-relay{0%{transform:translate(500px,400px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(840px,720px);opacity:0}}
+  @keyframes brain-share-proof{0%{transform:translate(500px,400px);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translate(160px,720px);opacity:0}}
+}
+@media (max-width:640px){
+  .brain-map{height:410px}
+  .brain-person,.brain-person.response-agent{width:42px;height:42px}
+  .brain-person img,.brain-person.response-agent img{width:42px;height:42px}
+  .brain-person .brain-person-label{width:76px}
+  .brain-person-label b{font-size:.73rem}
+  .brain-person-label small{font-size:.52rem}
+  .brain-core{width:96px;height:96px;gap:4px;padding:8px}
+  .brain-core > span{font-size:.64rem}
+  .brain-core h4{font-size:.68rem}
+  .brain-core small{font-size:.5rem}
+  .brain-records{gap:10px}
+  .brain-record-head{gap:5px}
+  .brain-record-head b{font-size:.7rem}
+  .brain-record-head svg{width:12px;height:15px}
+  .brain-record-status{font-size:.58rem}
+  .brain-activity{font-size:.74rem;min-height:4.5em}
+}
+
+
+/* Incident conversation: questions, agent replies and a readable history. */
+.chat-visual{background:linear-gradient(90deg,rgba(17,17,16,.8),rgba(17,17,16,.94)),url(office.jpg) center/cover}
+.chat-layout{display:grid;grid-template-columns:minmax(0,.65fr) minmax(0,1.6fr);gap:28px;align-items:start}
+.chat-menu{display:grid;gap:16px}
+.chat-menu > p{margin:0;color:var(--muted);font-size:.8rem;line-height:1.6}
+.chat-topics{display:grid;gap:10px}
+.chat-topic.response-agent{grid-template-columns:44px minmax(0,1fr);align-items:center;justify-items:start;gap:12px;padding:12px 8px;text-align:left;border-bottom:1px solid var(--rule)}
+.chat-topic.response-agent img{width:44px;height:44px}
+.chat-topic.response-agent[aria-current="step"]{border-bottom-color:var(--accent)}
+.chat-topic .chat-topic-copy{display:grid;gap:5px;text-transform:none;letter-spacing:0}
+.chat-topic-copy b{font-size:.88rem;color:var(--ink)}
+.chat-topic-copy small{font:400 .62rem/1.4 var(--mono);color:var(--muted)}
+.chat-pane{position:relative;min-width:0;border:1px solid var(--line);border-radius:12px;background:rgba(21,21,20,.97)}
+.chat-pane-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+.chat-channel{display:grid;gap:4px}
+.chat-channel b{font-size:.81rem;font-weight:600}
+.chat-channel small{font:400 .6rem/1.4 var(--mono);color:var(--muted)}
+.chat-participants{display:flex;list-style:none;padding:0;margin:0}
+.chat-participants li + li{margin-left:-7px}
+.chat-participants img{width:28px;height:28px;object-fit:cover;border:2px solid var(--bg-2);border-radius:50%}
+.chat-scroll{height:430px;overflow-y:auto;overscroll-behavior-y:contain;overflow-anchor:none;padding:18px 16px;scrollbar-width:thin;scrollbar-color:var(--line) transparent;scroll-behavior:auto}
+.chat-scroll:focus-visible{outline-offset:-3px}
+.chat-transcript{list-style:none;display:grid;gap:16px;margin:0;padding:0}
+.chat-message{display:flex;align-items:flex-start;gap:10px;min-width:0;opacity:1;translate:0}
+.chat-message[hidden]{display:none;opacity:0;translate:0 7px}
+.chat-avatar,.chat-user-mark{width:38px;height:38px;flex:none;object-fit:cover;border:1px solid var(--line);border-radius:50%}
+.chat-user-mark{display:grid;place-items:center;background:var(--card);color:var(--accent)}
+.chat-user-mark svg{width:20px;height:20px}
+.chat-bubble{min-width:0;max-width:calc(100% - 48px);padding:11px 13px;border-radius:3px 12px 12px 12px;background:var(--card);border:1px solid var(--rule)}
+.chat-author{display:flex;align-items:baseline;gap:6px 10px;flex-wrap:wrap;font-size:.76rem;line-height:1.4}
+.chat-author b{font-weight:600}
+.chat-author small{font:400 .57rem/1.4 var(--mono);color:var(--muted)}
+.chat-bubble p{margin:6px 0 0;color:var(--text-soft);font-size:.85rem;line-height:1.5}
+.chat-bubble a{display:inline-block;margin-top:7px;font-size:.72rem;color:var(--accent);text-underline-offset:3px}
+.chat-message.chat-user{flex-direction:row-reverse}
+.chat-user .chat-bubble{background:color-mix(in srgb,var(--accent) 8%,var(--bg-2));border-radius:12px 3px 12px 12px}
+.chat-typing{display:flex;align-items:center;gap:10px;margin-top:16px;min-height:42px;color:var(--muted)}
+.chat-typing[hidden],.chat-user-mark[hidden],.chat-typing img[hidden],.chat-empty[hidden]{display:none}
+.chat-typing-copy{display:grid;gap:6px}
+.chat-typing-name{font:400 .64rem/1.4 var(--mono)}
+.chat-dots{display:flex;gap:5px}
+.chat-dots i{display:block;width:5px;height:5px;background:var(--accent);border-radius:50%;opacity:.5}
+.chat-empty{display:grid;place-items:center;min-height:90px;padding:16px;color:var(--muted);font-size:.8rem;text-align:center}
+.chat-follow{position:absolute;bottom:12px;right:12px;z-index:2;min-height:36px;border:1px solid var(--accent);border-radius:999px;padding:6px 12px;background:var(--bg-2);font-size:.72rem;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.3)}
+.chat-follow[hidden]{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .response-running .chat-message{transition:opacity .35s ease,translate .35s ease}
+  @starting-style{.response-running .chat-message{opacity:0;translate:0 7px}}
+  .response-running .chat-dots i{animation:chat-typing 1.8s ease-in-out infinite}
+  .response-running .chat-dots i:nth-child(2){animation-delay:.2s}
+  .response-running .chat-dots i:nth-child(3){animation-delay:.4s}
+  @keyframes chat-typing{0%,100%{opacity:.25}50%{opacity:1}}
+}
+@media (max-width:640px){
+  .chat-layout{grid-template-columns:1fr;gap:16px}
+  .chat-menu{gap:8px}
+  .chat-menu > p{display:none}
+  .chat-topics{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .chat-topic.response-agent{grid-template-columns:1fr;justify-items:center;padding:8px 2px;gap:8px;text-align:center}
+  .chat-topic.response-agent img{width:32px;height:32px}
+  .chat-topic-copy b{font-size:.73rem}
+  .chat-topic-copy small{display:none}
+  .chat-pane-head{padding:10px}
+  .chat-scroll{height:420px;padding:14px 10px}
+  .chat-message{gap:7px}
+  .chat-avatar,.chat-user-mark{width:30px;height:30px}
+  .chat-user-mark svg{width:17px;height:17px}
+  .chat-bubble{max-width:calc(100% - 37px);padding:9px}
+  .chat-bubble p{font-size:.78rem}
+  .chat-author{font-size:.7rem}
+  .chat-author small{font-size:.52rem}
+  .chat-participants img{width:23px;height:23px}
+}
+
+/* SOC: correlate signals, cut off the transfer, verify the evidence. */
+#socResponse .response-workspace{min-height:256px}
+.soc-signals{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;list-style:none;margin:0;padding:0}
+.soc-signals::before{content:"";position:absolute;left:16.67%;right:16.67%;top:20px;height:1px;background:var(--line)}
+.soc-signal{position:relative;display:grid;justify-items:center;gap:5px;text-align:center;min-width:0;color:var(--muted)}
+.soc-signal svg{width:42px;height:42px;padding:8px;border:1px solid var(--line);border-radius:50%;background:var(--bg-2)}
+.soc-signal b{font-size:.8rem;line-height:1.4}
+.soc-signal time,.soc-signal span{font:400 .65rem/1.5 var(--mono)}
+.soc-signal.is-linked svg{border-color:var(--accent);color:var(--accent)}
+.soc-signal.is-linked span{color:var(--accent)}
+.soc-case{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;padding:10px 14px;border-left:2px solid var(--line);background:color-mix(in srgb,var(--accent) 3%,transparent)}
+.soc-case.is-linked{border-left-color:var(--accent)}
+.soc-case code{font:500 .9rem/1.5 var(--mono);color:var(--accent)}
+.soc-case span{font-size:.8rem;color:var(--text-soft)}
+.soc-response-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;gap:28px;padding-block:12px}
+.soc-route{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;padding-top:2px}
+.soc-wire{position:absolute;left:16.67%;right:16.67%;top:23px;height:6px;overflow:hidden}
+.soc-wire::before{content:"";position:absolute;inset:2px 0 auto;height:1px;background:var(--line)}
+.soc-packets{position:absolute;inset:0;opacity:0}
+.soc-packets::after{content:"";position:absolute;left:0;top:0;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.soc-node{position:relative;display:grid;justify-items:center;gap:9px;text-align:center;min-width:0}
+.soc-node svg{width:46px;height:46px;padding:10px;background:var(--bg-2);color:var(--muted);border:1px solid var(--line);border-radius:50%}
+.soc-node span{font:400 .68rem/1.4 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.soc-route[data-blocked="true"] .soc-gateway svg{border-color:var(--success);color:var(--success)}
+.soc-route[data-blocked="true"] .soc-gateway span{color:var(--success)}
+.soc-transfer-state{grid-column:1 / -1;margin:8px 0 0;text-align:center;font:500 .7rem/1.5 var(--mono);color:var(--accent)}
+.soc-route[data-blocked="true"] .soc-transfer-state{color:var(--success)}
+.soc-proof-copy{display:grid;gap:12px;min-width:0}
+.soc-retries{display:flex;align-items:end;gap:4px;height:24px}
+.soc-retries i{flex:1;min-width:0;max-width:22px;height:12px;background:var(--rule);border-radius:2px 2px 0 0}
+.soc-retries i:nth-child(3n){height:24px}
+.soc-retries i:nth-child(3n + 1){height:18px}
+.soc-retries i.is-checked{background:var(--success)}
+.soc-retry-count{margin:5px 0 0;font:400 .65rem/1.5 var(--mono);color:var(--muted)}
+.soc-evidence{flex-basis:100%;font-size:.78rem;color:var(--muted)}
+.soc-evidence summary{cursor:pointer;text-decoration:underline;text-underline-offset:4px;width:fit-content;min-height:28px;padding-block:4px}
+.soc-evidence .tour-graph-window{margin-top:12px;max-width:700px;aspect-ratio:1.86}
+.soc-evidence .tour-graph-window img{width:303%;left:-130%;top:-38%}
+@media (prefers-reduced-motion:no-preference){
+  .response-running .soc-signal.is-linked svg{animation:php-arrive .4s ease both}
+  .response-running .soc-packets{opacity:1;animation:soc-transfer 1.8s linear infinite}
+  .response-running .soc-route[data-blocked="true"] .soc-packets{animation-name:soc-blocked-transfer}
+  .response-running .soc-retries i.is-checked{animation:php-arrive .3s ease both}
+  @keyframes soc-transfer{from{transform:translateX(0);opacity:1}to{transform:translateX(100%);opacity:1}}
+  @keyframes soc-blocked-transfer{0%{transform:translateX(0);opacity:1}65%{transform:translateX(48%);opacity:1}100%{transform:translateX(48%);opacity:0}}
+}
+@media (max-width:640px){
+  #socResponse .response-workspace{min-height:350px}
+  .soc-signals{gap:8px}
+  .soc-signal b{font-size:.72rem}
+  .soc-signal span,.soc-signal time{font-size:.58rem}
+  .soc-case{padding:9px 10px;gap:4px 12px}
+  .soc-case span{font-size:.74rem}
+  .soc-response-layout{grid-template-columns:1fr;gap:20px;padding-block:5px}
+  .soc-node span{font-size:.62rem}
+  .soc-proof-copy .response-checks li{font-size:.74rem}
+  .soc-retries{gap:3px}
+}
+
+@media (prefers-reduced-motion:no-preference){
+  .tour-track{scroll-behavior:smooth}
+}
+.tour-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:900px){
+  .hero .copy{grid-template-columns:1fr}
+  .hero .lede{max-width:57ch}
+}
+@media (max-width:640px){
+  .tour-controls{align-items:flex-start}
+  .tour-controls button{min-height:38px}
+  .tour-markers button{font-size:.76rem;padding-inline:7px}
+  .tour-arrows{flex-wrap:nowrap}
+  .tour-arrows button{min-width:32px;padding-inline:6px}
+  .tour-visual{min-height:320px}
+  .tour-slide:first-child video{object-position:54% center}
+  .tour-dashboard,.tour-briefing{padding:10px}
+  .tour-app-head{padding:10px}
+}
+
+/* capacity and outcomes */
+.asymmetry{display:grid;grid-template-columns:1fr 1fr;overflow:hidden}
+.asymmetry > div{padding:clamp(24px,4vw,44px);display:grid;gap:18px;align-content:start;min-width:0}
+.asymmetry > div + div{border-left:1px solid var(--line);background:rgba(239,186,124,.04)}
+.asymmetry h3{font-size:clamp(1.5rem,2.5vw,2rem)}
+.asymmetry p,.outcome p{margin:0;color:var(--text-soft)}
+.asymmetry ul{margin:0;padding-left:20px;color:var(--muted);display:grid;gap:12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin-top:48px}
+.stats > div{border-top:1px solid var(--rule);padding-top:20px;display:grid;gap:10px;align-content:start;min-width:0}
+.stats b{font-size:2.6rem;font-weight:650;letter-spacing:-.04em;line-height:1;color:var(--success)}
+.stats p{margin:0;color:var(--muted);font-size:.95rem}
+.stats cite{font:400 .68rem/1.5 var(--mono);font-style:normal;color:var(--muted)}
+.outcomes{display:grid;gap:0;border-top:1px solid var(--line)}
+.outcome{display:grid;grid-template-columns:.8fr 1.1fr 1fr;gap:32px;padding:32px 0;border-bottom:1px solid var(--line)}
+.outcome > div{display:grid;gap:12px;align-content:start;min-width:0}
+.outcome .eyebrow{font-size:.65rem}
+.outcome .lift .eyebrow{color:var(--success)}
+.outcome .owner .eyebrow{color:var(--muted)}
+.outcome h3{font-size:1.5rem}
+.outcome p{font-size:.96rem}
+@media(max-width:760px){.asymmetry,.stats,.outcome{grid-template-columns:1fr}.asymmetry > div + div{border-left:0;border-top:1px solid var(--line)}.outcome{gap:24px}}
+
+/* crew */
+.crew{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.agent{display:flex;flex-direction:column;text-align:left;padding:0;overflow:hidden;cursor:pointer;transition:border-color .25s,transform .25s}
+.agent:hover{border-color:var(--success);transform:translateY(-3px)}
+.agent img{width:100%;aspect-ratio:1;object-fit:cover;object-position:50% 20%;background:var(--bg-2)}
+.agent .body{padding:16px 18px 18px;display:grid;gap:6px;align-content:start}
+.agent .who{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.agent .who i{width:8px;height:8px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c);flex:0 0 auto}
+.agent .role{font:500 .66rem/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.agent .does{margin:0;color:var(--text-soft);font-size:.92rem;line-height:1.5}
+.agent .more{font-size:.86rem;font-weight:600;color:var(--success);margin-top:4px}
+.agent.lead{grid-column:span 2;flex-direction:row}
+.agent.lead img{width:46%;aspect-ratio:auto;flex:0 0 46%;object-position:50% 30%}
+.agent.lead .body{align-content:center;padding:28px}
+.agent.lead h3{font-size:1.9rem}
+@media (max-width:1040px){.crew{grid-template-columns:repeat(3,minmax(0,1fr))}.agent.lead{grid-column:span 3}}
+@media (max-width:700px){.crew{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.agent.lead{grid-column:span 2;flex-direction:column}.agent.lead img{width:100%;flex:none;aspect-ratio:1.3}.agent:not(.lead) .does,.agent:not(.lead) .more{display:none}.agent .body{padding:12px 14px 14px}}
+dialog{border:0;padding:0;background:transparent;color:inherit;max-width:min(780px,calc(100% - 32px));width:100%}
+dialog::backdrop{background:rgba(12,12,11,.72);backdrop-filter:blur(4px)}
+.dlg{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);overflow:hidden}
+.dlg img{width:100%;height:100%;object-fit:cover;object-position:50% 20%;min-height:340px}
+.dlg .body{padding:28px;display:grid;gap:16px;align-content:start}
+.dlg .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.dlg h3{font-size:2rem}
+.dlg dl{margin:0;display:grid}
+.dlg dl > div{padding:12px 0;border-top:1px solid var(--rule);display:grid;gap:4px}
+.dlg dt{font:500 .64rem/1.4 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.dlg dt.att{color:var(--accent)}
+.dlg dt.does{color:var(--success)}
+.dlg dd{margin:0;line-height:1.5}
+.x{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:none;cursor:pointer;flex:0 0 auto}
+.x:hover{border-color:var(--ink)}
+@media (max-width:640px){.dlg{grid-template-columns:1fr}.dlg img{min-height:0;aspect-ratio:1.7}}
+
+/* demo */
+.demo{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-areas:"stage story" "crew story";grid-template-rows:auto 1fr;gap:16px;align-items:start}
+.demo > *{min-width:0}
+.view{grid-area:stage;position:relative;isolation:isolate;overflow:hidden;aspect-ratio:2560/1434;border-radius:var(--radius);border:1px solid var(--line);background:#05060f}
+.world{position:absolute;left:0;top:0;transform-origin:0 0}
+@media (prefers-reduced-motion:no-preference){.world{transition:transform .95s cubic-bezier(.33,.9,.25,1)}}
+.world img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.spot{position:absolute;width:7%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:0;background:none;cursor:zoom-in;padding:0}
+.spot::before{content:"";position:absolute;inset:43%;border-radius:50%;background:var(--success);box-shadow:0 0 8px var(--success);opacity:.8}
+.spot:hover::before,.spot.on::before{inset:18%;border:1.5px solid var(--success);background:transparent;box-shadow:0 0 10px var(--success),0 0 8px var(--success) inset}
+.spot.on::before{box-shadow:0 0 0 80vw rgba(17,17,16,.48),0 0 10px var(--success),0 0 8px var(--success) inset}
+.spot.on{z-index:1}
+.view.zoomed .spot:not(.on){visibility:hidden}
+.view .label,.view .out{position:absolute;top:12px;z-index:2}
+.view .label{left:12px;color:var(--ink);border:1px solid var(--line);background:rgba(17,17,16,.88)}
+.view .out{right:12px}
+.actor{position:absolute;left:12px;bottom:12px;z-index:2;display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;background:rgba(17,17,16,.92);border:1px solid var(--line);border-radius:12px;pointer-events:none}
+.actor .av{width:36px;height:36px;border-color:var(--success)}
+.actor span span{display:block;color:var(--muted);font-size:.75rem;line-height:1.3}
+.rail{grid-area:crew;display:flex;gap:8px;flex-wrap:wrap}
+.rail button{display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border:1px solid rgba(190,213,172,.35);border-radius:999px;background:rgba(190,213,172,.07);color:var(--success);font-size:.82rem;font-weight:600;cursor:pointer}
+.rail button::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.rail button:hover{border-color:var(--success);color:#fff}
+.rail button[aria-pressed="true"]{background:var(--success);border-color:var(--success);color:#202b19;box-shadow:0 0 22px -4px var(--success)}
+.channel{grid-area:story;overflow:hidden}
+.playback{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.playback button[aria-disabled="true"]{opacity:.45;cursor:default;transform:none}
+.playback progress{width:clamp(64px,14vw,180px);height:8px;accent-color:var(--success)}
+.playback small{color:var(--muted);white-space:nowrap}
+.focus{padding:18px;display:grid;gap:10px}
+.focus h3{font-size:1.5rem}
+.focus p{margin:0;color:var(--text-soft);font-size:.95rem}
+.focus .eyebrow{color:var(--success);font-size:.7rem}
+.focus .handoff{color:var(--muted);font-size:.86rem}
+.focus .handoff b{color:var(--ink)}
+.focus ol{list-style:none;margin:0;padding:10px 12px;background:rgba(12,12,11,.7);border:1px solid var(--rule);border-radius:12px;display:grid;gap:6px}
+.focus li{font:400 .75rem/1.5 var(--mono);color:var(--text-soft);display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px}
+.focus li::before{content:"›";color:var(--success)}
+.focus li.ok::before{content:"✓"}
+.focus li.wait::before{content:"‖";color:var(--accent)}
+.av{width:44px;height:44px;border-radius:50%;flex:0 0 auto;border:1px solid var(--rule);background:var(--card) 50% 12%/170% no-repeat}
+.av[data-k="default"]{background-size:225%;background-position:50% 11%}
+.transcript{border-top:1px solid var(--line)}
+.transcript summary{padding:12px 18px;cursor:pointer;color:var(--muted);font-size:.9rem}
+.thread{max-height:17rem;overflow-y:auto;padding:6px;scrollbar-width:thin;scrollbar-color:var(--rule) transparent}
+.msg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:10px 12px;width:100%;background:none;border:0;border-radius:8px;text-align:left;cursor:pointer}
+.msg[aria-current="step"]{background:rgba(190,213,172,.10);box-shadow:inset 2px 0 var(--success)}
+.msg:hover{background:rgba(255,255,255,.04)}
+.msg .av{width:34px;height:34px}
+.msg:hover .av{border-color:var(--success)}
+.msg .by{display:flex;gap:9px;align-items:baseline}
+.msg b{font-size:.88rem;font-weight:600}
+.msg time{font:400 .62rem/1 var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
+.msg .message{display:block;margin:3px 0 0;font-size:.89rem;line-height:1.5;color:var(--text-soft)}
+.msg .message u{text-decoration:none;color:var(--success);font-weight:600}
+.brief{margin-top:16px;scroll-margin-top:84px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);overflow:hidden;transition:border-color .5s,box-shadow .5s}
+.brief.ready{border-color:var(--success);box-shadow:0 0 0 1px var(--success),0 30px 70px -40px rgba(0,0,0,.9)}
+.brief > div{padding:28px;display:grid;gap:14px;align-content:start;min-width:0}
+.brief > div + div{border-left:1px solid var(--line)}
+.brief .top{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.brief h3{font-size:1.5rem}
+.brief p{margin:0;color:var(--text-soft)}
+.ask{display:grid;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+.ask:last-child{border-bottom:0;padding-bottom:0}
+.ask .q{font-weight:600;line-height:1.4}
+.ask .do{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ask button:disabled{opacity:.35;cursor:default;transform:none}
+.ask .st{font:500 .64rem/1.4 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--success)}
+.ask .st.back{color:#ffb86b}
+@media (max-width:900px){.demo{grid-template-columns:1fr;grid-template-areas:"stage" "story" "crew"}.brief{grid-template-columns:1fr}.brief > div + div{border-left:0;border-top:1px solid var(--line)}}
+
+/* how */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;counter-reset:s}
+.steps li{counter-increment:s;padding:24px;display:grid;gap:10px;align-content:start;min-width:0}
+.steps li::before{content:"0" counter(s);font:500 .74rem/1 var(--mono);color:var(--accent);letter-spacing:.1em}
+.steps p{margin:0;color:var(--muted);font-size:.95rem}
+@media (max-width:900px){.steps{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.steps{grid-template-columns:1fr}}
+.line{margin-top:16px;padding:clamp(22px,4vw,40px);display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:48px;align-items:start}
+.line > *{min-width:0}
+.line .ctl{display:grid;gap:20px}
+.dial{display:grid;gap:10px}
+.dial input{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent;margin:0;cursor:ew-resize}
+.dial input::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--success),var(--mid),var(--accent))}
+.dial input::-moz-range-track{height:3px;border-radius:3px;background:linear-gradient(90deg,var(--success),var(--mid),var(--accent))}
+.dial input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--ink);border:5px solid var(--bg);box-shadow:0 0 0 1px var(--ink),0 0 18px rgba(238,240,255,.5);margin-top:-10px}
+.dial input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--ink);border:5px solid var(--bg);box-shadow:0 0 0 1px var(--ink)}
+.dial .lv{display:flex;justify-content:space-between}
+.dial .lv span{font:500 .66rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim);transition:color .2s}
+.dial .lv span.on{color:var(--ink)}
+.acts{position:relative;list-style:none;margin:0;padding:0;height:calc(9 * 52px)}
+.acts li{position:absolute;left:0;right:0;height:52px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--rule);transition:transform .55s cubic-bezier(.3,.8,.2,1),color .4s}
+.acts li.wait{color:var(--text-soft)}
+.acts .cut{border:0;justify-content:flex-start;gap:14px;font:600 .64rem/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--ink)}
+.acts .cut::before,.acts .cut::after{content:"";height:2px;border-radius:2px;background:linear-gradient(90deg,var(--mid),var(--accent));flex:1}
+.acts .cut::before{flex:0 0 18px}
+@media (max-width:900px){.line{grid-template-columns:1fr;gap:28px}}
+@media (max-width:480px){.acts li{font-size:.9rem}.acts .pill{padding:5px 8px;font-size:.58rem}}
+
+/* control */
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.trio > div{padding:26px;display:grid;gap:10px;align-content:start;min-width:0}
+.trio .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(190,213,172,.08);border:1px solid rgba(190,213,172,.35);color:var(--success)}
+.trio p{margin:0;color:var(--muted);font-size:.95rem}
+@media (max-width:860px){.trio{grid-template-columns:1fr}}
+
+/* faq */
+.faq{max-width:860px;margin:0 auto;border-top:1px solid var(--rule)}
+.faq details{border-bottom:1px solid var(--rule)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:24px;align-items:center;padding:22px 0;font-size:1.08rem;font-weight:600;letter-spacing:-.01em}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";font:400 1.2rem/1 var(--mono);color:var(--success);transition:transform .25s;flex:0 0 auto}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq p{margin:0 0 24px;color:var(--muted);max-width:44em}
+
+/* contact */
+.contact{background:var(--bg-2)}
+.contact .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center}
+.contact .grid > *{min-width:0}
+.contact h2{font-size:clamp(2.3rem,5vw,3.9rem)}
+.crewline{display:flex;flex-wrap:wrap;padding-left:10px;margin-top:8px}
+.crewline .av{margin-left:-10px;border:2px solid var(--bg)}
+form{padding:clamp(22px,3.4vw,36px);display:grid;gap:20px}
+.f{display:grid;gap:8px}
+.f label{font:500 .64rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.f input,.f select,.f textarea{font:400 1rem/1.4 var(--sans);color:var(--ink);background:rgba(12,12,11,.6);border:1px solid var(--rule);border-radius:12px;padding:12px 14px;width:100%}
+.f input::placeholder,.f textarea::placeholder{color:var(--dim)}
+.f select option{color:#111}
+.f textarea{min-height:96px;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus{outline:none;border-color:var(--success)}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.f2 > *{min-width:0}
+.sent{margin:0;color:var(--success);font-size:.9rem}
+@media (max-width:860px){.contact .grid{grid-template-columns:1fr;gap:36px}.f2{grid-template-columns:1fr}}
+
+footer{border-top:1px solid var(--rule)}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:32px;padding-block:56px 40px}
+footer h4{margin:0 0 12px;font:500 .64rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+footer ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+footer ul a{color:var(--text-soft);text-decoration:none;font-size:.92rem}
+footer ul a:hover{color:var(--ink)}
+footer .legal{grid-column:1/-1;border-top:1px solid var(--rule);padding-top:20px;display:flex;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
+@media (max-width:700px){footer .wrap{grid-template-columns:1fr 1fr}footer .wrap > div:first-child{grid-column:1/-1}}
+/* Keep focus content visible and remove spatial motion when requested. */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .btn:hover,.agent:hover{transform:none}
+}
+</style>
+<link rel="stylesheet" href="office/office.css">
+<script type="importmap">{"imports":{"three":"./office/three.module.js","three/addons/controls/OrbitControls.js":"./office/OrbitControls.js"}}</script>
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap">
+  <a class="mark" href="#top" aria-label="Scylax, back to top">SCYLAX</a>
+  <nav aria-label="Sections"><a href="#problem">Why Scylax</a><a href="#crew">The crew</a><a href="#demo">See it work</a><a href="#how">How it works</a><a href="#control">Control</a><a href="#faq">FAQ</a></nav>
+  <a class="btn sm" href="#contact">Book a briefing</a>
+</div></header>
+
+<main id="main" tabindex="-1">
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="copy">
+      <div class="hero-heading">
+        <p class="eyebrow">AI agents for security teams</p>
+        <h1>Security at <span>agentic speed.</span></h1>
+      </div>
+      <div class="hero-detail">
+        <p class="lede">Attackers are using AI to run more attacks in less time. Scylax agents investigate alerts, coordinate response and verify fixes across your existing tools. Your team decides what they can act on.</p>
+        <div class="cta"><a class="btn" href="#contact">Book a briefing <span aria-hidden="true">→</span></a><a class="hero-link" href="#product-tour">Take the product tour <span aria-hidden="true">↓</span></a></div>
+        <a class="hero-integrations" href="#integrations">Explore channels and integrations</a>
+      </div>
+    </div>
+    <section class="screen" id="product-tour" aria-label="Scylax product tour" aria-roledescription="carousel">
+      <div class="tour-controls" hidden>
+        <div class="tour-markers" role="group" aria-label="Choose a scene"></div>
+        <div class="tour-arrows" role="group" aria-label="Scene navigation">
+          <button type="button" id="tourPrev" aria-label="Previous scene" aria-disabled="true">←</button>
+          <button type="button" id="tourNext" aria-label="Next scene">→</button>
+        </div>
+      </div>
+      <div class="tour-transport" hidden>
+        <div class="tour-playback-buttons" role="group" aria-label="Tour playback"><button id="tourPlay" type="button">Pause tour</button><button id="tourReplay" type="button">Replay tour</button></div>
+        <div class="tour-run-progress"><p id="tourPlaybackStatus">Auto tour · Office (1 of 7)</p><progress id="tourSceneProgress" value="0" max="1" aria-label="Current scene progress"></progress></div>
+      </div>
+      <div class="tour-track" tabindex="0" role="group" aria-label="Product tour scenes">
+        <div class="tour-slide" role="group" aria-roledescription="slide" aria-label="Office, 1 of 7" data-scene="Office">
+          <div class="tour-visual tour-office" id="interactiveOffice" data-office-mode="video">
+            <div class="office-toolbar">
+              <p>Inside the Scylax Office <span class="small">· Example workflows</span></p>
+              <div class="office-modes" role="group" aria-label="Office experience">
+                <button type="button" id="officeGuided" aria-pressed="false">Enter 3D Office</button>
+                <button type="button" id="officeExplore" aria-pressed="false" disabled>Explore</button>
+                <button type="button" id="officePause" aria-pressed="false" hidden>Pause Office</button>
+                <button type="button" id="officeVideo" aria-pressed="true">Watch film</button>
+              </div>
+            </div>
+            <div class="office-case-chooser" id="officeCaseChooser" role="group" aria-label="Run a workflow inside the Office" hidden>
+              <span>Follow the work in this room</span>
+              <button type="button" data-office-case="soc" aria-pressed="false">SOC response</button>
+              <button type="button" data-office-case="php" aria-pressed="false">PHP remediation</button>
+              <button type="button" data-office-case="kanban" aria-pressed="false">Kanban tasks</button>
+              <button type="button" data-office-case="missions" aria-pressed="false">Missions</button>
+              <button type="button" data-office-case="brain" aria-pressed="false">Agentic Galaxy Brain</button>
+              <button type="button" data-office-case="chat" aria-pressed="false">Agent chat</button>
+            </div>
+            <div class="office-stage-wrap">
+              <video id="film" src="office.mp4" poster="office.jpg" muted playsinline preload="none" aria-label="A flythrough of the Scylax Office and the agents' desks"></video>
+              <button class="btn ghost sm toggle" type="button" id="filmBtn">Play Office film</button>
+              <div class="office-live agent-city" id="city3d-stage" hidden></div>
+              <div class="office-loading" id="officeLoading" role="status" hidden><b>Opening the 3D Office…</b><p>Preparing the room, agent desks and shared evidence. You can switch to the film at any time.</p></div>
+              <p class="office-hint" id="officeHint" hidden></p>
+              <div class="office-camera" role="group" aria-label="Office camera" hidden>
+                <button type="button" id="officeZoomIn" aria-label="Zoom into the Office">+</button>
+                <button type="button" id="officeZoomOut" aria-label="Zoom out of the Office">−</button>
+                <button type="button" id="officeHome">Reset view</button>
+              </div>
+            </div>
+            <section class="office-case" id="officeCase" aria-label="Workflow inside the 3D Office" hidden>
+              <div class="office-case-header"><div><small>Illustrative workflow · Inside the Office</small><h3 id="officeCaseTitle"></h3></div><div class="office-case-actions"><button type="button" id="officeCaseReplay">Replay workflow</button><button type="button" id="officeCaseNext">Next step</button></div></div>
+              <div class="office-case-steps" id="officeCaseSteps" role="group" aria-label="Choose a workflow step"></div>
+              <progress id="officeCaseProgress" max="27" value="0" aria-label="Office workflow progress"></progress>
+              <p id="officeCaseStatus" role="status" aria-live="polite"></p>
+              <p class="office-case-detail" id="officeCaseDetail"></p>
+              <p class="office-work-count" id="officeWorkCount" hidden></p>
+              <ul class="office-work-items" id="officeWorkItems" aria-label="Task ownership and verification" hidden></ul>
+              <ul class="office-brain-records" id="officeBrainRecords" aria-label="Evidence links and shared context" hidden></ul>
+              <ol class="office-messages" id="officeMessages" role="log" aria-label="Illustrative incident conversation" aria-live="off" aria-relevant="additions text" hidden></ol>
+              <ul class="office-case-facts" id="officeCaseFacts" aria-label="Workflow outcomes and open decisions"></ul>
+            </section>
+            <div class="office-story" id="officeStory" hidden>
+              <img id="officeStoryAvatar" src="crew/default.jpg" alt="" width="54" height="54">
+              <div><small id="officeStoryRole">Atlas · Coordination</small><h3 id="officeStoryTitle">One team. More capacity.</h3><p id="officeStoryText">Follow the agents from detection to a verified outcome.</p></div>
+              <div class="office-story-actions"><div class="office-path" id="officePath" role="group" aria-label="Workflow handoff"></div><button class="office-workflow" id="officeWorkflow" type="button">Follow a mission</button></div>
+            </div>
+            <div class="office-roster" id="officeRoster" role="group" aria-label="Explore an agent" hidden></div>
+            <p class="office-fallback-note" id="officeFallbackNote" role="status" hidden></p>
+            <div id="city3d-detail" hidden><h3></h3><p></p><small></small><b></b></div><span id="city3d-transfer" hidden></span><button type="button" data-city3d="pause" hidden>Pause transfers</button>
+          </div>
+          <div class="tour-caption"><div><h2>Step inside the Office</h2><p>Follow the guide, explore the desks, or select an agent to see their workflow.</p></div></div>
+        </div>
+        <div class="tour-slide" role="group" aria-roledescription="slide" aria-label="Kanban, 2 of 7" data-scene="Kanban">
+          <div class="tour-visual response-visual">
+            <div class="response-lab" id="kanbanResponse" data-step="0">
+              <div class="response-heading"><h3>INC-241 · Work in motion</h3><span>Example Kanban workflow</span></div>
+              <div class="response-agents" role="group" aria-label="Choose a Kanban handoff">
+                <span class="response-handoff" aria-hidden="true"></span>
+                <button class="response-agent" type="button" data-response-step="0" aria-current="step"><img src="crew/watch.jpg" width="76" height="76" alt=""><b>Watch</b><span>01 · Pick up</span></button>
+                <button class="response-agent" type="button" data-response-step="1"><img src="crew/relay.jpg" width="76" height="76" alt=""><b>Relay</b><span>02 · Respond</span></button>
+                <button class="response-agent" type="button" data-response-step="2"><img src="crew/proof.jpg" width="76" height="76" alt=""><b>Proof</b><span>03 · Verify</span></button>
+              </div>
+              <div class="work-board">
+                <div class="work-lane"><h4 id="workReady">Ready <span class="work-lane-count">2</span></h4><ul role="list" aria-labelledby="workReady" data-work-lane="0">
+                  <li class="work-ticket" data-work-item="sessions" data-verified="false"><div class="work-ticket-title"><small>01</small><b>End sessions</b></div><div class="work-assignee"><img src="crew/default.jpg" alt=""><span><strong>Atlas</strong><small class="work-ticket-state">Queued</small></span></div></li>
+                  <li class="work-ticket" data-work-item="address" data-verified="false"><div class="work-ticket-title"><small>02</small><b>Block address</b></div><div class="work-assignee"><img src="crew/default.jpg" alt=""><span><strong>Atlas</strong><small class="work-ticket-state">Queued</small></span></div></li>
+                </ul></div>
+                <div class="work-lane"><h4 id="workProgress">In progress <span class="work-lane-count">0</span></h4><ul role="list" aria-labelledby="workProgress" data-work-lane="1"></ul></div>
+                <div class="work-lane"><h4 id="workReview">Review <span class="work-lane-count">0</span></h4><ul role="list" aria-labelledby="workReview" data-work-lane="2"></ul></div>
+                <div class="work-lane"><h4 id="workVerified">Verified <span class="work-lane-count">0</span></h4><ul role="list" aria-labelledby="workVerified" data-work-lane="3"></ul></div>
+              </div>
+              <div class="work-approval"><img src="crew/gate.jpg" alt=""><span>Still awaiting the IT lead: password rotation and server isolation.</span></div>
+              <div class="response-controls" hidden><button id="kanbanPlay" class="response-play" type="button">Play board</button><p id="kanbanPlaybackStatus" class="response-status" role="status" aria-atomic="true">Step 1 of 3 · Watch picks up the tasks</p><button id="kanbanNext" class="response-next" type="button">Next step <span aria-hidden="true">→</span></button></div>
+            </div>
+          </div>
+          <div class="tour-caption"><div><h2>Watch the work move between agents</h2><p>Tasks change lanes and owners as Watch investigates, Relay responds and Proof verifies the result.</p></div></div>
+        </div>
+        <div class="tour-slide" role="group" aria-roledescription="slide" aria-label="Missions, 3 of 7" data-scene="Missions">
+          <div class="tour-visual response-visual">
+            <div class="response-lab" id="missionResponse" data-step="0">
+              <div class="response-heading"><h3>Mission · Stop the unauthorised transfer</h3><div class="work-owner-strip"><img src="crew/default.jpg" alt=""><span>Atlas · Coordinator</span></div></div>
+              <div>
+                <ol class="mission-steps" role="list">
+                  <li class="mission-task" data-mission-task="0" data-state="active"><button class="response-agent mission-avatar" type="button" data-response-step="0" aria-current="step" aria-labelledby="missionWatchName"><img src="crew/watch.jpg" width="56" height="56" alt=""></button><div class="mission-task-copy"><span class="mission-owner" id="missionWatchName">Watch · Detection</span><h4>Link the leaked login to the sign-in</h4></div><span class="mission-task-state">In progress</span></li>
+                  <li class="mission-task" data-mission-task="1" data-state="waiting"><button class="response-agent mission-avatar" type="button" data-response-step="1" aria-labelledby="missionRelayName"><img src="crew/relay.jpg" width="56" height="56" alt=""></button><div class="mission-task-copy"><span class="mission-owner" id="missionRelayName">Relay · Incident response</span><h4>End sessions and block the address</h4></div><span class="mission-task-state">Queued</span></li>
+                  <li class="mission-task" data-mission-task="2" data-state="waiting"><button class="response-agent mission-avatar" type="button" data-response-step="2" aria-labelledby="missionProofName"><img src="crew/proof.jpg" width="56" height="56" alt=""></button><div class="mission-task-copy"><span class="mission-owner" id="missionProofName">Proof · Verification</span><h4>Check the response against the logs</h4></div><span class="mission-task-state">Queued</span></li>
+                </ol>
+                <div class="mission-progress"><progress id="missionProgress" value="0" max="3" aria-label="Mission steps completed"></progress><span id="missionProgressText">0 of 3 steps complete</span></div>
+                <div class="mission-handoff" data-sent="false"><div class="mission-delivery"><img class="mission-sender" src="crew/watch.jpg" alt=""><span class="mission-handoff-path" aria-hidden="true"></span><img class="mission-recipient" src="crew/relay.jpg" alt=""></div><p id="missionHandoffText">Watch prepares the evidence for Relay.</p></div>
+                <div class="work-approval"><img src="crew/gate.jpg" alt=""><span>Atlas keeps password rotation and server isolation open for the IT lead.</span></div>
+              </div>
+              <div class="response-controls" hidden><button id="missionPlay" class="response-play" type="button">Play mission</button><p id="missionPlaybackStatus" class="response-status" role="status" aria-atomic="true">Step 1 of 3 · Watch investigates</p><button id="missionNext" class="response-next" type="button">Next step <span aria-hidden="true">→</span></button></div>
+            </div>
+          </div>
+          <div class="tour-caption"><div><h2>One mission. Clear ownership at every step.</h2><p>Select an agent to follow their task, the evidence they hand over and the result Proof verifies.</p></div></div>
+        </div>
+        <div class="tour-slide" role="group" aria-roledescription="slide" aria-label="Agent chat, 4 of 7" data-scene="Agent chat">
+          <div class="tour-visual response-visual chat-visual">
+            <div class="response-lab" id="chatResponse" data-step="0">
+              <div class="response-heading"><h3>INC-241 · Talk to the crew</h3><span>Example conversation</span></div>
+              <div class="chat-layout">
+                <div class="chat-menu">
+                  <p>Ask about the incident, follow the response and see what still needs your decision.</p>
+                  <div class="chat-topics" role="group" aria-label="Choose a conversation topic">
+                    <button class="response-agent chat-topic" type="button" data-response-step="0" aria-current="step"><img src="crew/watch.jpg" width="44" height="44" alt=""><span class="chat-topic-copy"><b>Incident</b><small>Watch explains</small></span></button>
+                    <button class="response-agent chat-topic" type="button" data-response-step="1"><img src="crew/relay.jpg" width="44" height="44" alt=""><span class="chat-topic-copy"><b>Response</b><small>Relay + Proof</small></span></button>
+                    <button class="response-agent chat-topic" type="button" data-response-step="2"><img src="crew/default.jpg" width="44" height="44" alt=""><span class="chat-topic-copy"><b>Decisions</b><small>Atlas briefs you</small></span></button>
+                  </div>
+                </div>
+                <div class="chat-pane">
+                  <div class="chat-pane-head"><span class="chat-channel"><b>Incident channel</b><small id="chatMessageCount">2 of 6 messages</small></span><ul class="chat-participants" role="list" aria-label="Agents in this conversation"><li><img src="crew/watch.jpg" width="28" height="28" alt="Watch"></li><li><img src="crew/relay.jpg" width="28" height="28" alt="Relay"></li><li><img src="crew/proof.jpg" width="28" height="28" alt="Proof"></li><li><img src="crew/default.jpg" width="28" height="28" alt="Atlas"></li></ul></div>
+                  <div class="chat-scroll" id="chatScroll" role="log" aria-label="Example incident conversation" aria-live="off" tabindex="0">
+                    <div class="chat-empty" id="chatEmpty" hidden>Your question starts the conversation.</div>
+                    <ol class="chat-transcript" role="list">
+                      <li class="chat-message chat-user" data-chat-message="0"><span class="chat-user-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></span><div class="chat-bubble"><div class="chat-author"><b>You</b><small>Incident question</small></div><p>What happened in INC-241? Is the transfer still running?</p></div></li>
+                      <li class="chat-message" data-chat-message="1"><img class="chat-avatar" src="crew/watch.jpg" width="38" height="38" alt=""><div class="chat-bubble"><div class="chat-author"><b>Watch</b><small>Detection</small></div><p>A leaked service account was used at 10:12. I linked the unusual sign-in to the chat leak and firewall evidence.</p></div></li>
+                      <li class="chat-message" data-chat-message="2" hidden><img class="chat-avatar" src="crew/relay.jpg" width="38" height="38" alt=""><div class="chat-bubble"><div class="chat-author"><b>Relay</b><small>Incident response</small></div><p>I ended the sessions and blocked the address at 10:16 under your approved response policy.</p></div></li>
+                      <li class="chat-message" data-chat-message="3" hidden><img class="chat-avatar" src="crew/proof.jpg" width="38" height="38" alt=""><div class="chat-bubble"><div class="chat-author"><b>Proof</b><small>Verification</small></div><p>The transfer stopped. All 14 retries were refused, with no further outbound traffic. Password rotation and server isolation still need approval.</p></div></li>
+                      <li class="chat-message chat-user" data-chat-message="4" hidden><span class="chat-user-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></span><div class="chat-bubble"><div class="chat-author"><b>You</b><small>Follow-up</small></div><p>What do you need me to decide?</p></div></li>
+                      <li class="chat-message" data-chat-message="5" hidden><img class="chat-avatar" src="crew/default.jpg" width="38" height="38" alt=""><div class="chat-bubble"><div class="chat-author"><b>Atlas</b><small>Coordinator</small></div><p>Approve the password rotation and server isolation. The supporting evidence is linked to INC-241.</p><a href="#demo">Review INC-241 evidence <span aria-hidden="true">→</span></a></div></li>
+                    </ol>
+                    <div class="chat-typing" id="chatTyping" hidden><img class="chat-avatar" src="crew/watch.jpg" width="38" height="38" alt=""><span class="chat-user-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></svg></span><span class="chat-typing-copy"><span class="chat-typing-name" id="chatTypingName">Watch is preparing a reply</span><span class="chat-dots" aria-hidden="true"><i></i><i></i><i></i></span></span></div>
+                  </div>
+                  <button class="chat-follow" id="chatFollow" type="button" hidden>Latest message <span aria-hidden="true">↓</span></button>
+                </div>
+              </div>
+              <div class="response-controls" hidden><button id="chatPlay" class="response-play" type="button">Play conversation</button><p id="chatPlaybackStatus" class="response-status" role="status" aria-atomic="true">Step 1 of 3 · You ask; Watch explains the incident</p><button id="chatNext" class="response-next" type="button">Next step <span aria-hidden="true">→</span></button></div>
+            </div>
+          </div>
+          <div class="tour-caption"><div><h2>Ask a question. Hear from the agents doing the work.</h2><p>Watch explains the incident, Relay and Proof report the response, and Atlas brings the decisions to you.</p></div></div>
+        </div>
+        <div class="tour-slide" role="group" aria-roledescription="slide" aria-label="DevSecOps and AppSec, 5 of 7" data-scene="DevSecOps / AppSec">
+          <div class="tour-visual response-visual">
+            <div class="response-lab" id="phpResponse" data-step="0">
+              <div class="response-heading"><h3>Critical PHP-FPM vulnerability</h3><span>Illustrative asset inventory</span></div>
+              <div class="response-agents" role="group" aria-label="Choose a PHP response step">
+                <span class="response-handoff" aria-hidden="true"></span>
+                <button class="response-agent" type="button" data-response-step="0" aria-current="step"><img src="crew/scout.jpg" width="76" height="76" alt=""><b>Scout</b><span>01 · Scan assets</span></button>
+                <button class="response-agent" type="button" data-response-step="1"><img src="crew/patch.jpg" width="76" height="76" alt=""><b>Patch</b><span>02 · Propose fixes</span></button>
+                <button class="response-agent" type="button" data-response-step="2"><img src="crew/proof.jpg" width="76" height="76" alt=""><b>Proof</b><span>03 · Verify</span></button>
+              </div>
+              <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+                <symbol id="php-host" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="24" height="10" rx="2"/><rect x="4" y="18" width="24" height="10" rx="2"/><path d="M9 9h2m4 0h8M9 23h2m4 0h8"/></g></symbol>
+                <symbol id="php-image" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="m16 3 12 7v13l-12 7L4 23V10Zm0 14L4 10m12 7 12-7M16 17v13M10 6l12 7"/></g></symbol>
+                <symbol id="php-app" viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="5" width="26" height="23" rx="2"/><path d="M3 12h26M7 9h1m3 0h1m0 8-4 3 4 3m8-6 4 3-4 3"/></g></symbol>
+              </defs></svg>
+              <div class="response-workspace">
+                <div class="response-stage" data-response-panel="0">
+                  <div class="response-stage-head"><h4>Scout maps the exposure</h4><span id="phpScanCount">6 assets in scope</span></div>
+                  <ul class="php-assets" role="list">
+                    <li class="php-asset" data-result="Upgrade needed"><svg aria-hidden="true"><use href="#php-host"/></svg><b>web-01</b><span>Upgrade needed</span></li>
+                    <li class="php-asset" data-result="Upgrade needed"><svg aria-hidden="true"><use href="#php-host"/></svg><b>web-02</b><span>Upgrade needed</span></li>
+                    <li class="php-asset" data-result="Upgrade needed"><svg aria-hidden="true"><use href="#php-image"/></svg><b>portal-image</b><span>Upgrade needed</span></li>
+                    <li class="php-asset" data-result="Current build"><svg aria-hidden="true"><use href="#php-image"/></svg><b>api-image</b><span>Current build</span></li>
+                    <li class="php-asset" data-result="Current build"><svg aria-hidden="true"><use href="#php-app"/></svg><b>worker-app</b><span>Current build</span></li>
+                    <li class="php-asset" data-result="Unreachable"><svg aria-hidden="true"><use href="#php-host"/></svg><b>legacy-host</b><span>Unreachable</span></li>
+                  </ul>
+                  <p class="response-note">Checks PHP versions, extensions and FPM settings. Unreachable assets stay open.</p>
+                </div>
+                <div class="response-stage" data-response-panel="1" hidden>
+                  <div class="response-stage-head"><h4>Patch prepares the upgrade</h4><span>3 affected assets → 1 proposal</span></div>
+                  <div class="php-proposal">
+                    <div class="php-diff"><small>Draft pull request · PHP runtime</small><code class="php-before">− PHP 8.4.27</code><code class="php-after">+ PHP 8.4.28</code><p class="response-note">web-01 · web-02 · portal-image</p></div>
+                    <ul class="response-checks php-fix-checks" role="list"><li>Patched package selected</li><li>Staging rollout prepared</li><li>Rollback steps attached</li></ul>
+                  </div>
+                  <p class="response-note">Vendor package fixes are checked before an upgrade is proposed.</p>
+                </div>
+                <div class="response-stage" data-response-panel="2" hidden>
+                  <div class="response-stage-head"><h4>Proof verifies the staging result</h4><span>Evidence before approval</span></div>
+                  <div class="response-proof">
+                    <div class="response-seal" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m24 4 16 7v12c0 11-16 21-16 21S8 34 8 23V11Z"/><path d="m16 24 6 6 11-13"/></svg></div>
+                    <ul class="response-checks php-proof-checks" role="list"><li>Patched PHP build running</li><li>Staging rescan passed</li><li>Application health checks passed</li></ul>
+                  </div>
+                  <div class="response-open">1 scan gap still open · production rollout needs owner approval</div>
+                  <p class="response-note">Before-and-after evidence is attached to the proposed change.</p>
+                </div>
+              </div>
+              <div class="response-controls" hidden>
+                <button id="phpPlay" class="response-play" type="button">Play response</button><p id="phpPlaybackStatus" class="response-status" role="status" aria-atomic="true">Step 1 of 3 · Scout scans the inventory</p><button id="phpNext" class="response-next" type="button">Next step <span aria-hidden="true">→</span></button>
+              </div>
+            </div>
+          </div>
+          <div class="tour-caption"><div><h2>New PHP vulnerability. Find it. Fix it. Prove it.</h2><p>Watch the agents scan, prepare the fix and verify it. Select an avatar to explore a step.</p></div><p class="php-source">Example response based on <a href="https://github.com/php/php-src/security/advisories/GHSA-qc49-hpvq-g2w6" target="_blank" rel="noopener noreferrer">PHP advisory CVE-2026-129289 · 19 Nov 2026</a>.</p></div>
+        </div>
+        <div class="tour-slide" role="group" aria-roledescription="slide" aria-label="Agentic Galaxy Brain, 6 of 7" data-scene="Agentic Galaxy Brain">
+          <div class="tour-visual response-visual">
+            <div class="response-lab" id="brainResponse" data-step="0">
+              <div class="response-heading"><h3>INC-241 · Shared case memory</h3><span>Example knowledge flow</span></div>
+              <div class="brain-map" role="group" aria-label="Choose Watch to add evidence, Ledger to link knowledge, or Atlas to share context">
+                <svg class="brain-net" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+                  <g class="brain-constellation"><path fill="none" d="M300 130 420 80 570 130 650 60M420 80 500 400M660 510 740 570 650 630M740 570 840 720M200 610 290 680 340 580"/><circle cx="300" cy="130" r="4"/><circle cx="420" cy="80" r="4"/><circle cx="570" cy="130" r="4"/><circle cx="650" cy="60" r="4"/><circle cx="660" cy="510" r="4"/><circle cx="740" cy="570" r="4"/><circle cx="650" cy="630" r="4"/><circle cx="200" cy="610" r="4"/><circle cx="290" cy="680" r="4"/><circle cx="340" cy="580" r="4"/></g>
+                  <path class="brain-wire" data-brain-wire="ingest-signin" d="M160 180 300 180 300 320"/>
+                  <path class="brain-wire" data-brain-wire="ingest-firewall" d="M160 180 300 180 300 520"/>
+                  <path class="brain-wire" data-brain-wire="signin" d="M300 320 500 400"/>
+                  <path class="brain-wire" data-brain-wire="firewall" d="M300 520 500 400"/>
+                  <path class="brain-wire" data-brain-wire="runbook" d="M500 800 500 400"/>
+                  <path class="brain-wire" data-brain-wire="atlas" d="M500 400 840 180"/>
+                  <path class="brain-wire" data-brain-wire="relay" d="M500 400 840 720"/>
+                  <path class="brain-wire" data-brain-wire="proof" d="M500 400 160 720"/>
+                  <circle class="brain-point" data-brain-point="0" cx="300" cy="320" r="8"/><circle class="brain-point" data-brain-point="1" cx="300" cy="520" r="8"/><circle class="brain-point" data-brain-point="2" cx="500" cy="620" r="8"/>
+                  <circle class="brain-packet brain-packet-signin" r="10"/><circle class="brain-packet brain-packet-firewall" r="10"/><circle class="brain-packet brain-packet-ledger" r="10"/><circle class="brain-packet brain-packet-atlas" r="10"/><circle class="brain-packet brain-packet-relay" r="10"/><circle class="brain-packet brain-packet-proof" r="10"/>
+                </svg>
+                <div class="brain-core" data-shared="false"><span>INC-241</span><h4>Shared context</h4><small id="brainCoreCount">0 records&#10;0 links</small></div>
+                <button class="response-agent brain-person brain-watch" type="button" data-response-step="0" aria-current="step"><img src="crew/watch.jpg" width="64" height="64" alt=""><span class="brain-person-label"><b>Watch</b><small>01 · Evidence</small></span></button>
+                <button class="response-agent brain-person brain-ledger" type="button" data-response-step="1"><img src="crew/ledger.jpg" width="64" height="64" alt=""><span class="brain-person-label"><b>Ledger</b><small>02 · Link</small></span></button>
+                <button class="response-agent brain-person brain-atlas" type="button" data-response-step="2"><img src="crew/default.jpg" width="64" height="64" alt=""><span class="brain-person-label"><b>Atlas</b><small>03 · Share</small></span></button>
+                <div class="brain-person brain-receiver brain-proof" data-brain-receiver="proof" data-ready="false"><img src="crew/proof.jpg" width="64" height="64" alt=""><span class="brain-person-label"><b>Proof</b><small>Awaiting context</small></span></div>
+                <div class="brain-person brain-receiver brain-relay" data-brain-receiver="relay" data-ready="false"><img src="crew/relay.jpg" width="64" height="64" alt=""><span class="brain-person-label"><b>Relay</b><small>Awaiting context</small></span></div>
+              </div>
+              <ul class="brain-records" role="list">
+                <li data-brain-record="0" data-state="waiting"><div class="brain-record-head"><svg viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2h9l5 5v15H3Zm9 0v6h5M6 12h8m-8 4h8"/></svg><b>Sign-in log</b></div><span class="brain-record-status">Queued</span></li>
+                <li data-brain-record="1" data-state="waiting"><div class="brain-record-head"><svg viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2h9l5 5v15H3Zm9 0v6h5M6 12h8m-8 4h8"/></svg><b>Firewall log</b></div><span class="brain-record-status">Queued</span></li>
+                <li data-brain-record="2" data-state="waiting"><div class="brain-record-head"><svg viewBox="0 0 20 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 2h9l5 5v15H3Zm9 0v6h5M6 12h8m-8 4h8"/></svg><b>Response runbook</b></div><span class="brain-record-status">Not linked yet</span></li>
+              </ul>
+              <p class="brain-activity" id="brainActivity">Watch adds a source-linked sign-in log.</p>
+              <div class="response-controls" hidden><button id="brainPlay" class="response-play" type="button">Play knowledge flow</button><p id="brainPlaybackStatus" class="response-status" role="status" aria-atomic="true">Step 1 of 3 · Watch adds evidence</p><button id="brainNext" class="response-next" type="button">Next step <span aria-hidden="true">→</span></button></div>
+            </div>
+          </div>
+          <div class="tour-caption"><div><h2>Agentic Galaxy Brain</h2><p>Evidence, runbooks and open decisions become shared context for every agent.</p></div><button class="btn ghost sm" type="button" id="zoomSoc" hidden>Zoom to SOC <span aria-hidden="true">→</span></button>
+            <details class="brain-evidence"><summary>View the knowledge graph</summary><div class="tour-graph-window"><img src="knowledge-overview.webp" loading="lazy" alt="The Agentic Galaxy Brain: linked notes across identity, detection, incident management and other security domains"></div></details>
+          </div>
+        </div>
+        <div class="tour-slide" role="group" aria-roledescription="slide" aria-label="SOC, 7 of 7" data-scene="SOC">
+          <div class="tour-visual response-visual">
+            <div class="response-lab" id="socResponse" data-step="0">
+              <div class="response-heading"><h3>INC-241 · Leaked login</h3><span>Example incident response</span></div>
+              <div class="response-agents" role="group" aria-label="Choose a SOC response step">
+                <span class="response-handoff" aria-hidden="true"></span>
+                <button class="response-agent" type="button" data-response-step="0" aria-current="step"><img src="crew/watch.jpg" width="76" height="76" alt=""><b>Watch</b><span>01 · Detect</span></button>
+                <button class="response-agent" type="button" data-response-step="1"><img src="crew/relay.jpg" width="76" height="76" alt=""><b>Relay</b><span>02 · Respond</span></button>
+                <button class="response-agent" type="button" data-response-step="2"><img src="crew/proof.jpg" width="76" height="76" alt=""><b>Proof</b><span>03 · Verify</span></button>
+              </div>
+              <div class="response-workspace">
+                <div class="response-stage" data-response-panel="0">
+                  <div class="response-stage-head"><h4>Watch connects the warning signs</h4><span id="socSignalCount">3 signals linked</span></div>
+                  <ol class="soc-signals" role="list">
+                    <li class="soc-signal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 3h16v13H9l-5 5Z"/><path d="M8 7h8M8 11h6"/></svg><b>Credential leak</b><time datetime="09:41">09:41</time><span>Evidence linked</span></li>
+                    <li class="soc-signal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3M17 13l4-4m0 0h-4m4 0v4"/></svg><b>Unusual sign-in</b><time datetime="10:12">10:12</time><span>Evidence linked</span></li>
+                    <li class="soc-signal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 4h13v16H3Zm13 8h6m-3-3 3 3-3 3M6 8h7m-7 4h4m-4 4h7"/></svg><b>Outbound transfer</b><time datetime="10:13">10:13</time><span>Evidence linked</span></li>
+                  </ol>
+                  <div class="soc-case"><code>INC-241</code><span id="socCaseState">Leaked account linked to an active transfer</span></div>
+                  <p class="response-note">Watch correlates the chat leak, sign-in and network evidence into one incident.</p>
+                </div>
+                <div class="response-stage" data-response-panel="1" hidden>
+                  <div class="response-stage-head"><h4>Relay cuts off the transfer</h4><span>10:16 · Approved response policy</span></div>
+                  <div class="soc-response-layout">
+                    <div class="soc-route" data-blocked="true">
+                      <span class="soc-wire" aria-hidden="true"><span class="soc-packets"></span></span>
+                      <div class="soc-node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="3" width="18" height="8" rx="1"/><rect x="3" y="14" width="18" height="7" rx="1"/><path d="M6 7h2m3 0h7M6 18h2m3 0h7"/></svg><span>SCR-FS01</span></div>
+                      <div class="soc-node soc-gateway"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m12 2 8 4v6c0 6-8 10-8 10S4 18 4 12V6Z"/><path d="m8 8 8 8m0-8-8 8"/></svg><span id="socGatewayState">Address blocked</span></div>
+                      <div class="soc-node"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a20 20 0 0 1 0 18 20 20 0 0 1 0-18Z"/></svg><span>Hostile address</span></div>
+                      <p class="soc-transfer-state" id="socTransferState">Transfer stopped</p>
+                    </div>
+                    <ul class="response-checks" role="list"><li>Active sessions ended</li><li>Hostile address blocked</li><li>Transfer stopped at 10:16</li></ul>
+                  </div>
+                  <div class="response-open">Password rotation and server isolation await their owner.</div>
+                  <p class="response-note">Relay executes the actions already permitted by your response policy.</p>
+                </div>
+                <div class="response-stage" data-response-panel="2" hidden>
+                  <div class="response-stage-head"><h4>Proof checks that the response held</h4><span>10:30 · Independent verification</span></div>
+                  <div class="response-proof">
+                    <div class="response-seal" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m24 4 16 7v12c0 11-16 21-16 21S8 34 8 23V11Z"/><path d="m16 24 6 6 11-13"/></svg></div>
+                    <div class="soc-proof-copy">
+                      <ul class="response-checks" role="list"><li>Original session ended</li><li>All 14 retries refused</li><li>No outbound traffic after 10:16</li></ul>
+                      <div><div class="soc-retries" role="img" aria-label="14 retry attempts confirmed blocked"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div><p class="soc-retry-count" id="socRetryCount">14 of 14 retries checked</p></div>
+                    </div>
+                  </div>
+                  <div class="response-open">2 decisions remain open · rotate the password and isolate the server</div>
+                  <p class="response-note">Evidence is attached to INC-241. The case remains open until the remaining actions are verified.</p>
+                </div>
+              </div>
+              <div class="response-controls" hidden>
+                <button class="response-play" id="socPlay" type="button">Play response</button><p class="response-status" id="socPlaybackStatus" role="status" aria-atomic="true">Step 1 of 3 · Watch detects the incident</p><button class="response-next" id="socNext" type="button">Next step <span aria-hidden="true">→</span></button>
+              </div>
+            </div>
+          </div>
+          <div class="tour-caption"><div><h2>Detect. Respond. Verify.</h2><p>Watch connects the signals. Relay runs approved actions. Proof checks that they held.</p></div><a class="btn sm" href="#demo">Walk through INC-241 <span aria-hidden="true">→</span></a>
+            <details class="soc-evidence"><summary>View linked incident evidence</summary><div class="tour-graph-window"><img src="knowledge-soc-demo.webp" loading="lazy" alt="The Agentic Galaxy Brain showing the INC-241 incident report linked to firewall logs, containment and verification notes"></div></details>
+          </div>
+        </div>
+      </div>
+      <p class="tour-status" role="status"></p>
+    </section>
+  </div>
+</section>
+
+<section class="band" id="problem"><div class="wrap">
+  <div class="sh">
+    <p class="eyebrow">The widening capacity gap</p>
+    <h2>More attacks. Less time to respond.</h2>
+    <p class="lede">Security teams were already short on people and time. Incidents competed with patching, risk reviews and audit work. Faster attacks leave defenders with more to investigate and less time to decide.</p>
+  </div>
+  <div class="asymmetry card">
+    <div>
+      <p class="eyebrow">The attacker's advantage</p>
+      <h3>One operator can run more campaigns.</h3>
+      <p>AI agents can chain together steps, adapt to what they find and work across targets in parallel. Google Threat Intelligence and Mandiant have observed their use in live intrusions and tracked experimentation by financially motivated actors.</p>
+      <p class="small"><a href="https://cloud.google.com/blog/topics/threat-intelligence/agentic-threat-activity-crosses-a-significant-threshold">Google Threat Intelligence Group and Mandiant · November 2026</a></p>
+    </div>
+    <div>
+      <p class="eyebrow">The defender's constraint</p>
+      <h3>Alerts still land in a queue.</h3>
+      <p>SIEM, endpoint and cloud tools surface signals. When analysts have to piece those signals together by hand, one investigation can tie up the people needed for the next. Evidence, containment approvals and fix verification all take time.</p>
+    </div>
+  </div>
+  <div class="stats">
+    <div><b>89%</b><p>more attacks by AI-enabled adversaries in 2025 than in 2024, in CrowdStrike's observations.</p><cite><a href="https://www.crowdstrike.com/en-us/blog/crowdstrike-2026-global-threat-report-findings/">CrowdStrike · Global Threat Report 2026</a></cite></div>
+    <div><b>55%</b><p>of respondents say their cybersecurity teams are understaffed.</p><cite><a href="https://www.isaca.org/about-us/newsroom/press-releases/2025/state-of-cybersecurity-2025-global-press-release">ISACA · State of Cybersecurity 2025</a></cite></div>
+    <div><b>47%</b><p>of respondents often feel overwhelmed by the workload they are expected to bear.</p><cite><a href="https://www.isc2.org/Insights/2025/12/2025-ISC2-Cybersecurity-Workforce-Study">ISC2 · Workforce Study 2025</a></cite></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="capacity"><div class="wrap">
+  <div class="sh"><p class="eyebrow">Multiply defensive capacity</p><h2>Turn signals into investigations your team can act on.</h2><p class="lede">Scylax uses evidence from the tools you already have. Specialist agents investigate in parallel, assemble cases and verify what changed. Your people decide what matters and authorise sensitive actions.</p></div>
+  <div class="outcomes">
+    <article class="outcome"><div><p class="eyebrow">When alerts pile up</p><h3>Investigation capacity</h3></div><div class="lift"><p class="eyebrow">Agents carry the work</p><p>Correlate sign-ins, network activity and threat intelligence into a case with cited evidence and proposed next steps.</p></div><div class="owner"><p class="eyebrow">People direct the response</p><p>Assess business impact and approve disruptive containment with the context in front of them.</p></div></article>
+    <article class="outcome"><div><p class="eyebrow">When fixes keep waiting</p><h3>Remediation follow-through</h3></div><div class="lift"><p class="eyebrow">Agents carry the work</p><p>Check exposure, propose code fixes and verify whether remediation actually closed the weakness.</p></div><div class="owner"><p class="eyebrow">People set priorities</p><p>Choose what matters most, schedule production changes and accept or reject residual risk.</p></div></article>
+    <article class="outcome"><div><p class="eyebrow">When evidence becomes another job</p><h3>Continuous assurance</h3></div><div class="lift"><p class="eyebrow">Agents carry the work</p><p>Collect case evidence as work happens, map it to controls and route outstanding decisions to their owners.</p></div><div class="owner"><p class="eyebrow">People own accountability</p><p>Review the record, challenge gaps and sign off on what goes to leadership or auditors.</p></div></article>
+  </div>
+  <p class="small">Measure the gain in a pilot: analyst time per case, age of unresolved work and verified fixes. Results depend on your integrations, permissions and workflows.</p>
+</div></section>
+
+<section class="band" id="integrations"><div class="wrap">
+  <div class="sh">
+    <p class="eyebrow">Channels and integrations</p>
+    <h2>Ask in chat. Investigate across your stack.</h2>
+    <p class="lede">Embed Scylax agents in the channels where your team works. Connect the security tools where they can find the evidence and take actions your team permits.</p>
+  </div>
+  <div class="asymmetry card">
+    <div>
+      <h3>Talk to agents in Slack, Teams or Discord</h3>
+      <p>Ask Watch about an alert, give Relay more context or request a briefing from Atlas in a channel you’ve connected. Agents can share findings and route decisions to the people who own them.</p>
+    </div>
+    <div>
+      <h3>Connect cloud, network and application security</h3>
+      <ul>
+        <li><strong>Cloud:</strong> Use alerts, audit logs and resource inventory from connected AWS, Azure and Google Cloud tools.</li>
+        <li><strong>Network:</strong> Bring in firewall events, traffic logs and alerts through your monitoring tools.</li>
+        <li><strong>Applications:</strong> Tie scanner findings to repositories, dependencies and pull requests so Patch can propose a fix.</li>
+      </ul>
+    </div>
+  </div>
+  <p>For example, ask Watch about a suspicious sign-in in Teams. It can bring back related cloud and firewall evidence, then hand the case to Relay for an authorised response.</p>
+</div></section>
+
+<section class="band alt" id="crew"><div class="wrap">
+  <div class="sh">
+    <p class="eyebrow">Meet the crew</p>
+    <h2>Specialist agents. Working alongside your people.</h2>
+    <p class="lede">Eleven agents cover detection, identity, cloud, response, code, risk and evidence. Atlas coordinates their work into a shared case and a concise briefing. Explore the roles and the decisions each one brings to you.</p>
+  </div>
+  <div class="crew" id="crewGrid"></div>
+</div></section>
+
+<section class="band" id="demo"><div class="wrap">
+  <div class="sh">
+    <p class="eyebrow">See it work · example scenario</p>
+    <h2>One case. A coordinated response.</h2>
+    <p class="lede">A leaked password becomes an active incident. Follow it desk by desk to see how the agents connect the evidence, stop the transfer and bring two decisions to the IT lead.</p>
+  </div>
+  <div class="playback" role="group" aria-label="Case playback">
+    <button class="btn sm" type="button" id="follow">Play case</button>
+    <button class="btn ghost sm" type="button" id="casePrev" aria-disabled="true">Back</button>
+    <button class="btn ghost sm" type="button" id="caseNext">Next</button>
+    <progress id="caseProgress" aria-label="Case progress" value="0" max="10"></progress>
+    <small id="caseCount">Overview</small>
+  </div>
+  <div class="demo">
+    <div class="view" id="view" role="group" aria-label="The Scylax Office">
+      <div class="world" id="world"><img src="office.jpg" alt="The Scylax office at night, with the agents at their desks."><div id="spots"></div></div>
+      <span class="label pill">The Office</span>
+      <button class="btn ghost sm out" type="button" id="out" hidden>Office overview</button>
+      <div class="actor" id="officeActor" aria-hidden="true" hidden></div>
+    </div>
+    <aside class="channel card" aria-label="Case channel">
+      <div class="focus" id="focus" aria-live="polite"></div>
+      <details class="transcript">
+        <summary>Case transcript</summary>
+        <div class="thread" id="thread"></div>
+      </details>
+    </aside>
+    <div class="rail" id="rail" role="group" aria-label="Explore agent desks"></div>
+  </div>
+  <article class="brief card" id="brief">
+    <div>
+      <div class="top"><p class="eyebrow">10:35 · Case briefing from Atlas</p><span class="pill wait" id="stamp">Case open</span></div>
+      <h3>Transfer cut off at 10:16. The case stays open.</h3>
+      <p>The leaked login was used from an address we had never seen. One 48 MB pricing file left before the firewall stopped the session. The evidence ties the leak to the transfer, but not to a named attacker, so Proof keeps the case open until each fix is confirmed.</p>
+    </div>
+    <div>
+      <p class="eyebrow" style="color:var(--muted)">Two decisions for the IT lead</p>
+      <div class="ask" data-ok="Approved · Gate is changing the password"><span class="q">Change the file-share password and clean up the chats.</span><div class="do"><button class="btn sm" type="button">Approve</button><button class="btn ghost sm no" type="button">Send back</button><span class="st" aria-live="polite"></span></div></div>
+      <div class="ask" data-ok="Approved · Relay is isolating the server"><span class="q">Isolate the file server now.</span><div class="do"><button class="btn sm" type="button">Approve</button><button class="btn ghost sm no" type="button">Send back</button><span class="st" aria-live="polite"></span></div></div>
+    </div>
+  </article>
+</div></section>
+
+<section class="band alt" id="how"><div class="wrap">
+  <div class="sh">
+    <p class="eyebrow">How it works</p>
+    <h2>From a signal to a verified outcome.</h2>
+    <p class="lede">Connected tools provide the context. Specialist agents share findings and coordinate the next step. Atlas brings your team a case to review, with evidence, open questions and decisions clearly marked.</p>
+  </div>
+  <ol class="steps">
+    <li class="card"><h3>Watch</h3><p>Sign-ins, network traffic, cloud changes, code and threat feeds, read continuously.</p></li>
+    <li class="card"><h3>Investigate</h3><p>Specialists join the dots, cite the logs behind each finding and say what they cannot prove.</p></li>
+    <li class="card"><h3>Contain</h3><p>Steps you have pre-approved run at once. Anything riskier waits for its owner.</p></li>
+    <li class="card"><h3>Verify</h3><p>Check whether the response held, record the evidence and flag anything still unresolved.</p></li>
+  </ol>
+  <div class="line card">
+    <div class="ctl">
+      <p class="eyebrow">You set the line</p>
+      <h3 style="font-size:clamp(1.5rem,2.6vw,2rem)">Decide what runs alone and what waits for you.</h3>
+      <div class="dial">
+        <input type="range" id="lvl" min="0" max="2" step="1" value="1" aria-label="Example approval policy">
+        <div class="lv" id="lvls"><span>Read only</span><span class="on">Limited</span><span>Extended</span></div>
+      </div>
+      <p class="lede" style="font-size:.98rem">Illustrative policy presets. In deployment, permissions and approvals are configured per action. This control only changes the preview.</p>
+    </div>
+    <ul class="acts" id="acts"></ul>
+  </div>
+</div></section>
+
+<section class="band" id="control"><div class="wrap">
+  <div class="sh">
+    <p class="eyebrow">Control</p>
+    <h2>The crew can investigate. It cannot be its own final authority.</h2>
+    <p class="lede">AI agents are fast and tireless, and they can still miss context or raise a false alarm. So the crew is built to be checked.</p>
+  </div>
+  <div class="trio">
+    <div class="card"><span class="ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></span><h3>Evidence with every finding</h3><p>Each finding cites the logs and files behind it, and says plainly what it cannot prove yet.</p></div>
+    <div class="card"><span class="ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span><h3>A person signs off</h3><p>Every risky action goes to its named owner for approval. Nothing beyond your line runs on its own.</p></div>
+    <div class="card"><span class="ic" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></span><h3>Watch any agent, live</h3><p>Select a desk in the Office and follow an agent step by step, or read back any case later.</p></div>
+  </div>
+</div></section>
+
+<section class="band alt" id="faq"><div class="wrap">
+  <div class="sh center"><p class="eyebrow">FAQ</p><h2>Questions security leaders ask first</h2></div>
+  <div class="faq">
+    <details open><summary>Does Scylax replace my security team?</summary><p>No. It gives a small team the reach of a larger one. Agents handle investigation tasks, evidence collection and follow-through; your people keep the judgement calls, the approvals and the relationships. Continuous coverage is part of that added capacity.</p></details>
+    <details><summary>What can the crew do without asking?</summary><p>Only what you allow. Reading, correlating and reporting run freely. Each containment step, such as ending a session or blocking an address, runs alone only if you have pre-approved it.</p></details>
+    <details><summary>How do I know what an agent is doing?</summary><p>Every agent has a desk in the Office. Select one to follow its steps as it works, or open any case to see who did what and why.</p></details>
+    <details><summary>Which channels and tools can I connect?</summary><p>Use Slack, Microsoft Teams or Discord as agent channels, and connect the cloud, network and application security sources relevant to your workflows. Available data and actions depend on the connections and permissions you configure. <a href="#integrations">See how channels and tools work together</a>.</p></details>
+    <details><summary>How will we know it is helping?</summary><p>Start with a defined workflow and baseline. Compare analyst time per case, unresolved case age, evidence completeness and fixes independently verified. Review errors and rework alongside throughput. The aim is more security work completed safely with the people you have.</p></details>
+    <details><summary>Who is it for?</summary><p>Security teams that are stretched thin: a few people covering a whole organisation, an on-call rota that never rests, or a backlog that grows faster than the team can clear it.</p></details>
+  </div>
+</div></section>
+
+<section class="band contact" id="contact"><div class="wrap grid">
+  <div style="display:grid;gap:22px">
+    <p class="eyebrow">Book a briefing</p>
+    <h2>See where agents can give your team time back.</h2>
+    <p class="lede">Bring one workflow that regularly backs up. We'll map what your agents could take on, which decisions stay with your people and how to measure the difference.</p>
+    <div class="crewline" id="crewLine" aria-hidden="true"></div>
+  </div>
+  <form class="card" id="form" novalidate>
+    <div class="f2"><div class="f"><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" placeholder="How should we address you?" required></div><div class="f"><label for="f-email">Work email</label><input id="f-email" name="email" type="email" autocomplete="email" placeholder="you@company.com" required></div></div>
+    <div class="f"><label for="f-size">Security team size</label><select id="f-size" name="size"><option>Just me</option><option selected>2 to 5 people</option><option>6 to 20 people</option><option>More than 20</option></select></div>
+    <div class="f"><label for="f-night">Where is your team stretched thinnest?</label><textarea id="f-night" name="night" placeholder="Alert investigations, vulnerability follow-up, audit evidence, or another growing backlog."></textarea></div>
+    <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><button class="btn" type="submit">Preview briefing request <span aria-hidden="true">→</span></button><p class="sent" id="sent" aria-live="polite"></p></div>
+    <p class="small" style="margin:0">This is a preview site. The form isn't connected yet, so nothing is sent.</p>
+  </form>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <div style="display:grid;gap:14px;align-content:start"><a class="mark" href="#top">SCYLAX</a><p class="small" style="margin:0;max-width:30em">AI security agents that multiply your team's capacity to defend.</p></div>
+  <div><h4>Product</h4><ul><li><a href="#crew">The crew</a></li><li><a href="#demo">See it work</a></li><li><a href="#how">How it works</a></li><li><a href="#integrations">Integrations</a></li><li><a href="#control">Control</a></li></ul></div>
+  <div><h4>Get started</h4><ul><li><a href="#contact">Book a briefing</a></li><li><a href="#faq">FAQ</a></li></ul></div>
+  <div class="legal"><span class="small">© 2026 Scylax</span><span class="small">Threat and workforce research is linked above. The Office film is recorded from the product. The case and approval controls simulate an investigation.</span></div>
+</div></footer>
+
+<dialog id="dlg" aria-labelledby="dlgName"><div class="dlg card" id="dlgBody"></div></dialog>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const img = k => `crew/${k}.jpg`;
+
+  /* ------------------------------------------------------------------ the crew */
+  const CREW = [
+    { k:'default', n:'Atlas', r:'Lead · chief of staff', c:'#ece8df', att:'Counts on your team seeing ten separate alerts and never the pattern behind them.', does:'Splits each case into tasks, checks every specialist\'s work, and briefs you in a few sentences, including what it cannot prove yet.', ask:'Closing a case, and anything the crew disagrees on.' },
+    { k:'gate', n:'Gate', r:'Identity and access', c:'#4fd98a', att:'Logs in with a password someone pasted into chat or reused elsewhere.', does:'Finds exposed credentials, watches every sign-in on the accounts at risk, and queues the reset.', ask:'Password resets and account lockouts.' },
+    { k:'watch', n:'Watch', r:'Detection', c:'#b4e04a', att:'Blends in with normal activity so no single alert looks serious.', does:'Joins events across systems into one detection with a timeline, and tunes the rules that cry wolf.', ask:'Turning a detection rule off.' },
+    { k:'scout', n:'Scout', r:'Cloud and network', c:'#4bb8ff', att:'Slips data out through forgotten servers and unencrypted services.', does:'Keeps a live map of what you run and what talks to the internet, and flags traffic that leaves where it shouldn\'t.', ask:'Changing a firewall or cloud rule.' },
+    { k:'signal', n:'Signal', r:'Threat intelligence', c:'#ff6257', att:'Reuses the same servers and tools across campaigns against your industry.', does:'Matches addresses, domains and malware in your logs to active campaigns, and warns the crew before they reach you.', ask:'Nothing. Signal reads and reports.' },
+    { k:'relay', n:'Relay', r:'Incident response', c:'#ff9a3d', att:'Moves fast in the minutes after getting in, while defenders are busy on other cases.', does:'Runs your playbooks step by step: ends sessions and blocks addresses you have pre-approved, and prepares the rest.', ask:'Isolating a server or taking a system offline.' },
+    { k:'proof', n:'Proof', r:'Vulnerabilities and verification', c:'#7d93ff', att:'Walks in through a known flaw that was marked as fixed.', does:'Confirms which weaknesses are really exposed, and checks that every fix and every containment step held.', ask:'Running an active test against production.' },
+    { k:'patch', n:'Patch', r:'Secure development', c:'#f4d24a', att:'Hides in a vulnerable dependency or a secret committed to a repository.', does:'Reviews code and dependencies, and proposes each fix as a pull request your developers can read.', ask:'Merging any change.' },
+    { k:'ledger', n:'Ledger', r:'Compliance and evidence', c:'#b38cff', att:'Counts on the incident leaving gaps in the record that auditors will question.', does:'Files the evidence for every case as it happens and maps it to the controls you report on.', ask:'Sending anything to a regulator or auditor.' },
+    { k:'steward', n:'Steward', r:'Risk', c:'#35d4c0', att:'Benefits when a known risk sits unowned on a register nobody reads.', does:'Rescores risks as incidents land and routes each decision to the person who owns it, with a due date.', ask:'Accepting a risk on the business\'s behalf.' },
+    { k:'trace', n:'Trace', r:'AI security', c:'#ff74d0', att:'Turns your own AI assistants against you with planted instructions.', does:'Tests your AI tools and agents for prompt injection and data leaks, and watches the boundaries they work within.', ask:'Changing what an AI tool is allowed to reach.' },
+  ];
+  const byKey = k => CREW.findIndex(c => c.k === k);
+  const av = k => `<span class="av" data-k="${k}" style="background-image:url(${img(k)})"></span>`;
+
+  $('#crewGrid').innerHTML = CREW.map((c, i) => `<button class="agent card${i === 0 ? ' lead' : ''}" type="button" data-i="${i}" style="--c:${c.c}">
+      <img src="${img(c.k)}" alt="" loading="lazy">
+      <span class="body"><span class="who"><h3>${c.n}</h3><i></i></span><span class="role">${c.r}</span><span class="does">${c.does}</span><span class="more">${i === 0 ? 'Meet Atlas' : 'More'} →</span></span></button>`).join('');
+  $('#crewLine').innerHTML = CREW.map(c => av(c.k)).join('');
+
+  const dlg = $('#dlg'), dlgBody = $('#dlgBody');
+  function openAgent(i) {
+    const c = CREW[i];
+    dlgBody.innerHTML = `<img src="${img(c.k)}" alt="">
+      <div class="body"><div class="top"><div><p class="eyebrow">${String(i + 1).padStart(2, '0')} of 11</p><h3 id="dlgName">${c.n}</h3><p class="small" style="margin:4px 0 0;color:var(--muted)">${c.r}</p></div><button class="x" type="button" data-a="close" aria-label="Close">×</button></div>
+      <dl><div><dt class="att">The attacker's move</dt><dd>${c.att}</dd></div><div><dt class="does">What ${c.n} does</dt><dd>${c.does}</dd></div><div><dt>Asks you first</dt><dd>${c.ask}</dd></div></dl>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sm" type="button" data-a="see">See ${c.n} at work <span aria-hidden="true">→</span></button><button class="btn ghost sm" type="button" data-a="next">Next: ${CREW[(i + 1) % 11].n}</button></div></div>`;
+    dlgBody.dataset.i = i;
+    if (!dlg.open) { try { dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); } }
+  }
+  $('#crewGrid').addEventListener('click', e => { const b = e.target.closest('.agent'); if (b) openAgent(+b.dataset.i); });
+  dlg.addEventListener('click', e => {
+    if (e.target === dlg) return dlg.close();
+    const a = e.target.closest('[data-a]')?.dataset.a, i = +dlgBody.dataset.i; if (!a) return;
+    if (a === 'close') dlg.close();
+    if (a === 'next') openAgent((i + 1) % 11);
+    if (a === 'see') {
+      dlg.close();
+      explore(i);
+      $('#follow').focus({preventScroll:true});
+      $('#demo').scrollIntoView({behavior:reduce ? 'auto' : 'smooth'});
+    }
+  });
+
+  /* ------------------------------------------------------------------ hero tour */
+  let tourPlayback = null;
+  let officePlayer = null, officeLoading = false, officeAttempted = false, officeVisible = false, officeGeneration = 0;
+  let officeInstance = null, officeLoadPromise = null;
+  const responsePlayers = new Map();
+  const film = $('#film'), filmBtn = $('#filmBtn');
+  const syncFilm = () => { filmBtn.textContent = film.paused ? 'Play Office film' : 'Pause Office film'; };
+  filmBtn.addEventListener('click', () => {
+    tourPlayback?.takeControl();
+    if (film.paused) { if (film.ended) film.currentTime = 0; film.play().catch(() => {}); }
+    else film.pause();
+  });
+  film.addEventListener('play', syncFilm); film.addEventListener('pause', syncFilm);
+  syncFilm();
+
+  const officeRoot = $('#interactiveOffice'), officeStage = $('#city3d-stage');
+  const guidedButton = $('#officeGuided'), exploreButton = $('#officeExplore'), videoButton = $('#officeVideo');
+  function paintOfficeLive(live) {
+    $('#product-tour').classList.toggle('office-only',live);
+    officeStage.hidden = !live;
+    film.hidden = live; filmBtn.hidden = live;
+    for (const selector of ['#officeStory', '#officeRoster', '#officeHint', '#officePause', '#officeCaseChooser', '.office-camera']) $(selector).hidden = !live;
+    if(!live) $('#officeCase').hidden=true;
+    videoButton.setAttribute('aria-pressed', String(!live));
+    if (!live) {
+      officeRoot.dataset.officeMode = 'video';
+      guidedButton.setAttribute('aria-pressed','false');exploreButton.setAttribute('aria-pressed','false');
+    }
+  }
+  function useOfficeFilm(message = '') {
+    officeGeneration++;officeLoading = false;
+    $('#officeLoading').hidden = true;
+    officePlayer?.pause();officePlayer?.setActive(false);officePlayer = null;
+    paintOfficeLive(false);
+    $('#officeFallbackNote').textContent = message;$('#officeFallbackNote').hidden = !message;
+    guidedButton.disabled = false;guidedButton.textContent = 'Enter 3D Office';exploreButton.disabled = true;
+    tourPlayback?.sync();
+  }
+  async function enterOffice(userInitiated = false) {
+    if (officeLoading || officePlayer) return;
+    officeAttempted = true;officeLoading = true;
+    const generation = ++officeGeneration;
+    film.pause();$('#officeLoading').hidden = false;guidedButton.disabled = true;
+    // Size the renderer in its real viewport while the loading cover is visible.
+    officeStage.hidden = false;
+    $('#officeFallbackNote').hidden = true;
+    let timeout;
+    try {
+      const load = async () => {
+        if (officeInstance) return officeInstance;
+        const {createOffice} = await import('./office/tour.js');
+        const instance = await createOffice({root:officeRoot,
+          onProgress:progress => officeRoot.dispatchEvent(new CustomEvent('responseprogress',{bubbles:true,detail:{progress}})),
+          onComplete:() => officeRoot.dispatchEvent(new CustomEvent('responsecomplete',{bubbles:true})),
+          onInteract:() => tourPlayback?.takeControl(),
+          onGuide:() => tourPlayback?.followOffice(),
+          onToggleTour:() => tourPlayback?.toggle(),
+          onWorkflow:index => {
+            tourPlayback?.pause();
+            const player = responsePlayers.get(tourSlides[index]);
+            player?.reset();moveTour(index);player?.play();
+            markers[index].focus({preventScroll:true});
+          },
+          onFailure:message => {tourPlayback?.pause();useOfficeFilm(message);officeInstance?.dispose();officeInstance=null;officeLoadPromise=null;}
+        });
+        officeInstance = instance;
+        return instance;
+      };
+      // Reuse a pending renderer when the visitor switches modes during loading.
+      // This avoids creating competing WebGL contexts in the same stage.
+      officeLoadPromise ??= load().catch(error => {officeLoadPromise=null;throw error;});
+      const instance = await Promise.race([officeLoadPromise,new Promise((_,reject) => {timeout=setTimeout(()=>reject(new Error('Office loading timed out')),20000);})]);
+      if (generation !== officeGeneration) {
+        if(!officePlayer && !officeLoading){instance.pause();instance.setActive(false);paintOfficeLive(false);}
+        return;
+      }
+      officePlayer=instance;officeLoading=false;clearTimeout(timeout);
+      $('#officeLoading').hidden=true;guidedButton.disabled=false;guidedButton.textContent='Guided tour';exploreButton.disabled=false;
+      paintOfficeLive(true);instance.reset();instance.setActive(officeVisible && tourIndex===0 && !document.hidden);
+      tourPlayback?.sync();
+      if(userInitiated && officeVisible && tourIndex===0)tourPlayback?.followOffice();
+    } catch(error) {
+      if (generation === officeGeneration) {
+        useOfficeFilm('The 3D Office could not open on this device. You can watch the Office film and explore every workflow below.');
+        if(!officeInstance) window.disposeShowcaseOffice?.();
+      }
+    } finally {clearTimeout(timeout);}
+  }
+  // The renderer's own Guided button listener handles subsequent guided replays.
+  guidedButton.addEventListener('click',() => {if(!officePlayer){tourPlayback?.pause();enterOffice(true);}});
+  videoButton.addEventListener('click',() => {tourPlayback?.pause();useOfficeFilm();film.play().catch(()=>{});});
+
+  const tourTrack = $('.tour-track');
+  const tourSlides = $$('.tour-slide');
+  const tourStatus = $('.tour-status');
+  const tourPrev = $('#tourPrev'), tourNext = $('#tourNext');
+  const tourLast = tourSlides.length - 1;
+  let tourIndex = 0, tourTarget = null, scrollTimer, scrollFrame;
+
+  const markers = tourSlides.map((slide, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = slide.dataset.scene;
+    button.addEventListener('click', () => { tourPlayback?.pause(); moveTour(i); });
+    $('.tour-markers').append(button);
+    return button;
+  });
+
+  function syncTourMarkers(index) {
+    markers.forEach((marker, i) => {
+      if (i === index) marker.setAttribute('aria-current', 'true');
+      else marker.removeAttribute('aria-current');
+    });
+    tourPrev.setAttribute('aria-disabled', String(index === 0));
+    tourNext.setAttribute('aria-disabled', String(index === tourLast));
+  }
+
+  function visibleScene() {
+    return Math.max(0, Math.min(tourLast, Math.round(tourTrack.scrollLeft / tourTrack.clientWidth)));
+  }
+
+  function settleTour() {
+    const index = visibleScene();
+    if (tourTarget !== null && index !== tourTarget) return;
+    tourTarget = null;
+    syncTourMarkers(index);
+    if (index === tourIndex) { tourPlayback?.sync(); return; }
+    tourSlides[tourIndex].removeAttribute('data-active');
+    tourIndex = index;
+    tourSlides[index].setAttribute('data-active', '');
+    tourStatus.textContent = `${tourSlides[index].dataset.scene}, scene ${index + 1} of ${tourSlides.length}`;
+    tourPlayback?.enter();
+  }
+
+  function moveTour(index) {
+    if (index < 0 || index > tourLast || index === (tourTarget ?? tourIndex)) return;
+    tourTarget = index;
+    syncTourMarkers(index);
+    if (index !== 0) {film.pause();officePlayer?.pause();officePlayer?.setActive(false);}
+    const behavior = reduce || Math.abs(index - visibleScene()) > 1 ? 'instant' : 'auto';
+    tourTrack.scrollTo({left:tourSlides[index].offsetLeft, behavior});
+    if (behavior === 'instant' || tourTrack.scrollLeft === tourSlides[index].offsetLeft) settleTour();
+  }
+
+  tourPrev.addEventListener('click', () => { tourPlayback?.pause(); moveTour((tourTarget ?? tourIndex) - 1); });
+  tourNext.addEventListener('click', () => { tourPlayback?.pause(); moveTour((tourTarget ?? tourIndex) + 1); });
+  const zoomSoc = $('#zoomSoc');
+  zoomSoc.addEventListener('click', () => {
+    tourPlayback?.pause();
+    moveTour(tourLast);
+    markers[tourLast].focus({preventScroll:true});
+    $('#product-tour').scrollIntoView({block:'start', behavior:'instant'});
+  });
+  for (const event of ['pointerdown', 'wheel', 'keydown']) {
+    tourTrack.addEventListener(event, () => { tourTarget = null; }, {passive:true});
+  }
+  const supportsScrollEnd = 'onscrollend' in tourTrack;
+  tourTrack.addEventListener('scroll', () => {
+    if (tourTarget === null && !scrollFrame) {
+      scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = null;
+        const index = visibleScene();
+        syncTourMarkers(index);
+        if (index !== 0 && !film.paused) film.pause();
+      });
+    }
+    if (!supportsScrollEnd) {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(settleTour, 150);
+    }
+  }, {passive:true});
+  if (supportsScrollEnd) tourTrack.addEventListener('scrollend', settleTour);
+  syncTourMarkers(0);
+  tourSlides[0].setAttribute('data-active', '');
+  $('.tour-controls').hidden = false;
+  zoomSoc.hidden = false;
+
+  /* ------------------------------------------------------------------ agent response playback */
+  function createResponsePlayback(lab, {labels, complete, onFrame, noun = 'response', initialFrame = 6, tickMs = 1000, onPlayback = () => {}}) {
+    const find = selector => lab.querySelector(selector);
+    const all = selector => [...lab.querySelectorAll(selector)];
+    const slide = lab.closest('.tour-slide');
+    const agents = all('[data-response-step]'), panels = all('[data-response-panel]');
+    const playButton = find('.response-play'), nextButton = find('.response-next');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    let frame = initialFrame, requested = false, visible = false, playbackTimer;
+
+    function draw() {
+      const step = Math.min(2, Math.floor(frame / 7)), tick = Math.min(6, frame - step * 7);
+      lab.dataset.step = step;
+      agents.forEach((agent, i) => {
+        if (i === step) agent.setAttribute('aria-current', 'step');
+        else agent.removeAttribute('aria-current');
+      });
+      panels.forEach((panel, i) => { panel.hidden = i !== step; });
+      all('.response-checks').forEach(list => {
+        [...list.children].forEach((item, i) => {
+          const checked = tick >= (i + 1) * 2;
+          item.classList.toggle('is-checked', checked);
+          item.setAttribute('aria-label', `${item.textContent}: ${checked ? 'complete' : 'pending'}`);
+        });
+      });
+      find('.response-seal')?.classList.toggle('is-checked', step === 2 && tick === 6);
+      const label = frame >= 20 ? complete : `Step ${step + 1} of 3 · ${labels[step]}`;
+      if (find('.response-status').textContent !== label) find('.response-status').textContent = label;
+      playButton.textContent = `${requested ? 'Pause' : (frame >= 20 ? 'Replay' : 'Play')} ${noun}`;
+      nextButton.disabled = step === 2;
+      onFrame({step, tick, find, all, playing: requested, animate: requested && visible && slide.hasAttribute('data-active') && !document.hidden && !motion.matches});
+      lab.dispatchEvent(new CustomEvent('responseprogress', {bubbles:true, detail:{progress:frame / 20}}));
+    }
+
+    function sync() {
+      clearTimeout(playbackTimer);
+      const inView = visible && slide.hasAttribute('data-active') && !document.hidden;
+      const running = inView && requested;
+      lab.classList.toggle('response-running', running && !motion.matches);
+      onPlayback(running && !motion.matches);
+      if (running) playbackTimer = setTimeout(() => {
+        frame++;
+        if (frame >= 20) { frame = 20; requested = false; }
+        draw(); sync();
+        if (frame === 20) lab.dispatchEvent(new CustomEvent('responsecomplete', {bubbles:true}));
+      }, tickMs);
+    }
+
+    function selectStep(step) {
+      requested = false; frame = step * 7 + 6;
+      draw(); sync();
+    }
+    agents.forEach((agent, i) => agent.addEventListener('click', () => { tourPlayback?.takeControl(); selectStep(i); }));
+    nextButton.addEventListener('click', () => { tourPlayback?.takeControl(); selectStep(Math.min(2, Math.floor(frame / 7) + 1)); });
+    playButton.addEventListener('click', () => {
+      tourPlayback?.takeControl();
+      if (!requested && (frame >= 20 || frame % 7 === 6)) frame = frame >= 20 ? 0 : Math.floor(frame / 7) * 7;
+      requested = !requested;
+      draw(); sync();
+    });
+    new IntersectionObserver(entries => {
+      visible = entries[0].intersectionRatio >= .2;
+      sync();
+    }, {threshold:.2}).observe(lab);
+    new MutationObserver(sync).observe(slide, {attributes:true, attributeFilter:['data-active']});
+    document.addEventListener('visibilitychange', sync);
+    motion.addEventListener('change', () => {
+      if (motion.matches) { requested = false; frame = Math.min(2, Math.floor(frame / 7)) * 7 + 6; draw(); }
+      sync();
+    });
+    draw(); find('.response-controls').hidden = false;
+    responsePlayers.set(slide, {
+      play() { if (frame < 20 && !requested) { requested = true; draw(); sync(); } },
+      pause() { requested = false; draw(); sync(); },
+      reset() { requested = false; frame = 0; draw(); sync(); },
+      get progress() { return frame / 20; },
+      get finished() { return frame === 20; }
+    });
+  }
+
+  let kanbanTransition = null, kanbanSignature = '';
+  createResponsePlayback($('#kanbanResponse'), {
+    noun: 'board',
+    initialFrame: 0,
+    labels: ['Watch picks up the tasks', 'Relay responds and hands off', 'Proof verifies both outcomes'],
+    complete: '2 tasks verified · password rotation and isolation still need approval',
+    onFrame({step, tick, find, all, animate}) {
+      const states = [0, 1].map(i => {
+        if (step === 0) {
+          const picked = tick >= (i === 0 ? 1 : 3);
+          return {lane: picked ? 1 : 0, owner: picked ? 'watch' : 'default', status: picked ? (tick === 6 ? 'Evidence linked' : 'Investigating') : 'Queued'};
+        }
+        if (step === 1) {
+          const applied = tick >= (i === 0 ? 3 : 5), picked = i === 0 || tick >= 2;
+          return {lane: applied ? 2 : 1, owner: picked ? 'relay' : 'watch', status: applied ? 'Ready for Proof' : (picked ? 'Responding' : 'Evidence linked')};
+        }
+        const verified = tick >= (i === 0 ? 3 : 5), picked = i === 0 || tick >= 2;
+        return {lane: verified ? 3 : 2, owner: picked ? 'proof' : 'relay', status: verified ? '✓ Verified' : (picked ? 'Verifying' : 'Ready for Proof')};
+      });
+      const signature = JSON.stringify(states);
+      if (signature === kanbanSignature) return;
+      kanbanSignature = signature;
+      const update = () => {
+        if (kanbanSignature !== signature) return;
+        ['sessions', 'address'].forEach((key, i) => {
+          const card = find(`[data-work-item="${key}"]`), state = states[i], lane = find(`[data-work-lane="${state.lane}"]`);
+          if (card.parentElement !== lane) lane.append(card);
+          card.querySelector('.work-assignee img').src = img(state.owner);
+          card.querySelector('.work-assignee strong').textContent = CREW[byKey(state.owner)].n;
+          card.querySelector('.work-ticket-state').textContent = state.status;
+          card.dataset.verified = state.lane === 3;
+        });
+        all('.work-lane').forEach(lane => {
+          lane.querySelector('.work-lane-count').textContent = lane.querySelectorAll('.work-ticket').length;
+        });
+      };
+      kanbanTransition?.skipTransition();
+      if (animate && document.startViewTransition) {
+        const transition = document.startViewTransition(update);
+        kanbanTransition = transition;
+        transition.ready.catch(() => {});
+        transition.finished.catch(() => {}).finally(() => {
+          if (kanbanTransition === transition) kanbanTransition = null;
+        });
+      } else update();
+    },
+    onPlayback(running) { if (!running) kanbanTransition?.skipTransition(); }
+  });
+
+  createResponsePlayback($('#missionResponse'), {
+    noun: 'mission',
+    initialFrame: 0,
+    labels: ['Watch investigates', 'Relay picks up the response', 'Proof verifies the mission evidence'],
+    complete: 'Response tasks verified · 2 decisions remain with the IT lead',
+    onFrame({step, tick, find, all}) {
+      const verified = step === 2 && tick === 6;
+      const activeLabels = ['Investigating', 'Responding', 'Verifying'];
+      const handoffLabels = ['Handed to Relay', 'Handed to Proof', '✓ Verified'];
+      all('.mission-task').forEach((task, i) => {
+        task.dataset.state = verified ? 'verified' : (i === step ? 'active' : (i < step ? 'complete' : 'waiting'));
+        task.querySelector('.mission-task-state').textContent = verified ? '✓ Verified' : (i < step ? '✓ Complete' : (i > step ? 'Queued' : (tick === 6 ? handoffLabels[i] : activeLabels[i])));
+      });
+      find('.mission-steps').style.setProperty('--mission-path', Math.min(1, (step + tick / 6) / 2));
+      const completed = verified ? 3 : step + (tick === 6 ? 1 : 0);
+      find('#missionProgress').value = completed;
+      find('#missionProgressText').textContent = `${completed} of 3 steps complete`;
+      const sender = ['watch', 'relay', 'proof'][step], recipient = ['relay', 'proof', 'default'][step];
+      find('.mission-sender').src = img(sender);
+      find('.mission-recipient').src = img(recipient);
+      find('.mission-handoff').dataset.sent = tick === 6;
+      find('.mission-handoff-path').style.setProperty('--delivery-progress', tick / 6);
+      const pending = ['Watch prepares the incident evidence for Relay.', 'Relay prepares the response record for Proof.', 'Proof checks the evidence before briefing Atlas.'];
+      const sent = ['Watch hands the incident evidence to Relay.', 'Relay hands the response record to Proof.', 'Proof sends the verified response to Atlas. Two decisions stay open.'];
+      find('#missionHandoffText').textContent = tick === 6 ? sent[step] : pending[step];
+    }
+  });
+
+  createResponsePlayback($('#phpResponse'), {
+    labels: ['Scout scans the inventory', 'Patch proposes the upgrade', 'Proof verifies staging'],
+    complete: 'Staging verified · production approval and 1 scan gap remain open',
+    onFrame({tick, find, all}) {
+      all('.php-asset').forEach((asset, i) => {
+        const checked = tick > i;
+        asset.classList.toggle('is-checked', checked);
+        asset.querySelector('span').textContent = checked ? asset.dataset.result : (i === tick ? 'Scanning…' : 'Queued');
+      });
+      find('#phpScanCount').textContent = tick === 6 ? '3 upgrades · 1 scan gap' : `${tick} of 6 assets reviewed`;
+    }
+  });
+  const chatScroll = $('#chatScroll'), chatFollowButton = $('#chatFollow');
+  const chatBeats = [
+    {author:'you', typingFrom:0, at:1},
+    {author:'watch', typingFrom:2, at:4},
+    {author:'relay', typingFrom:7, at:9},
+    {author:'proof', typingFrom:10, at:12},
+    {author:'you', typingFrom:14, at:15},
+    {author:'default', typingFrom:16, at:18}
+  ];
+  let chatFollowing = true, chatLastCount = -1, chatLastTyping = '';
+  chatScroll.addEventListener('scroll', () => {
+    chatFollowing = chatScroll.scrollHeight - chatScroll.clientHeight - chatScroll.scrollTop < 32;
+    chatFollowButton.hidden = chatFollowing;
+  });
+  chatFollowButton.addEventListener('click', () => {
+    chatFollowing = true;
+    chatScroll.scrollTo({top:chatScroll.scrollHeight, behavior:'instant'});
+    chatFollowButton.hidden = true;
+    chatScroll.focus({preventScroll:true});
+  });
+  createResponsePlayback($('#chatResponse'), {
+    noun: 'conversation',
+    tickMs: 1600,
+    labels: ['You ask; Watch explains the incident', 'Relay and Proof report the response', 'You follow up; Atlas briefs you'],
+    complete: 'Incident explained · 2 decisions still need your approval',
+    onFrame({step, tick, find, all, playing}) {
+      const frame = step * 7 + tick;
+      const count = chatBeats.filter(beat => frame >= beat.at).length;
+      const typing = chatBeats.find(beat => frame >= beat.typingFrom && frame < beat.at)?.author || '';
+      if (count < chatLastCount || (!playing && count !== chatLastCount)) chatFollowing = true;
+      all('[data-chat-message]').forEach((message, i) => { message.hidden = i >= count; });
+      find('#chatMessageCount').textContent = `${count} of 6 messages`;
+      find('#chatEmpty').hidden = count > 0 || Boolean(typing);
+      const indicator = find('#chatTyping');
+      indicator.hidden = !typing;
+      const userTyping = typing === 'you';
+      indicator.querySelector('img').hidden = userTyping;
+      indicator.querySelector('.chat-user-mark').hidden = !userTyping;
+      if (typing && !userTyping) indicator.querySelector('img').src = img(typing);
+      find('#chatTypingName').textContent = userTyping ? 'You are composing a question' : (typing ? `${CREW[byKey(typing)].n} is preparing a reply` : '');
+      const changed = count !== chatLastCount || typing !== chatLastTyping;
+      chatLastCount = count; chatLastTyping = typing;
+      if (changed && chatFollowing) requestAnimationFrame(() => {
+        if (chatFollowing) {
+          chatScroll.scrollTop = chatScroll.scrollHeight;
+          chatFollowButton.hidden = true;
+        }
+      });
+    }
+  });
+
+  createResponsePlayback($('#brainResponse'), {
+    noun: 'knowledge flow',
+    initialFrame: 0,
+    labels: ['Watch adds evidence', 'Ledger links the case knowledge', 'Atlas shares context with the crew'],
+    complete: 'Context shared with Relay and Proof · 2 evidence records, 3 links',
+    onFrame({step, tick, find, all}) {
+      const evidence = step === 0 ? Math.min(2, Math.floor(tick / 2)) : 2;
+      const links = step === 0 ? 0 : (step === 1 ? Math.min(3, Math.floor(tick / 2)) : 3);
+      const relayReady = step === 2 && tick >= 4, proofReady = step === 2 && tick === 6;
+      find('#brainCoreCount').textContent = `${evidence} ${evidence === 1 ? 'record' : 'records'}\n${links} ${links === 1 ? 'link' : 'links'}`;
+      find('.brain-core').dataset.shared = proofReady;
+      const wires = {'ingest-signin': evidence >= 1, 'ingest-firewall': evidence >= 2, signin: links >= 1, firewall: links >= 2, runbook: links >= 3, atlas: step === 2 && tick >= 2, relay: relayReady, proof: proofReady};
+      all('[data-brain-wire]').forEach(wire => {
+        const name = wire.dataset.brainWire;
+        wire.classList.toggle('is-linked', wires[name]);
+        wire.classList.toggle('is-shared', (name === 'relay' && relayReady) || (name === 'proof' && proofReady));
+      });
+      all('[data-brain-record]').forEach((record, i) => {
+        const linked = links > i, added = i < 2 && evidence > i;
+        record.dataset.state = linked ? 'linked' : (added ? 'added' : 'waiting');
+        record.querySelector('.brain-record-status').textContent = linked ? 'Linked to INC-241' : (added ? 'Evidence added' : (i === 2 ? 'Not linked yet' : 'Queued'));
+        const point = find(`[data-brain-point="${i}"]`);
+        point.classList.toggle('is-added', added);
+        point.classList.toggle('is-linked', linked);
+      });
+      all('[data-brain-receiver]').forEach(receiver => {
+        const ready = receiver.dataset.brainReceiver === 'relay' ? relayReady : proofReady;
+        receiver.dataset.ready = ready;
+        receiver.querySelector('small').textContent = ready ? 'Context received' : 'Awaiting context';
+      });
+      const activities = [
+        ['Watch adds a source-linked sign-in log.', 'Watch adds firewall evidence from the same account.', 'Two evidence records are now available to the crew.'],
+        ['Ledger links the sign-in evidence to INC-241.', 'Ledger connects the transfer to the same incident.', 'Ledger attaches the response runbook and open approval decisions.'],
+        ['Atlas assembles the linked case context.', 'Atlas shares the evidence and runbook with Relay.', 'Atlas shares the same context with Proof.']
+      ];
+      find('#brainActivity').textContent = proofReady ? 'Relay and Proof now share the evidence, runbook and open approval decisions.' : activities[step][Math.min(2, Math.floor(tick / 2))];
+    }
+  });
+
+  createResponsePlayback($('#socResponse'), {
+    labels: ['Watch detects the incident', 'Relay responds under approved policy', 'Proof verifies the response'],
+    complete: 'Transfer stopped · password rotation and isolation need approval',
+    onFrame({step, tick, find, all}) {
+      const signals = Math.min(3, Math.floor(tick / 2));
+      all('.soc-signal').forEach((signal, i) => {
+        const linked = i < signals;
+        signal.classList.toggle('is-linked', linked);
+        signal.querySelector('span').textContent = linked ? 'Evidence linked' : 'Correlating…';
+      });
+      find('#socSignalCount').textContent = `${signals} of 3 signals linked`;
+      find('.soc-case').classList.toggle('is-linked', signals === 3);
+      find('#socCaseState').textContent = signals === 3 ? 'Leaked account linked to an active transfer' : 'Assembling the incident evidence…';
+      const blocked = step > 1 || (step === 1 && tick >= 4);
+      find('.soc-route').dataset.blocked = blocked;
+      find('#socGatewayState').textContent = blocked ? 'Address blocked' : 'Applying policy';
+      find('#socTransferState').textContent = blocked ? 'Transfer stopped' : 'Transfer active';
+      const retries = Math.min(14, Math.floor(tick * 14 / 4));
+      all('.soc-retries i').forEach((bar, i) => bar.classList.toggle('is-checked', i < retries));
+      find('.soc-retries').setAttribute('aria-label', `${retries} of 14 retry attempts confirmed blocked`);
+      find('#socRetryCount').textContent = `${retries} of 14 retries checked`;
+    }
+  });
+
+  /* ------------------------------------------------------------------ completion-driven hero tour */
+  tourPlayback = (() => {
+    const section = $('#product-tour'), transport = $('.tour-transport');
+    const playButton = $('#tourPlay'), replayButton = $('#tourReplay');
+    const status = $('#tourPlaybackStatus'), progress = $('#tourSceneProgress');
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    let requested = !motion.matches, visible = false, fresh = true;
+    let advanceTimer = null, epoch = 0, playPending = false, notice = '', pointerFocus = false, gestureStart = null;
+
+    const currentSlide = () => tourSlides[tourIndex];
+    const currentPlayer = () => responsePlayers.get(currentSlide());
+    const canRun = () => requested && visible && !document.hidden && tourTarget === null;
+    const finished = () => tourIndex === 0 ? (officePlayer ? officePlayer.finished : film.ended) : Boolean(currentPlayer()?.finished);
+
+    function cancelAdvance() {
+      clearTimeout(advanceTimer); advanceTimer = null; epoch++;
+    }
+    function pauseCurrent() {
+      if (tourIndex === 0) {film.pause();officePlayer?.pause();}
+      else currentPlayer()?.pause();
+    }
+    function updateProgress(value) {
+      progress.value = Math.max(0, Math.min(1, value || 0));
+      progress.setAttribute('aria-valuetext', `${currentSlide().dataset.scene}: ${Math.round(progress.value * 100)}% complete`);
+    }
+    function paint() {
+      const name = currentSlide().dataset.scene;
+      const label = tourIndex===0&&officePlayer ? officePlayer.workflowLabel : `${name} (${tourIndex + 1} of ${tourSlides.length})`;
+      playButton.textContent = requested ? 'Pause tour' : 'Play tour';
+      section.dataset.tourState = requested ? (canRun() ? 'playing' : 'suspended') : 'paused';
+      if (notice) status.textContent = notice;
+      else if (!requested) status.textContent = `Auto tour paused · ${label}`;
+      else if (!visible || document.hidden) status.textContent = `Tour waits until visible · ${label}`;
+      else if (finished()) status.textContent = officePlayer&&tourIndex===0?'Office tour complete · Restarting all six workflows…':`${name} complete · Next: ${tourSlides[(tourIndex + 1) % tourSlides.length].dataset.scene}`;
+      else if (tourIndex === 0 && officeLoading) status.textContent = 'Preparing the interactive Office…';
+      else if (tourIndex === 0 && !officePlayer && film.readyState < 2) status.textContent = 'Loading the Office film…';
+      else status.textContent = `Auto tour · ${label}`;
+      tourStatus.setAttribute('aria-live', requested ? 'off' : 'polite');
+      $$('.response-status').forEach(region => region.setAttribute('aria-live', requested ? 'off' : 'polite'));
+    }
+    function advanceWhenFinished() {
+      if (!canRun() || !finished() || advanceTimer !== null) return;
+      const generation = epoch, index = tourIndex;
+      advanceTimer = setTimeout(() => {
+        advanceTimer = null;
+        if (generation !== epoch || index !== tourIndex || !canRun() || !finished()) return;
+        pauseCurrent();
+        if(tourIndex===0&&officePlayer){officePlayer.reset();updateProgress(0);sync();}
+        else moveTour((tourIndex + 1) % tourSlides.length);
+      }, 1400);
+    }
+    function sync() {
+      officePlayer?.setActive(visible && tourIndex===0 && !document.hidden && tourTarget===null);
+      if (!requested) {
+        cancelAdvance();
+        if (!visible || document.hidden) {film.pause();officePlayer?.pause();}
+        paint(); return;
+      }
+      if (!canRun()) {
+        cancelAdvance(); pauseCurrent(); paint(); return;
+      }
+      if (finished()) { advanceWhenFinished(); paint(); return; }
+      if (tourIndex === 0) {
+        if (officeLoading) {paint();return;}
+        if (officePlayer) {officePlayer.play();paint();return;}
+        if (film.paused && !playPending) {
+          playPending = true;
+          film.play().catch(error => {
+            if (canRun() && error.name !== 'AbortError') {
+              requested = false;
+              notice = 'Office playback is paused. Press Play tour to continue.';
+            }
+          }).finally(() => {
+            playPending = false;
+            if (requested && !canRun()) film.pause();
+            else if (canRun() && tourIndex === 0 && film.paused && !film.ended) { sync(); return; }
+            paint();
+          });
+        }
+      } else currentPlayer()?.play();
+      paint();
+    }
+    function restartCurrent() {
+      cancelAdvance(); notice = '';
+      if (tourIndex === 0) { film.pause(); film.currentTime = 0;officePlayer?.reset(); }
+      else currentPlayer()?.reset();
+      updateProgress(0); fresh = false;
+    }
+    function enter() {
+      cancelAdvance(); notice = ''; fresh = true;
+      if (requested) restartCurrent();
+      else updateProgress(tourIndex === 0 ? (officePlayer ? officePlayer.progress : film.duration ? film.currentTime / film.duration : 0) : currentPlayer()?.progress);
+      sync();
+    }
+    function pause() {
+      requested = false; notice = '';
+      cancelAdvance(); pauseCurrent(); paint();
+    }
+    function takeControl() {
+      requested = false; notice = '';fresh=false;
+      cancelAdvance(); paint();
+    }
+    function play() {
+      requested = true; notice = '';
+      if (fresh) restartCurrent();
+      sync();
+    }
+    function replay() {
+      pauseCurrent(); cancelAdvance();
+      const wasOffice = tourIndex === 0;
+      requested = true; notice = '';
+      responsePlayers.forEach(player => player.reset());
+      film.pause(); film.currentTime = 0;officePlayer?.reset();
+      moveTour(0);
+      if (wasOffice) enter();
+    }
+
+    playButton.addEventListener('click', () => requested ? pause() : play());
+    replayButton.addEventListener('click', replay);
+    section.addEventListener('responseprogress', event => {
+      if (event.target.closest('.tour-slide') === currentSlide()) { updateProgress(event.detail.progress); paint(); }
+    });
+    section.addEventListener('responsecomplete', event => {
+      if (event.target.closest('.tour-slide') === currentSlide()) { advanceWhenFinished(); paint(); }
+    });
+    film.addEventListener('timeupdate', () => {
+      if (tourIndex === 0 && !officePlayer) updateProgress(film.duration ? film.currentTime / film.duration : 0);
+    });
+    film.addEventListener('ended', () => {
+      if (tourIndex === 0 && !officePlayer) { updateProgress(1); advanceWhenFinished(); paint(); }
+    });
+    film.addEventListener('loadeddata', sync);
+    film.addEventListener('error', () => {
+      if (tourIndex === 0) {
+        pause(); notice = 'Office film unavailable. Choose a scene to continue.'; paint();
+      }
+    });
+    section.addEventListener('pointerdown', () => {
+      pointerFocus = true;
+      setTimeout(() => { pointerFocus = false; }, 0);
+    }, {capture:true, passive:true});
+    section.addEventListener('focusin', event => {
+      if (requested && !pointerFocus && !transport.contains(event.target)) pause();
+    });
+    tourTrack.addEventListener('pointerdown', event => {
+      gestureStart = {x:event.clientX, y:event.clientY};
+      if (requested && event.target.closest('a, summary, .chat-scroll, .chat-follow')) pause();
+    }, {passive:true});
+    tourTrack.addEventListener('pointermove', event => {
+      if (!gestureStart || !requested) return;
+      const x = Math.abs(event.clientX - gestureStart.x), y = Math.abs(event.clientY - gestureStart.y);
+      if (x > 10 && x > y) { gestureStart = null; pause(); }
+    }, {passive:true});
+    for (const event of ['pointerup', 'pointercancel']) tourTrack.addEventListener(event, () => { gestureStart = null; }, {passive:true});
+    tourTrack.addEventListener('wheel', event => {
+      if (requested && (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.target.closest('.chat-scroll'))) pause();
+    }, {passive:true});
+    document.addEventListener('visibilitychange', sync);
+    motion.addEventListener('change', () => { if (motion.matches) pause(); });
+    new IntersectionObserver(entries => {
+      visible = entries[0].intersectionRatio >= .2;officeVisible=visible;
+      // Mobile, reduced-motion and data-saving visitors get the film until they choose 3D.
+      if(visible && tourIndex===0 && !officeAttempted && !motion.matches && innerWidth>=768 && !navigator.connection?.saveData) enterOffice();
+      sync();
+    }, {threshold:.2}).observe(tourTrack);
+    transport.hidden = false;
+    enter();
+    return {pause, takeControl, sync, enter,
+      followOffice(){requested=true;fresh=false;notice='';sync();},
+      toggle(){requested?pause():play();}
+    };
+  })();
+
+  /* ------------------------------------------------------------------ the line */
+  const ACTS = ['Read logs, alerts and threat feeds', 'Open a case and brief you', 'Flag a leaked password in chat', 'End an attacker\'s active sessions', 'Block a known-bad address', 'Reset a compromised password', 'Isolate a server from the network', 'Merge a code fix'];
+  const acts = $('#acts'), CUT = [3, 5, 6];
+  acts.innerHTML = ACTS.map(a => `<li><span>${a}</span><span class="pill ok">Runs alone</span></li>`).join('') + '<li class="cut" aria-hidden="true">Your line</li>';
+  function drawLine() {
+    const v = +$('#lvl').value, n = CUT[v];
+    [...acts.children].forEach((li, i) => {
+      if (li.classList.contains('cut')) { li.style.transform = `translateY(${n * 52}px)`; return; }
+      const w = i >= n, p = li.lastElementChild;
+      li.style.transform = `translateY(${i * 52 + (w ? 52 : 0)}px)`; li.classList.toggle('wait', w);
+      p.className = 'pill ' + (w ? 'wait' : 'ok'); p.textContent = w ? 'Waits for your yes' : 'Runs alone';
+    });
+    $$('#lvls span').forEach((s, i) => s.classList.toggle('on', i === v));
+  }
+  $('#lvl').addEventListener('input', drawLine); drawLine();
+
+  /* ------------------------------------------------------------------ the demo: office, zoom, channel */
+  const POS = { steward: [.155, .446, 2.7], trace: [.2665, .469, 2.7], proof: [.311, .418, 2.9], relay: [.416, .436, 2.8], gate: [.509, .404, 3], watch: [.5425, .536, 2.3], scout: [.65, .464, 2.7], ledger: [.71, .429, 2.9], patch: [.887, .4, 2.8], signal: [.8725, .509, 2.4], default: [.06, .72, 1.7] };
+  const DOING = {
+    gate: ['read the Slack and Teams chat export', 'read sign-in log · svc-fileshare, Nov 2026', 'ok:password is valid; account reads and writes the customer share', 'wait:password reset · waits for the IT lead'],
+    watch: ['alert on svc-fileshare outside the office range', 'join the 09:41 chat leak with the 10:12 sign-in', 'ok:timeline built · 09:41 to 10:16'],
+    scout: ['read firewall log · SCR-FS01, 18 Nov', 'ok:Customer Pricing 2027.xlsx · 48.2 MB left in full', 'ok:Key Accounts Contract Terms.pdf · cut off at 3.1 of 9.4 MB'],
+    signal: ['match 203.0.113.47 against the IOC pack', 'ok:campaign Carbon Copy · this month', 'operator not identified'],
+    relay: ['open runbook · Data Theft Response', 'ok:end sessions · pre-approved', 'ok:block address · pre-approved', 'wait:isolate SCR-FS01 · waits for the IT lead'],
+    proof: ['verify the block · 14 retries refused', 'ok:no traffic after 10:16', 'wait:password change and isolation still open'],
+    ledger: ['file chat export, sign-in log, firewall log, runbook', 'ok:evidence indexed against the case'],
+    steward: ['rescore RISK-06 · 16 before, 12 after', 'ok:treatment moved from Accept to Mitigate', 'wait:owner and due date · IT lead'],
+    patch: ['not on this case', 'scanning vendor-share scripts for stored passwords'],
+    trace: ['not on this case', 'checking no AI assistant indexed the chat message'],
+    default: ['check eight handoffs · consistent', 'write the briefing · three sentences', 'wait:two decisions routed to the IT lead'],
+  };
+  const TALK = [
+    ['09:41', 'gate', 'A working password for svc-fileshare was just pasted into Slack #it-help. I have flagged it to the security lead. <u>@Watch</u>, can you alert on every sign-in to that account?'],
+    ['09:42', 'watch', 'Done. Any sign-in from outside the office range now pages the crew.'],
+    ['09:44', 'gate', 'The same message was forwarded to a Teams group chat of six people. The reset is queued for approval.'],
+    ['10:12', 'watch', 'It fired. svc-fileshare signed in from 203.0.113.47, an address we have never seen. <u>@Scout</u>, what is that session doing?'],
+    ['10:13', 'scout', 'Plain FTP out of SCR-FS01. Customer Pricing 2027.xlsx is leaving, 48 MB. <u>@Signal</u>, do we know the address?'],
+    ['10:15', 'signal', 'Yes. It collected stolen files in this month\'s Carbon Copy campaign. Treat it as hostile.'],
+    ['10:16', 'relay', 'Running the data-theft playbook. Sessions ended and the address is blocked, both pre-approved. Isolating the server needs its owner. <u>@Atlas</u>'],
+    ['10:30', 'proof', 'Checked. 14 retries were blocked and nothing got through after 10:16. The password change is still open, so I am not calling it contained.'],
+    ['10:31', 'ledger', 'Evidence filed: chat export, sign-in log, firewall log and the runbook.'],
+    ['10:35', 'default', 'Briefing is ready: transfer cut off at 10:16, the case stays open, two decisions for the IT lead.'],
+  ];
+  const BEATS = [
+    ['A password is exposed', 'Gate finds a service account password in chat and asks Watch to monitor sign-ins.'],
+    ['Watch sets up a targeted alert', 'A sign-in from outside the usual network will now trigger an alert for this account.'],
+    ['The leak reaches a second chat', 'Gate finds another copy and prepares a password reset for the IT lead to review.'],
+    ['An unusual sign-in triggers the alert', 'Watch links the sign-in to the leaked password and asks Scout to check the network activity.'],
+    ['Scout finds a file transfer', 'Firewall logs show a pricing file leaving the file server. Scout asks Signal for context on the destination.'],
+    ['Signal finds a threat match', 'Recent threat intelligence links the destination to a known campaign. The individual operator is still unknown.'],
+    ['Relay stops the transfer', 'Relay ends the sessions and blocks the address under existing policy. Isolating the server needs approval.'],
+    ['Proof checks that the block held', 'Fourteen retries were blocked. The password still needs changing, so the case stays open.'],
+    ['Ledger records the evidence', 'The chat, sign-in and firewall logs are filed with the response record for later review.'],
+    ['Atlas briefs the IT lead', 'One file left before the transfer stopped. Atlas brings the remaining password reset and server isolation decisions to the IT lead.'],
+  ];
+  const view = $('#view'), world = $('#world'), spots = $('#spots'), rail = $('#rail');
+  const focusEl = $('#focus'), thread = $('#thread'), brief = $('#brief'), actor = $('#officeActor');
+  const play = $('#follow'), previous = $('#casePrev'), next = $('#caseNext'), overview = $('#out');
+  const progress = $('#caseProgress'), count = $('#caseCount');
+  const lastStep = TALK.length - 1;
+  progress.max = TALK.length;
+  spots.innerHTML = CREW.map((c, i) => `<button class="spot" type="button" tabindex="-1" data-i="${i}" aria-label="Zoom to ${c.n}" style="left:${POS[c.k][0] * 100}%;top:${POS[c.k][1] * 100}%"></button>`).join('');
+  rail.innerHTML = CREW.map((c, i) => `<button type="button" data-i="${i}" aria-pressed="false">${c.n}</button>`).join('');
+  const chips = $$('#rail button'), spotEls = $$('.spot');
+  thread.innerHTML = TALK.map(([time, key, message], i) => `<button class="msg" type="button" data-step="${i}">${av(key)}<span><span class="by"><b>${CREW[byKey(key)].n}</b><time>${time}</time></span><span class="message">${message}</span></span></button>`).join('');
+  const messages = $$('#thread .msg');
+  let step = -1, desk = -1, timer = null;
+
+  function frameDesk() {
+    const width = view.clientWidth, height = view.clientHeight;
+    const ratio = 2560 / 1434;
+    const photoWidth = Math.max(width, height * ratio), photoHeight = photoWidth / ratio;
+    let scale = 1;
+    let x = (width - photoWidth) / 2, y = (height - photoHeight) / 2;
+    if (desk >= 0) {
+      const [targetX, targetY, zoom] = POS[CREW[desk].k];
+      scale = zoom * (width < 480 ? .72 : .84);
+      x = Math.min(0, Math.max(width - photoWidth * scale, width * .5 - targetX * photoWidth * scale));
+      y = Math.min(0, Math.max(height - photoHeight * scale, height * .46 - targetY * photoHeight * scale));
+    }
+    world.style.width = `${photoWidth}px`;
+    world.style.height = `${photoHeight}px`;
+    world.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+  }
+  function selectDesk(index) {
+    desk = index;
+    const agent = CREW[desk];
+    chips.forEach((button, i) => button.setAttribute('aria-pressed', String(i === desk)));
+    spotEls.forEach((button, i) => button.classList.toggle('on', i === desk));
+    view.classList.toggle('zoomed', Boolean(agent));
+    actor.hidden = overview.hidden = !agent;
+    actor.innerHTML = agent ? `${av(agent.k)}<span><strong>${agent.n}</strong><span>${agent.r}</span></span>` : '';
+    frameDesk();
+  }
+  function syncControls() {
+    progress.value = step + 1;
+    count.textContent = step < 0 ? 'Overview' : `Step ${step + 1} of ${TALK.length}`;
+    previous.setAttribute('aria-disabled', String(step < 0));
+    next.setAttribute('aria-disabled', String(step === lastStep));
+    play.textContent = timer !== null ? 'Pause' : step === lastStep ? 'Replay case' : step < 0 ? 'Play case' : 'Resume';
+    brief.classList.toggle('ready', step === lastStep);
+    messages.forEach((message, i) => {
+      if (i === step) message.setAttribute('aria-current', 'step');
+      else message.removeAttribute('aria-current');
+    });
+  }
+  function pause() {
+    clearTimeout(timer);
+    timer = null;
+    syncControls();
+  }
+  function explore(index) {
+    step = -1;
+    pause();
+    selectDesk(index);
+    if (index < 0) {
+      focusEl.innerHTML = '<h3>Leaked password</h3><p>Play the case, step through it with Next, or select an agent to explore their desk.</p>';
+      return;
+    }
+    const agent = CREW[index];
+    const tasks = DOING[agent.k].map(task => {
+      const status = task.match(/^(ok|wait):(.*)$/);
+      return status ? `<li class="${status[1]}">${status[2]}</li>` : `<li>${task}</li>`;
+    });
+    focusEl.innerHTML = `<p class="eyebrow">${agent.r}</p><h3>${agent.n}</h3><ol>${tasks.join('')}</ol>`;
+  }
+  function showStep(index) {
+    if (index === -1) { explore(-1); return; }
+    step = index;
+    const [time, key] = TALK[step];
+    const [title, summary] = BEATS[step];
+    const agent = CREW[byKey(key)];
+    const handoff = step < lastStep
+      ? `Up next · <b>${CREW[byKey(TALK[step + 1][1])].n}</b>`
+      : '<a href="#brief">Review the two decisions</a>';
+    selectDesk(byKey(key));
+    focusEl.innerHTML = `<p class="eyebrow"><time>${time}</time> · ${agent.n}</p><h3>${title}</h3><p>${summary}</p><p class="handoff">${handoff}</p>`;
+    syncControls();
+  }
+  function queueNext() {
+    if (step === lastStep) { pause(); return; }
+    timer = setTimeout(() => {
+      showStep(step + 1);
+      queueNext();
+    }, 7200);
+    syncControls();
+  }
+  play.addEventListener('click', () => {
+    if (timer !== null) { pause(); return; }
+    if (step < 0 || step === lastStep) showStep(0);
+    queueNext();
+  });
+  previous.addEventListener('click', () => { if (step >= 0) { pause(); showStep(step - 1); } });
+  next.addEventListener('click', () => { if (step < lastStep) { pause(); showStep(step + 1); } });
+  overview.addEventListener('click', () => {
+    explore(-1);
+    play.focus({preventScroll:true});
+  });
+  function onDeskClick(event) {
+    const button = event.target.closest('button[data-i]');
+    if (button) explore(+button.dataset.i === desk ? -1 : +button.dataset.i);
+  }
+  rail.addEventListener('click', onDeskClick);
+  spots.addEventListener('click', onDeskClick);
+  thread.addEventListener('click', event => {
+    const message = event.target.closest('[data-step]');
+    if (message) { pause(); showStep(+message.dataset.step); }
+  });
+  $('#demo').addEventListener('keydown', event => {
+    if (event.key === 'Escape' && desk >= 0) {
+      explore(-1);
+      play.focus({preventScroll:true});
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && timer !== null) pause();
+  });
+  $$('.ask').forEach(a => a.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const ok = !b.classList.contains('no'), st = a.querySelector('.st');
+    st.textContent = ok ? a.dataset.ok : 'Sent back · Atlas will bring more evidence'; st.classList.toggle('back', !ok);
+    a.querySelectorAll('button').forEach(x => x.disabled = true);
+    if ($$('.ask button:not(:disabled)').length === 0) { const s = $('#stamp'), back = $$('.ask .st.back').length; s.textContent = back ? 'Under review' : 'Fixes in hand'; s.className = 'pill ' + (back ? 'wait' : 'ok'); }
+  }));
+  new ResizeObserver(frameDesk).observe(view);
+  explore(-1);
+
+  /* ------------------------------------------------------------------ form */
+  $('#form').addEventListener('submit', e => { e.preventDefault(); const f = e.currentTarget; if (!f.reportValidity()) return; $('#sent').textContent = `Thanks, ${f.elements.namedItem('name').value.trim().split(' ')[0]}. This preview doesn't send anything yet.`; });
+})();
+</script>
+</body></html>
