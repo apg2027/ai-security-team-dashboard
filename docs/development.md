@@ -81,6 +81,37 @@ keep its single auth store at staging's canonical `HOME/.hermes/auth.json` so th
 specialists share coordinated token refreshes. Credentials persist in staging's
 own `state/hermes` snapshot. Model setup does not enable messaging channels.
 
+## Staging browser sign-in
+
+The dedicated staging app can enable Microsoft work-account sign-in with
+`MPA_LOGIN_ENABLED=1`. The feature also requires
+`CONTAINER_APP_NAME=mpa-dashboard-staging`, so local and original gateways keep
+their existing authentication behaviour. A separate single-tenant web app
+registration uses the exact callback
+`https://mpa-dashboard-staging.bravepebble-0bea20bd.westeurope.azurecontainerapps.io/auth/callback`.
+Configure `MPA_LOGIN_CLIENT_ID`, `MPA_LOGIN_TENANT_ID`, and
+`MPA_LOGIN_ALLOWED_USER_ID`, and pass `MPA_LOGIN_CLIENT_SECRET` from a staging-only
+Container App secret. The gateway/agent processes do not receive these settings.
+`python3 scripts/stage-staging-login.py` reads the private, ignored registration
+file at `app/data/staging-login-registration.json`, checks the dedicated target,
+stores the web secret and prepares `app/data/staging-login-env.json` for the next
+staging rollout. This operation does not restart a gateway or touch any bot secret.
+
+Microsoft's pinned MSAL library owns the authorization-code/PKCE flow and checks
+OAuth state and nonce. The dashboard additionally restricts the returned user,
+tenant, audience, issuer and expiry. No offline-access permission is requested,
+and Microsoft tokens are never written to disk. The browser receives an opaque
+`Secure; HttpOnly; SameSite=Lax` cookie with an eight-hour lifetime; only its hash
+and expiry are stored in staging's own `web-sessions.db`. Sign out in the Settings
+menu revokes that session without signing out of Microsoft globally.
+
+In this mode `/login` replaces the token-link error. Browser token query strings
+and legacy `jmc_auth` cookies no longer grant access. Machine clients can still
+use `X-Auth-Token`; unauthenticated APIs return JSON 401 rather than an HTML login
+page. Sign-in errors show generic messages, and request logs omit query strings.
+The Teams webhook retains its separate JWT authentication and `/healthz` remains
+public for readiness probes. Built-in Azure Easy Auth is not enabled by this flow.
+
 ## Separate staging messaging bots
 
 Telegram, Slack, Teams and Discord remain disabled until explicitly configured.
