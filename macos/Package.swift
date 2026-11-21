@@ -10,7 +10,8 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "MyPersonalAssistant",
-            path: "Sources/MyPersonalAssistant"
+            path: "Sources/MyPersonalAssistant",
+            exclude: ["logs"]
         ),
     ]
 )

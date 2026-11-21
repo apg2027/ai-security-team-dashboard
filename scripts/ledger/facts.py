@@ -98,7 +98,7 @@ def expiries(cfg):
 
 
 def facts(cfg, when=None):
-    dashboard = cfg.get('dashboard', 'http://127.0.0.1:8911')
+    dashboard = cfg.get('dashboard', 'http://127.0.0.1:8898')
     branch, head, dirty = repo_facts()
     app = installed_app(cfg)
     lines = [START, f"_Generated {when or dt.datetime.now().strftime('%Y-%m-%d %H:%M')} by `scripts/ledger/facts.py`. "

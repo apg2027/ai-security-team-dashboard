@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Shows the dashboard once the backend is ready, and a status panel otherwise.
 struct RootView: View {
-    @ObservedObject var supervisor: BackendSupervisor
+    @ObservedObject var supervisor: SourceDashboardSupervisor
 
     var body: some View {
         Group {
@@ -18,7 +18,7 @@ struct RootView: View {
 }
 
 struct BackendStatusView: View {
-    @ObservedObject var supervisor: BackendSupervisor
+    @ObservedObject var supervisor: SourceDashboardSupervisor
 
     var body: some View {
         VStack(spacing: 14) {
@@ -40,10 +40,10 @@ struct BackendStatusView: View {
                     .frame(maxWidth: 480)
             }
             HStack(spacing: 12) {
-                Button("Restart Assistant") { supervisor.restart() }
+                Button("Reconnect") { supervisor.restart() }
                     .keyboardShortcut(.defaultAction)
-                Button("Show Log in Finder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([AppPaths.backendLog])
+                Button("Show Logs in Finder") {
+                    NSWorkspace.shared.open(AppPaths.logsDirectory)
                 }
             }
             .padding(.top, 6)
@@ -64,7 +64,7 @@ struct BackendStatusView: View {
 
 struct MenuBarContent: View {
     @ObservedObject var model: AppModel
-    @ObservedObject var supervisor: BackendSupervisor
+    @ObservedObject var supervisor: SourceDashboardSupervisor
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -74,11 +74,7 @@ struct MenuBarContent: View {
             openWindow(id: "main")
             NSApp.activate(ignoringOtherApps: true)
         }
-        Button("Restart Assistant") { supervisor.restart() }
-        Button("Data: Backup, Restore, Diagnostics…") {
-            openWindow(id: "data")
-            NSApp.activate(ignoringOtherApps: true)
-        }
+        Button("Reconnect Dashboard") { supervisor.restart() }
         Button("Open Dashboard in Browser") {
             if let url = supervisor.dashboardURL { NSWorkspace.shared.open(url) }
         }
@@ -91,8 +87,8 @@ struct MenuBarContent: View {
         if let message = model.loginItemMessage {
             Text(message)
         }
-        Button("Show Log in Finder") {
-            NSWorkspace.shared.activateFileViewerSelecting([AppPaths.backendLog])
+        Button("Show Logs in Finder") {
+            NSWorkspace.shared.open(AppPaths.logsDirectory)
         }
         Divider()
         Button("Quit \(AppPaths.displayName)") { NSApp.terminate(nil) }
@@ -103,7 +99,7 @@ struct MenuBarContent: View {
         switch supervisor.state {
         case .stopped: return "Assistant stopped"
         case .starting: return "Starting…"
-        case .running(let adopted): return adopted ? "Running (external)" : "Running"
+        case .running: return "Connected to 8898"
         case .failed(let message): return message
         }
     }
