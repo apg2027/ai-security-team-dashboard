@@ -1507,7 +1507,7 @@ function renderAgentDots() {
               style="color:${accent}" data-pick="${esc(c.key)}"
               title="${esc(c.name)}" aria-label="${esc(c.name)}"
               aria-current="${c.key === PICK ? "true" : "false"}">
-              <i></i><img class="agent-dot-face" src="${AV(c.key)}" alt="" loading="lazy"><span>${esc(c.name)}</span><small class="agent-dot-role">${esc(c.role || "")}</small>
+              <i></i><img class="agent-dot-face" src="${AV(c.key)}" alt="" loading="lazy" onerror="this.remove()"><span>${esc(c.name)}</span><small class="agent-dot-role">${esc(c.role || "")}</small>
             </button>`;
   }).join("");
 }

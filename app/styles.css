@@ -996,24 +996,12 @@ button.nav-tab {
    edge. Flex-centring a fixed-width stage plus a bounded dossier makes both margins equal
    at any width. */
 .orbit-wrap {
-  /* nowrap: the 38px dot rail used to wrap onto its own line and float in the gap under the
-     card - at 1280 it landed 296px below the visible stage, unreachable. Narrowing the dossier
-     to stop that only moved the problem, clipping "1.12M" to "1.12...". With the row held
-     together the rail always sits beside the card and the dossier keeps its width. */
   display: flex; flex-wrap: nowrap; justify-content: center; align-items: center;
-  /* The gap was a flat 2.75rem, sized when the whole composition stopped at 1544px. Now that
-     it stretches to 2100px the orbit and the dossier sit much closer in proportion and it
-     read as cramped, so the two need real breathing space between them.
-     Column and row gaps are separate on purpose: the horizontal gap grows with the screen,
-     but once the layout WRAPS on a narrow window the two are stacked and an 88px vertical
-     gap would just be a hole. */
-  row-gap: 2.75rem;
-  column-gap: clamp(2.75rem, 3.5vw, 5.5rem);
-  /* The ROW carries the cap now. The dossier below is free to grow into whatever is left
-     after the 500px orbit, so the composition fills the available width as one piece. */
+  row-gap: 1.75rem;
+  column-gap: clamp(1.25rem, 2.2vw, 2.75rem);
   max-width: var(--shell-max); margin-inline: auto;
 }
-.orbit-stage { flex: 0 0 500px; max-width: 100%; }
+.orbit-stage { flex: 0 1 clamp(300px, 26vw, 430px); min-width: 280px; max-width: 100%; }
 .orbit-svg { width: 100%; height: auto; display: block; }
 
 .orbit-arc { cursor: pointer; transition: stroke-width 200ms, opacity 200ms; }
@@ -1032,68 +1020,50 @@ button.nav-tab {
   fill: rgba(255,255,255,0.45); text-anchor: middle; cursor: pointer;
 }
 .orbit-dossier {
-  /* was max-width:1000px, which is what pinned the whole composition to 1544px. The cap
-     lives on .orbit-wrap now, so this simply takes the remaining width. */
-  flex: 1 1 780px; max-width: none; min-width: 0;
-  border-radius: 6px; padding: 1.75rem 2rem; background-color: rgba(5,9,16,0.9);
+  flex: 1 1 640px; max-width: 920px; min-width: 0;
+  border-radius: 6px; padding: 1.25rem 1.5rem; background-color: rgba(5,9,16,0.9);
 }
-.dos-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; }
-@media (max-width: 900px) { .dos-grid { grid-template-columns: 1fr; }}
+.dos-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem 1.5rem; align-items: start; }
+@media (max-width: 760px) { .dos-grid { grid-template-columns: minmax(0, 1fr); }}
 .dos-col { min-width: 0; }
-.dos-head { display: flex; align-items: center; justify-content: space-between; }
+.dos-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .dos-code { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.01em; color: color-mix(in srgb, var(--foreground) 40%, transparent); }
-.dos-name { font-family: var(--font-display);  font-size: 1.75rem; color: color-mix(in srgb, var(--foreground) 95%, transparent); margin-top: 0.75rem; }
-.dos-brief { margin-top: 1rem; font-size: 0.8125rem; line-height: 1.6; color: color-mix(in srgb, var(--foreground) 70%, transparent); }
+.dos-name { font-family: var(--font-display);  font-size: 1.5rem; color: color-mix(in srgb, var(--foreground) 95%, transparent); margin-top: 0.35rem; }
+.dos-brief { margin-top: 0.5rem; font-size: 0.8125rem; line-height: 1.45; color: color-mix(in srgb, var(--foreground) 70%, transparent); }
 .dos-figs {
-  margin-top: 1.5rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.1rem 1rem; padding-bottom: 1.35rem;
+  margin-top: 0.9rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem 0.75rem; padding-bottom: 0.85rem;
 }
 /* Belt and braces with the shortening: the columns are minmax(0, 1fr) and will shrink below
    the width of a long number, so the value is clipped to its own cell rather than allowed to
    paint over the figure beside it. */
-.dos-fig { font-family: var(--font-display);  font-size: 1.375rem; color: color-mix(in srgb, var(--foreground) 90%, transparent);
+.dos-fig { font-family: var(--font-display);  font-size: 1.2rem; color: color-mix(in srgb, var(--foreground) 90%, transparent);
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Two columns once the card is narrow. Holding the orbit row together (see .orbit-wrap) leaves
-   the dossier about 588px at 1280, and three figures across that clipped "1.12M" to "1.12...".
-   Six numbers in two columns of three read fine and nothing is cut. */
-/* 1480, not 1400: three columns across the narrowed card cannot hold "1.12M" until about
-   there, so 1401-1470 was still clipping it to "1.12...". */
-@media (max-width: 1480px) {
+@media (max-width: 1320px) {
   .dos-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-/* A portrait-shaped window (1200x1600) leaves the dossier's text column about 100px wide once
-   the portrait band has taken its share - the six figures came out in 42px cells and "1.12M"
-   clipped. On a screen shaped like that the face is the thing to give up; the numbers are the
-   point of the card. Scoped by aspect ratio so ordinary laptops keep their portrait. */
-@media (max-width: 1300px) and (max-aspect-ratio: 4/5) {
-  .dos-grid.has-portrait { grid-template-columns: minmax(0, 1fr); }
-  .dos-portrait { display: none; }}
 .dos-k { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.01em; text-transform: none; color: color-mix(in srgb, var(--foreground) 35%, transparent); }
-/* Narrow card: label above value rather than a two-column squeeze. At 1280 the value column
-   was 133px for "45 done · 0 running · 0 failed", which broke into ragged stacks with the
-   separator stranded at the start of a line. */
-@media (max-width: 1480px) {
-  .dos-row { flex-direction: column; align-items: flex-start; gap: 3px; }
-  .dos-row > span:last-child { text-align: left; }}
 .dos-row {
-  display: flex; justify-content: space-between; gap: 1rem; padding: 0.6rem 0;
+  display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.42rem 0;
   border-top: 1px solid color-mix(in srgb, var(--foreground) 5%, transparent);
   font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.01em;
   text-transform: none; color: color-mix(in srgb, var(--foreground) 60%, transparent);
 }
 .dos-row span:first-child { flex: 0 0 auto; }
-.dos-row span:last-child { text-align: right; }
-.dos-btn { width: 100%; margin-top: 1.25rem; }
+.dos-row span:last-child { text-align: right; min-width: 0; overflow-wrap: break-word; }
+@media (max-width: 560px) {
+  .dos-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .dos-row > span:last-child { text-align: left; }}
+.dos-btn { width: 100%; margin-top: 0.85rem; }
 
 /* ---- C1 dossier, wide version ---- */
-.dos-name { font-size: 2rem; }
 .dos-brief { max-width: 46ch; }
-.dos-section { display: block; margin-top: 1.75rem; margin-bottom: 0.6rem; }
+.dos-section { display: block; margin-top: 1.1rem; margin-bottom: 0.45rem; }
 
 /* the agent's own hour-of-day profile, same shading rule as the crew heatmap */
-.dos-hours { margin-top: 10px; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
-.dos-hour { height: 34px; border-radius: 4px; background: color-mix(in srgb, var(--foreground) 4.5%, transparent); }
+.dos-hours { margin-top: 8px; display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; }
+.dos-hour { height: 28px; border-radius: 4px; background: color-mix(in srgb, var(--foreground) 4.5%, transparent); }
 .dos-hour.on { box-shadow: none; }
-.dos-hour-axis { display: flex; justify-content: space-between; margin-top: 6px; }
+.dos-hour-axis { display: flex; justify-content: space-between; margin-top: 5px; }
 .dos-hour-axis span {
   font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.01em; color: color-mix(in srgb, var(--foreground) 28%, transparent);
 }
@@ -1104,7 +1074,7 @@ button.nav-tab {
      card left the operation itself 47px - every line read "cli sessi...". They size to their own
      content now (a time is 8 characters, a state is 2-6) and the description takes the rest. */
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.55rem; align-items: center;
-  padding: 0.55rem 0; border-top: 1px solid color-mix(in srgb, var(--foreground) 5%, transparent);
+  padding: 0.4rem 0; border-top: 1px solid color-mix(in srgb, var(--foreground) 5%, transparent);
   font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.01em; color: color-mix(in srgb, var(--foreground) 60%, transparent);
 }
 .dos-op span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1227,7 +1197,7 @@ button.nav-tab {
    The idea: clicking "open comms" on the Agents tab flips the dossier's right
    column into the chat instead of leaving the page. Two faces on one 3D card. The chat
    face drives the SAME state as the Comms tab, so a conversation continues across both. */
-.dos-flip { position: relative; perspective: 1600px; min-height: 452px; }
+.dos-flip { position: relative; perspective: 1600px; min-height: 350px; }
 .dos-face {
   transform-style: preserve-3d; backface-visibility: hidden;
   transition: transform 620ms cubic-bezier(0.2, 0.85, 0.2, 1), opacity 300ms ease;
@@ -1857,24 +1827,47 @@ button.cd-row:focus-visible {
 
 /* ---- Agent quick-switch rail ---- */
 .agent-dots {
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 18px; flex: 0 0 auto; align-self: stretch; padding: 4px 2px;
+  display: grid; grid-template-columns: 36px; align-content: center; justify-items: center;
+  gap: 8px; flex: 0 0 auto; align-self: center; padding: 4px 2px;
+}
+/* With 11+ agents, split the rail into compact columns so every portrait stays visible beside
+   the dossier without pushing the row past the viewport height. */
+.agent-dots:has(> .agent-dot:nth-child(11)) {
+  grid-template-columns: repeat(2, 36px);
+}
+.agent-dots:has(> .agent-dot:nth-child(25)) {
+  grid-template-columns: repeat(3, 36px);
+  gap: 6px;
 }
 .agent-dot {
   position: relative; display: grid; place-items: center; cursor: pointer;
-  /* The BUTTON is 34px so it is easy to hit; the visible dot is 11px. Aiming at a 3mm target
-     was the complaint - the fix is a bigger hit area, not a bigger dot. */
-  width: 34px; height: 34px; border: none; background: none; padding: 0;
+  width: 36px; height: 36px; border: none; background: none; padding: 0; border-radius: 10px;
 }
 .agent-dot i {
   width: 11px; height: 11px; border-radius: 50%; display: block;
   background: transparent; border: 1.5px solid currentColor; opacity: 0.5;
   transition: opacity 180ms ease, transform 180ms ease, box-shadow 220ms ease, background 180ms ease;
 }
+.agent-dot-face {
+  display: block; width: 32px; height: 32px; max-width: 100%; max-height: 100%;
+  border-radius: 9px; object-fit: cover; object-position: 50% 20%;
+  border: 1.5px solid color-mix(in srgb, currentColor 45%, transparent);
+  background: rgba(5, 9, 16, 0.9); opacity: 0.82;
+  transition: opacity 180ms ease, transform 180ms ease, border-color 180ms ease, box-shadow 220ms ease;
+}
+.agent-dot-role { display: none; }
+.agent-dot:has(> .agent-dot-face) i,
+.agent-dot.active:has(> .agent-dot-face)::before { display: none; }
 .agent-dot:hover i { opacity: 0.95; transform: scale(1.18); }
+.agent-dot:hover .agent-dot-face,
+.agent-dot:focus-visible .agent-dot-face { opacity: 1; transform: scale(1.08); border-color: currentColor; }
 .agent-dot.active i {
   background: currentColor; opacity: 1; transform: scale(1.25);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--foreground) 5%, transparent);
+}
+.agent-dot.active .agent-dot-face {
+  opacity: 1; border-color: currentColor;
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 3.5px currentColor;
 }
 /* A ring that only the active agent shows, so the current selection reads at a glance. */
 .agent-dot.active::before {
@@ -1883,7 +1876,7 @@ button.cd-row:focus-visible {
 }
 /* Name on hover, to the LEFT so it never runs off the edge of the page. */
 .agent-dot span {
-  position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%);
+  position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); z-index: 10;
   white-space: nowrap; pointer-events: none;
   font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.01em; text-transform: none;
   color: color-mix(in srgb, var(--foreground) 90%, transparent); background: color-mix(in srgb, var(--background) 94%, transparent);
@@ -1891,14 +1884,17 @@ button.cd-row:focus-visible {
   opacity: 0; transition: opacity 160ms ease;
 }
 .agent-dot:hover span, .agent-dot:focus-visible span { opacity: 1; }
-@media (max-width: 900px) {
-  /* Stack the whole row here, not at 820. The rail lays itself flat at this width and becomes
-     206px wide; with the orbit refusing to shrink and the row held together by nowrap, that
-     left the dossier a 66px strip with every label printed over its neighbour. The row has to
-     stop being a row at the same width the rail stops being a rail. */
-  .orbit-wrap { flex-direction: column; flex-wrap: wrap; }
-  /* Stacked layout: a vertical rail beside nothing makes no sense, so lay it flat. */
-  .agent-dots { flex-direction: row; align-self: center; gap: 22px; }
+@media (max-width: 1220px) {
+  .orbit-wrap { flex-direction: column; flex-wrap: wrap; align-items: center; }
+  .orbit-stage { flex: 0 0 auto; width: min(100%, 380px); min-width: 0; margin-inline: auto; }
+  .orbit-dossier { flex: none; width: 100%; max-width: 100%; }
+  /* Stacked layout: lay the agent switcher out as a clean wrapped row. */
+  .agent-dots,
+  .agent-dots:has(> .agent-dot:nth-child(11)),
+  .agent-dots:has(> .agent-dot:nth-child(25)) {
+    display: flex; flex-direction: row; flex-wrap: wrap; justify-content: center;
+    align-self: center; max-width: 100%; gap: 10px;
+  }
   .agent-dot span { right: auto; left: 50%; top: auto; bottom: calc(100% + 8px); transform: translateX(-50%); }}
 
 /* ---- Home: sit in the middle of the band, not at the top ----
@@ -1923,22 +1919,22 @@ button.cd-row:focus-visible {
   .view[data-view="home"] .grid { margin-block: auto; width: 100%; }}
 
 /* ---- Agent portrait on the dossier ---- */
-/* The portrait gets a COLUMN, not a thumbnail: a crushed 92px face was worse than none.
-   The grid only widens when an image actually loaded (.has-portrait), so agents without one
-   keep the original two-column card exactly as it was. */
-.dos-grid.has-portrait { grid-template-columns: clamp(180px, 15vw, 260px) minmax(0, 1fr) minmax(0, 1fr); }
+/* Bounded portrait column: aspect-ratio + absolute img prevent high-res square PNGs from
+   stretching the dossier vertically or dominating the card. */
+.dos-grid.has-portrait { grid-template-columns: clamp(148px, 13vw, 200px) minmax(0, 1.05fr) minmax(0, 0.95fr); }
 .dos-portrait {
-  position: relative; min-height: 0; align-self: stretch;
+  position: relative; width: 100%; aspect-ratio: 4 / 5; max-height: 270px;
+  min-height: 0; align-self: start;
   border-radius: 10px; overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
   background: #05080f;
   box-shadow: 0 8px 30px rgba(0,0,0,0.45);
 }
 .dos-portrait img {
+  position: absolute; inset: 0;
   width: 100%; height: 100%; object-fit: cover; display: block;
-  /* Portraits are top-weighted (helmet and shoulders), so bias the crop upward - centring it
-     cuts the face in half on a tall column. */
-  object-position: 50% 22%;
+  /* Portraits are top-weighted (helmet and shoulders), so bias the crop upward. */
+  object-position: 50% 20%;
 }
 /* A quiet fade at the foot so the agent code reads over the image without a slab behind it. */
 .dos-portrait::after {
@@ -1950,10 +1946,10 @@ button.cd-row:focus-visible {
   position: absolute; left: 12px; bottom: 10px; z-index: 2;
   font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.01em; text-transform: none;
 }
-@media (max-width: 1100px) {
-  /* Stacked: a full-height column makes no sense once the card is one column wide. */
-  .dos-grid.has-portrait { grid-template-columns: 1fr; }
-  .dos-portrait { height: 260px; }}
+@media (max-width: 760px) {
+  /* Stacked: keep a compact square portrait instead of a tall stretched band. */
+  .dos-grid.has-portrait { grid-template-columns: minmax(0, 1fr); }
+  .dos-portrait { width: min(100%, 168px); aspect-ratio: 1 / 1; height: auto; max-height: 168px; justify-self: start; }}
 
 /* ---- Images ---- */
 .drop {
@@ -2814,7 +2810,7 @@ html[data-theme-preset="ember-dark"] .globe.portrait {--globe-sphere-inner:#4430
 
   /* ---- 6. Agents ------------------------------------------------------------------ */
   .orbit-wrap { flex-direction: column; }
-  .orbit-stage { flex: 0 0 auto; width: 100%; }
+  .orbit-stage { flex: 0 0 auto; width: min(100%, 340px); margin-inline: auto; }
   .agent-dots { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 10px; }
   .heat-matrix-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .scenario-grid, .ops-grid, .board{
