@@ -28,9 +28,23 @@ PROVIDERS = {
  'gmail':('Gmail','Your inbox and message summaries.'),
  'azure_devops':('Azure DevOps','Work items, repos, pull requests, pipelines and wiki.'),
  'microsoft_security':('Microsoft Security','Defender incidents, alerts and hunting, sign-in logs, Sentinel, and account and device response.'),
+ 'aws_security':('AWS Security','Security Hub and GuardDuty findings, IAM users and access keys, EC2 instances, and user, key and instance response.'),
+ 'aws_monitor':('AWS Monitor','CloudTrail events, CloudWatch alarms and metrics, and CloudWatch Logs queries.'),
+ 'gcp_security':('Google Cloud Security','Security Command Center findings, IAM policy and service accounts, Compute instances and firewalls, and account, key and instance response.'),
+ 'gcp_monitor':('Google Cloud Monitor','Cloud Audit Logs, Cloud Logging queries, and Monitoring alert policies, metrics and uptime checks.'),
 }
 KEYCHAIN_SERVICE='scylax-azure-devops'  # the Azure DevOps token's name in the secret store (secret_store.py)
-LOCAL_PROVIDERS=('obsidian','azure_devops','microsoft_security')  # not Composio toolkits: no Composio account to connect or choose
+LOCAL_PROVIDERS=('obsidian','azure_devops','microsoft_security','aws_security','aws_monitor','gcp_security','gcp_monitor')  # not Composio toolkits: no Composio account to connect or choose
+# Built-in API connections: the app calls the service itself. Each module offers the same functions (ready,
+# setup_help, settings_from, view, read, search, schema, tool_name, is_read, check_arguments, call, always_review)
+# and the exceptions ToolFailed (the service said no) and Unanswered (no answer, so a change may have happened).
+NATIVE={'microsoft_security':'ms_security','aws_security':'aws_security','aws_monitor':'aws_monitor',
+        'gcp_security':'gcp_security','gcp_monitor':'gcp_monitor'}
+
+def native(provider):
+    """The module behind a built-in API connection, or None for any other provider."""
+    name=NATIVE.get(provider) if isinstance(provider,str) else None
+    return __import__('importlib').import_module(name) if name else None
 class ConnectionError(ValueError): pass
 
 def cli():
@@ -308,15 +322,6 @@ def _ado_auth():
     try:return azure_devops.auth_mode()
     except ConnectionError:return 'pat'
 
-def _mssec_view(saved):
-    """The Microsoft Security settings the panel shows. No secret is read or returned."""
-    import ms_security
-    keys=('tenant_id','client_id','sentinel_subscription','sentinel_resource_group','sentinel_workspace','sentinel_workspace_id')
-    try:auth=ms_security.auth_mode(saved)
-    except ConnectionError:auth='app'
-    return {**{k:saved.get(k) or '' for k in keys},'auth':auth,'protected':saved.get('protected') or [],
-            'secret_help':ms_security.setup_help(saved),'secret_name':ms_security.SECRET_NAME}
-
 def snapshot(fresh=False):
     catalog=accounts(fresh);settings=load();result=[]
     for key,(name,description) in providers(catalog).items():
@@ -330,13 +335,12 @@ def snapshot(fresh=False):
             import azure_devops
             org=saved.get('organization') or ''
             ready=bool(azure_devops.ORGANIZATION.fullmatch(org) and azure_devops.has_token(org))
-        elif key=='microsoft_security':
-            import ms_security
-            ready=ms_security.ready(saved)
+        elif native(key):
+            ready=native(key).ready(saved)
         result.append({'id':key,'name':name,'description':description,'connected':ready,
           'source':'local' if key in LOCAL_PROVIDERS else 'composio',
           **({'organization':saved.get('organization') or '','keychain_service':KEYCHAIN_SERVICE,'secret_help':__import__('azure_devops').token_help(saved.get('organization') or 'organization'),'auth':_ado_auth()} if key=='azure_devops' else {}),
-          **(_mssec_view(saved) if key=='microsoft_security' else {}),
+          **(native(key).view(saved) if native(key) else {}),
           'paused':bool(saved.get('paused')),'removed':bool(saved.get('removed')),
           'status':'removed' if saved.get('removed') else 'paused' if saved.get('paused') else 'connected' if ready else 'choose_account' if len(safe_accounts(key,catalog))>1 else 'not_connected',
           'accounts':safe_accounts(key,catalog),'account':account['id'] if account else '',
@@ -505,9 +509,8 @@ def configure(body):
                 if auth is not None:
                     if auth not in azure_devops.AUTH_MODES:raise ConnectionError('Choose how to sign in to Azure DevOps.')
                     row['auth']=auth
-            elif provider=='microsoft_security':
-                import ms_security
-                row.update(ms_security.settings_from(body))
+            elif native(provider):
+                row.update(native(provider).settings_from(body))
             else:
                 account=body.get('account','')
                 if not isinstance(account,str) or not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
@@ -639,6 +642,10 @@ OPERATIONS={
  'obsidian':{'notes':'List or search notes','note':'Read a note'},
  'azure_devops':{'projects':'List projects','repositories':'List Git repositories (query: project name)','work_items':'Search work items'},
  'microsoft_security':{'incidents':'Active incidents','alerts':'New alerts','devices':'Devices (query: name prefix)','sign_ins':'Failed sign-ins (query: user principal name)'},
+ 'aws_security':{'findings':'New Security Hub findings','threats':'GuardDuty findings','instances':'EC2 instances (query: Name prefix)','user':'IAM user (query: user name)'},
+ 'aws_monitor':{'events':'CloudTrail events (query: event name)','alarms':'Alarms firing','log_groups':'Log groups (query: name prefix)','sign_ins':'Console sign-ins'},
+ 'gcp_security':{'findings':'Active findings (query: severity)','instances':'Compute instances (query: name prefix)','firewall':'Firewall rules open to the internet','iam':'IAM policy (query: member)'},
+ 'gcp_monitor':{'audit':'Admin activity (query: method)','failures':'Failed calls','alerts':'Alert policies','logs':'Log query (query: filter, default errors)'},
 }
 
 def proxy(provider,account,url,method='GET',payload=None,headers=()):
@@ -672,10 +679,10 @@ def read(body,profile=None):
     if provider=='azure_devops':
         import azure_devops
         return {'provider':provider,'operation':operation,**azure_devops.read(row,operation,query)}
-    if provider=='microsoft_security':
-        import ms_security
-        if not ms_security.ready(row):raise ConnectionError(ms_security.setup_help(row))
-        return {'provider':provider,'operation':operation,**ms_security.read(row,operation,query)}
+    module=native(provider)
+    if module:
+        if not module.ready(row):raise ConnectionError(module.setup_help(row))
+        return {'provider':provider,'operation':operation,**module.read(row,operation,query)}
     def pick(catalog):
         if not body.get('account'):return selected(provider,settings,catalog)
         wanted=account_view(provider,row,body['account'])['account']

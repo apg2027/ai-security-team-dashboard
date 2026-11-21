@@ -47,9 +47,9 @@ def connection(provider,profile=None,label=None,fresh=True):
         org=azure_devops.organization(row)
         if not azure_devops.has_token(org):raise c.ConnectionError(azure_devops.token_help(org))
         return row
-    if provider=='microsoft_security':
-        import ms_security
-        if not ms_security.ready(row):raise c.ConnectionError(ms_security.setup_help(row))
+    module=c.native(provider)
+    if module:
+        if not module.ready(row):raise c.ConnectionError(module.setup_help(row))
         return row
     if provider!='obsidian':
         catalog=c.accounts(True) if fresh else c.accounts_for_read()
@@ -79,9 +79,8 @@ def search(body,profile=None):
     if provider=='azure_devops':
         import azure_devops
         return azure_devops.search(read_connection(provider,profile),query)
-    if provider=='microsoft_security':
-        import ms_security
-        return ms_security.search(read_connection(provider,profile),query)
+    if c.native(provider):
+        return c.native(provider).search(read_connection(provider,profile),query)
     raw=c.run(['search',query,'--toolkits',provider])
     slugs=[]
     def collect(value):
@@ -104,9 +103,8 @@ def schema(body,profile=None):
     if provider=='azure_devops':
         import azure_devops
         return azure_devops.schema(read_connection(provider,profile),slug)
-    if provider=='microsoft_security':
-        import ms_security
-        return ms_security.schema(read_connection(provider,profile),slug)
+    if c.native(provider):
+        return c.native(provider).schema(read_connection(provider,profile),slug)
     account=read_connection(provider,profile,body.get('account'))['account']
     # An action's schema does not change from call to call, and asking for it costs a second on every read.
     cached=_SCHEMAS.get((slug,account))
@@ -145,12 +143,16 @@ def execute_read(body,profile=None):
         if any(key not in payload for key in definition.get('required',[])):raise c.ConnectionError('Fill in the required read fields.')
         if count_by:return count_values(provider,lambda args:azure_devops.call(row,slug,args),payload,count_by,None,max_pages,None,slug)
         return in_parts({'provider':provider,'data':azure_devops.call(row,slug,payload)},profile)
-    if provider=='microsoft_security':
-        import ms_security
-        if not ms_security.is_read(ms_security.tool_name(slug)):
+    module=c.native(provider)
+    if module:
+        name=module.tool_name(slug)
+        if not module.is_read(name):
             raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
-        if count_by:return count_values(provider,lambda args:ms_security.call(row,slug,args),payload,count_by,None,max_pages,None,slug)
-        return in_parts({'provider':provider,'data':ms_security.call(row,slug,payload)},profile)
+        if count_by:
+            module.check_arguments(slug,payload)
+            cursor,times=module.paging(name) if hasattr(module,'paging') else (None,None)
+            return count_values(provider,lambda args:module.call(row,slug,args),payload,count_by,cursor,max_pages,times,slug)
+        return in_parts({'provider':provider,'data':module.call(row,slug,payload)},profile)
     if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
         raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
     definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
@@ -387,10 +389,10 @@ def validate(body,profile=None):
     if missing:raise c.ConnectionError('Missing action fields: '+', '.join(missing))
     if provider=='obsidian':note_path(row,payload.get('path'))
     if provider=='azure_devops':__import__('azure_devops').check_arguments(payload)
-    if provider=='microsoft_security':
-        import ms_security
-        if ms_security.is_read(ms_security.tool_name(slug)):raise c.ConnectionError('That is a read. Run it with scylax_connection_execute_read.')
-        ms_security.check_arguments(slug,payload)
+    module=c.native(provider)
+    if module:
+        if module.is_read(module.tool_name(slug)):raise c.ConnectionError('That is a read. Run it with scylax_connection_execute_read.')
+        module.check_arguments(slug,payload)
     return provider,row,slug,payload,summary
 
 def stage(body,profile=None):
@@ -403,8 +405,10 @@ def stage(body,profile=None):
         if conn.execute("SELECT COUNT(*) FROM actions WHERE status='pending'").fetchone()[0]>=100:raise c.ConnectionError('Review existing requests before adding more.')
         conn.execute('INSERT INTO actions (id,created,expires,status,provider,profile,slug,payload,fingerprint,summary,result,account_label) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',(key,now,now+3600,'pending',provider,profile or 'operator',slug,json.dumps(payload,sort_keys=True),fingerprint(row),summary,None,label))
     c.context.audit(profile or 'operator','connection.action_requested',{'provider':provider,'id':key,'slug':slug})
-    if provider=='microsoft_security' and __import__('ms_security').always_review(slug):
-        return {'id':key,'status':'pending','message':'Isolating a device always needs the owner: ready for review in the Home dashboard popup.'}
+    module=c.native(provider)
+    if module and module.always_review(slug):
+        note=getattr(module,'ALWAYS_REVIEW_NOTE','') or 'This action always needs the owner'
+        return {'id':key,'status':'pending','message':note+': ready for review in the Home dashboard popup.'}
     if profile is not None and row.get('access')=='full':return decide({'id':key},'approve',profile=profile)
     return {'id':key,'status':'pending','message':'Ready for review in the Home dashboard popup.'}
 
@@ -463,12 +467,12 @@ def decide(body,decision,profile=None):
             # Only an answer from DevOps saying it failed counts as failed; a lost answer stays uncertain (below).
             try:result=azure_devops.call(row,action['slug'],payload)
             except azure_devops.ToolFailed as e:status='failed';result={'error':str(e)}
-        elif action['provider']=='microsoft_security':
-            import ms_security
-            # A refusal from Microsoft (or a guard here, such as an admin account) means it did not happen;
+        elif c.native(action['provider']):
+            module=c.native(action['provider'])
+            # A refusal from the service (or a guard here, such as an admin account) means it did not happen;
             # a lost answer stays uncertain (below).
-            try:result=ms_security.call(row,action['slug'],payload)
-            except ms_security.Unanswered:raise
+            try:result=module.call(row,action['slug'],payload)
+            except module.Unanswered:raise
             except c.ConnectionError as e:status='failed';result={'error':str(e)}
         else:
             result=c.run(['execute',action['slug'],'--account',row['account'],'-d',json.dumps(payload,sort_keys=True)],timeout=90)

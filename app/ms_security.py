@@ -177,8 +177,24 @@ def setup_help(row):
     return 'Store the app registration\'s client secret. ' + secret_store.how_to_store(SECRET_NAME, client)
 
 
+def view(saved):
+    """The settings the panel shows. No secret is read or returned."""
+    saved = saved or {}
+    keys = ('tenant_id', 'client_id', 'sentinel_subscription', 'sentinel_resource_group', 'sentinel_workspace',
+            'sentinel_workspace_id')
+    try:
+        auth = auth_mode(saved)
+    except c.ConnectionError:
+        auth = 'app'
+    return {**{k: saved.get(k) or '' for k in keys}, 'auth': auth, 'protected': saved.get('protected') or [],
+            'secret_help': setup_help(saved), 'secret_name': SECRET_NAME}
+
+
+ALWAYS_REVIEW_NOTE = 'Isolating a device always needs the owner'
+
+
 def sentinel(row):
-    keys = ('sentinel_subscription', 'sentinel_resource_group', 'sentinel_workspace', 'sentinel_workspace_id')
+    keys =('sentinel_subscription', 'sentinel_resource_group', 'sentinel_workspace', 'sentinel_workspace_id')
     if not all((row or {}).get(key) for key in keys):
         raise c.ConnectionError('Sentinel is not set up on this connection. Add its subscription, resource group, '
                                 'workspace name and workspace ID in the connection settings.')
