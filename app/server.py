@@ -155,12 +155,18 @@ DATA_DIR = Path(os.environ.get("JMC_DATA_DIR") or (PROJECT_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _is_staging_runtime(environ=None):
+    """True only when launched by staging_runtime.py for the dedicated Azure staging app."""
+    env = os.environ if environ is None else environ
+    return env.get("MPA_STAGING_RUNTIME") == "1" and env.get("CONTAINER_APP_NAME") == "mpa-dashboard-staging"
+
+
 def _state_path(name):
     """Where a settings file or folder lives: beside the source, or in DATA_DIR for the packaged app
-    and isolated runtimes (such as Azure staging, which sets JMC_DATA_DIR). A bundled default file is
-    copied across the first time."""
+    and dedicated Azure staging (MPA_STAGING_RUNTIME=1 on mpa-dashboard-staging). A bundled default
+    file is copied across the first time."""
     bundled = PROJECT_DIR / name
-    if os.environ.get("MPA_RUNTIME") != "packaged" and not os.environ.get("JMC_DATA_DIR"):
+    if os.environ.get("MPA_RUNTIME") != "packaged" and not _is_staging_runtime():
         return bundled
     target = DATA_DIR / name
     if bundled.is_file() and not target.exists():
@@ -3606,11 +3612,19 @@ def _stream_cli_agent_turn(member, text, prepared=None):
 # makes that impossible to get silently wrong.
 SERVICE_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
 SERVICE_USER = pwd.getpwuid(os.getuid()).pw_name
-EL_KEY_PATH = (
-    DATA_DIR / ".jarvis-secrets" / "elevenlabs.key"
-    if os.environ.get("JMC_DATA_DIR")
-    else SERVICE_HOME / ".jarvis-secrets" / "elevenlabs.key"
-)
+
+
+def _el_key_path(environ=None):
+    """Where the ElevenLabs key file lives: DATA_DIR in dedicated Azure staging so snapshots persist it,
+    otherwise the existing SERVICE_HOME/.jarvis-secrets/elevenlabs.key location."""
+    return (
+        DATA_DIR / ".jarvis-secrets" / "elevenlabs.key"
+        if _is_staging_runtime(environ)
+        else SERVICE_HOME / ".jarvis-secrets" / "elevenlabs.key"
+    )
+
+
+EL_KEY_PATH = _el_key_path()
 
 VOICE_CONFIG_FILE = _state_path("voice-config.json")
 
@@ -4366,23 +4380,30 @@ def voice_config_payload():
                 voice_id = chosen["id"]
             voice_name = chosen["name"] or ""
 
-    # With no key for the chosen cloud scenario, fall back to another configured cloud
-    # engine before local Kokoro. On cloud deployments without an installed local engine,
-    # also prefer an available cloud engine so voice works as soon as a cloud key is set.
+    # Dedicated Azure staging has no local speech engine, so fall back to an available
+    # cloud engine instead of dead Scenario 1. Local/non-staging installs preserve the
+    # original behaviour and never silently switch to paid cloud speech.
     # The STORED preference is left untouched, so removing/restoring a key preserves it.
     engine_up = voice_engine_up()
     engine_installed = voice_installed()
+    staging = _is_staging_runtime()
     effective = stored["scenario"]
     google_key = _google_tts_key()
-    if not key and effective in (2, 3):
-        effective = 4 if google_key else 1
-    if not google_key and effective == 4:
-        effective = 2 if key else 1
-    if effective == 1 and not engine_up and not engine_installed:
-        if key:
-            effective = 2
-        elif google_key:
-            effective = 4
+    if staging:
+        if not key and effective in (2, 3):
+            effective = 4 if google_key else 1
+        if not google_key and effective == 4:
+            effective = 2 if key else 1
+        if effective == 1 and not engine_up and not engine_installed:
+            if key:
+                effective = 2
+            elif google_key:
+                effective = 4
+    else:
+        if not key and effective in (2, 3):
+            effective = 1
+        if not google_key and effective == 4:
+            effective = 1
 
     return {
         "scenario": effective,
@@ -4394,7 +4415,7 @@ def voice_config_payload():
         # down and never-installed look identical from a health probe, and the page was
         # telling a buyer who declined voice to restart a service that does not exist
         "engine_installed": engine_installed,
-        "cloud_hosted": bool(os.environ.get("CONTAINER_APP_NAME")),
+        "cloud_hosted": staging,
         "el_key_present": bool(key),
         "el_voice": voice_id if key else "",
         "el_voice_name": voice_name,

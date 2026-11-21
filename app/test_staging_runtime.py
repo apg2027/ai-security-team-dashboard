@@ -48,6 +48,7 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(env['SCYLAX_SECRETS'], 'azure-keyvault')
         self.assertEqual(env['SCYLAX_ADO_AUTH'], 'identity')
         self.assertEqual(env['OBSIDIAN_VAULT_PATH'], '/opt/obsidian-vault')
+        self.assertEqual(env['MPA_STAGING_RUNTIME'], '1')
         self.assertEqual(env['GOOGLE_TTS_API_KEY'], 'staging-google-tts-key')
         self.assertEqual(env['ELEVENLABS_API_KEY'], 'staging-el-key')
         self.assertNotIn('VAULT_TOKEN', env)
@@ -55,6 +56,7 @@ class SnapshotTests(unittest.TestCase):
         gateway = gateway_environment(env)
         self.assertEqual(gateway['SCYLAX_KEY_VAULT'], 'mpa-staging-kv')
         self.assertEqual(gateway['OBSIDIAN_VAULT_PATH'], '/opt/obsidian-vault')
+        self.assertNotIn('MPA_STAGING_RUNTIME', gateway)
         self.assertNotIn('GOOGLE_TTS_API_KEY', gateway)
         self.assertNotIn('ELEVENLABS_API_KEY', gateway)
 

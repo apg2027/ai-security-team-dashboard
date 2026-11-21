@@ -35,6 +35,7 @@ def child_environment(home, dashboard_home, environ):
     env = {key: value for key, value in environ.items() if key in allowed}
     env.update(HOME=str(home.parent), HERMES_HOME=str(home), HERMES_SOURCE='/opt/hermes',
                HERMES_ALLOW_ROOT_GATEWAY='1', HERMES_DOCKER_EXEC_AS_ROOT='1',
+               MPA_STAGING_RUNTIME='1',
                JMC_BIND='0.0.0.0', JMC_PORT='8900', JMC_AUTH='1', JMC_NO_TELEGRAM='1',
                JMC_DATA_DIR=str(dashboard_home),
                JMC_HERMES_BIN='/opt/hermes/.venv/bin/hermes',
@@ -46,7 +47,7 @@ def child_environment(home, dashboard_home, environ):
 
 def gateway_environment(env):
     """The gateway and its agents do not need dashboard sign-in or dashboard TTS API keys."""
-    dashboard_only = AUTH_ENV_KEYS | VOICE_ENV_KEYS
+    dashboard_only = AUTH_ENV_KEYS | VOICE_ENV_KEYS | {'MPA_STAGING_RUNTIME'}
     return {key: value for key, value in env.items() if key not in dashboard_only}
 
 

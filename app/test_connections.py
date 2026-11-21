@@ -190,6 +190,49 @@ class ConnectionsTest(unittest.TestCase):
             self.assertIn('SCYLAX_KEY_VAULT', rows[provider]['secret_help'], provider)
 
 
+class StagingConnectionsHttpTest(unittest.TestCase):
+    """End-to-end HTTP GET /api/connections on Linux without SCYLAX_KEY_VAULT or Composio login."""
+
+    def test_http_get_connections_returns_usable_200_payload_without_key_vault(self):
+        import threading
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        import secret_store
+        import server
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            handler = type('H', (server.Handler,), {'log_message': lambda *a: None})
+            http = ThreadingHTTPServer(('127.0.0.1', 0), handler)
+            worker = threading.Thread(target=http.serve_forever, daemon=True)
+            worker.start()
+            self.addCleanup(lambda: (http.shutdown(), http.server_close(), worker.join(timeout=2)))
+            with patch.object(server, 'GATE_ON', False), \
+                    patch.object(c, 'CONFIG', root / 'connections.json'), \
+                    patch.object(wingman_connection, 'pairing_status',
+                                 return_value={'paired': False, 'connection_state': 'not_connected'}), \
+                    patch.object(c.context, 'roster', lambda: {'agents': [{'profile': 'default', 'name': 'Atlas'}]}), \
+                    patch.dict(os.environ, {'SCYLAX_SECRETS': '', 'SCYLAX_KEY_VAULT': '', 'SCYLAX_ADO_AUTH': '',
+                                            'MPA_STAGING_RUNTIME': '1', 'CONTAINER_APP_NAME': 'mpa-dashboard-staging'}), \
+                    patch.object(secret_store.sys, 'platform', 'linux'), \
+                    patch.object(c, 'run', side_effect=c.ConnectionError('Sign in to Composio to manage accounts.')):
+                c.CACHE.update(at=0, accounts={}, error=None, signed_in=False)
+                with urllib.request.urlopen(f'http://127.0.0.1:{http.server_port}/api/connections', timeout=5) as response:
+                    self.assertEqual(response.status, 200)
+                    payload = json.loads(response.read().decode('utf-8'))
+        for field in ('connections', 'wingman', 'vaults', 'cloud_vault', 'agents', 'signed_in', 'error'):
+            self.assertIn(field, payload)
+        self.assertFalse(payload['signed_in'])
+        self.assertIn('Composio', payload['error'])
+        rows = {row['id']: row for row in payload['connections']}
+        for expected in ('github', 'gmail', 'googlecalendar', 'notion', 'obsidian', 'azure_devops',
+                         'microsoft_security', 'aws_security', 'aws_monitor', 'gcp_security', 'gcp_monitor'):
+            self.assertIn(expected, rows)
+        self.assertFalse(rows['azure_devops']['connected'])
+        self.assertEqual(rows['azure_devops']['status'], 'not_connected')
+        self.assertIn('SCYLAX_KEY_VAULT', rows['azure_devops']['secret_help'])
+
+
 
 class ToolRefusalTest(unittest.TestCase):
     """A failed `composio execute` that says why is passed on; anything else stays the generic account message."""

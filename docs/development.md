@@ -169,7 +169,10 @@ The staging container does not bundle a local Kokoro/Piper speech engine. To ena
 spoken replies in staging, configure a staging-only Container App secret for either
 `GOOGLE_TTS_API_KEY` (Scenario 4, Google Cloud TTS) or `ELEVENLABS_API_KEY` (Scenarios
 2–3, ElevenLabs; or enter a staging ElevenLabs key in Settings, which persists under
-`JMC_DATA_DIR/.jarvis-secrets/elevenlabs.key`). `staging_runtime.py` passes voice API
-keys only to the dashboard process and strips them from the Hermes gateway environment.
-Dashboard voice settings and greeting caches persist in `JMC_DATA_DIR` and are
-snapshotted to `/opt/data/state/dashboard`.
+`JMC_DATA_DIR/.jarvis-secrets/elevenlabs.key`). `staging_runtime.py` sets `MPA_STAGING_RUNTIME=1` for the dashboard process only (and
+strips it along with voice API keys from the Hermes gateway environment). Dashboard
+state relocation into `JMC_DATA_DIR` (voice settings, motion settings, greeting cache,
+content, backups, and UI-saved ElevenLabs keys) and automatic cloud-voice scenario
+selection are scoped explicitly to `MPA_STAGING_RUNTIME=1` with
+`CONTAINER_APP_NAME=mpa-dashboard-staging`, so local desktop/source runs that set
+`JMC_DATA_DIR` keep their existing paths and never silently switch to paid cloud speech.
