@@ -159,6 +159,13 @@ class AgentsLayoutUiTests(unittest.TestCase):
         page.on("pageerror", lambda err: errors.append(str(err)))
         port = self.http.server_address[1]
 
+        def on_req_failed(req):
+            url = urlsplit(req.url)
+            if url.hostname == "127.0.0.1" and url.port == port and url.path.endswith((".css", ".js")) and not url.path.startswith("/vendor/"):
+                errors.append(f"requestfailed: {url.path} ({req.failure})")
+
+        page.on("requestfailed", on_req_failed)
+
         def intercept(route):
             url = urlsplit(route.request.url)
             if url.hostname != "127.0.0.1" or url.port != port:
@@ -221,10 +228,22 @@ class AgentsLayoutUiTests(unittest.TestCase):
                 try:
                     page.wait_for_selector("#agent-dots .agent-dot-face")
                     page.wait_for_selector("#roster-dossier .dos-portrait img")
+                    # On stacked viewports (#agent-dots sits below the fold), scroll the rail
+                    # into view briefly so loading="lazy" images decode deterministically, then
+                    # restore scroll to top before measuring above-the-fold bounds.
+                    page.evaluate("""() => {
+                      document.querySelectorAll('#agent-dots img').forEach(i => { i.loading = 'eager'; });
+                      document.querySelector('#agent-dots')?.scrollIntoView({ block: 'center', behavior: 'instant' });
+                    }""")
                     page.wait_for_function("""() => {
                       const imgs = [...document.querySelectorAll('#agent-dots .agent-dot-face, #roster-dossier .dos-portrait img')];
                       imgs.forEach(i => { if (i.loading === 'lazy') i.loading = 'eager'; });
                       return imgs.length === 18 && imgs.every(i => i.complete && i.naturalWidth === 512);
+                    }""")
+                    page.evaluate("""() => {
+                      window.scrollTo(0, 0);
+                      const stage = document.querySelector('.stage');
+                      if (stage) stage.scrollTop = 0;
                     }""")
                     page.wait_for_timeout(120)
                     metrics = page.evaluate("""() => {
