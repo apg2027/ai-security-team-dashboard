@@ -96,6 +96,25 @@ class ActionTest(unittest.TestCase):
         for bad in ({},{'ids':[]},{'ids':'x'},{'all':'yes'}):
             with self.assertRaises(c.ConnectionError):a.dismiss(bad)
 
+class ZohoReadTest(unittest.TestCase):
+    def test_entity_prefixed_mail_reads_work_without_granting_write_access(self):
+        reads=('ZOHO_MAIL_ACCOUNTS_LIST_ACCOUNTS','ZOHO_MAIL_FOLDERS_LIST_FOLDERS',
+               'ZOHO_MAIL_MESSAGES_LIST_EMAILS','ZOHO_MAIL_MESSAGES_GET_MESSAGE_CONTENT')
+        with patch.object(a,'read_connection',return_value={'account':'staging_mail'}),\
+             patch.object(a,'schema',return_value={'inputSchema':{'type':'object'}}),\
+             patch.object(c,'run',return_value={'successful':True,'data':{'verified':True}}) as run:
+            for slug in reads:
+                with self.subTest(slug=slug):
+                    result=a.execute_read({'provider':'zoho_mail','slug':slug,'arguments':{}},'assistant')
+                    self.assertTrue(result['data']['successful'])
+            self.assertEqual(run.call_count,len(reads))
+            for slug in ('ZOHO_MAIL_MESSAGES_SEND_EMAIL','ZOHO_MAIL_MESSAGES_DELETE_EMAIL',
+                         'ZOHO_MAIL_ACCOUNTS_UPDATE_ACCOUNT','ZOHO_MAIL_MESSAGES_GET_MESSAGE_CONTENT_DELETE',
+                         'ZOHO_MAIL_UNKNOWN_LIST_THINGS'):
+                with self.subTest(slug=slug),self.assertRaises(c.ConnectionError):
+                    a.execute_read({'provider':'zoho_mail','slug':slug,'arguments':{}},'assistant')
+            self.assertEqual(run.call_count,len(reads))
+
 class InlineResultTest(unittest.TestCase):
     """Large results come back as a file path; agents get the contents instead (only from Composio's folder)."""
     def setUp(self):
