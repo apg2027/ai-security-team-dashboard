@@ -2431,7 +2431,17 @@ def member_by_key(key):
 # vault _shared/dashboard-chat-standard.md).
 TALK_SOURCES = ("telegram", "cli", "whatsapp", "discord", "slack", "signal", "matrix", "mattermost", "sms", "email")
 DASHBOARD_CHAT_SESSIONS = DATA_DIR / "dashboard-chat-sessions.json"
+DASHBOARD_CHAT_RESET = DATA_DIR / "dashboard-chat-reset.json"
 _dashboard_chat_sessions_lock = threading.Lock()
+
+
+def _dashboard_chat_reset_at():
+    """Keep older Hermes conversations intact while starting a fresh dashboard chat."""
+    try:
+        value = json.loads(DASHBOARD_CHAT_RESET.read_text(encoding="utf-8"))
+        return float(value.get("reset_at", 0)) if isinstance(value, dict) else 0
+    except (OSError, ValueError, TypeError):
+        return 0
 
 
 def _dashboard_session_id(member):
@@ -2506,13 +2516,14 @@ def newest_session(member):
     try:
         with ro_connect(db_path) as conn:
             dashboard_session = _dashboard_session_id(member)
+            reset_at = _dashboard_chat_reset_at()
             q = ",".join("?" * len(TALK_SOURCES))
             row = conn.execute(
                 "SELECT s.id, s.source, MAX(m.timestamp) AS last FROM sessions s "
                 "LEFT JOIN messages m ON m.session_id = s.id "
-                "WHERE (s.source IN (%s) OR s.id = ?) GROUP BY s.id "
+                "WHERE (s.source IN (%s) OR s.id = ?) AND COALESCE(s.started_at, 0) > ? GROUP BY s.id "
                 "ORDER BY COALESCE(MAX(m.timestamp), s.started_at) DESC LIMIT 1" % q,
-                (*TALK_SOURCES, dashboard_session)
+                (*TALK_SOURCES, dashboard_session, reset_at)
             ).fetchone()
             return (row["id"], row["source"]) if row else (None, None)
     except sqlite3.Error:

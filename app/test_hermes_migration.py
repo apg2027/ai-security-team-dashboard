@@ -70,9 +70,29 @@ class CandidateModelTests(unittest.TestCase):
                 conn.execute("INSERT INTO sessions VALUES ('new-dashboard', 'oneshot', 2)")
                 conn.execute("INSERT INTO messages VALUES ('new-dashboard', 3, 'user', 'hello')")
             member = {"key": "dev", "name": "DEV", "home": home}
-            with mock.patch.object(server, "DASHBOARD_CHAT_SESSIONS", home / "dashboard.json"):
+            with (mock.patch.object(server, "DASHBOARD_CHAT_SESSIONS", home / "dashboard.json"),
+                  mock.patch.object(server, "DASHBOARD_CHAT_RESET", home / "unused-reset.json")):
                 server._remember_dashboard_session(member, "", "Resume this session with:\n  hermes --resume new-dashboard -p dev\n", "hello")
                 self.assertEqual(server.newest_session(member), ("new-dashboard", "oneshot"))
+
+    def test_dashboard_chat_reset_hides_old_sessions_without_deleting_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            with sqlite3.connect(home / "state.db") as conn:
+                conn.execute("CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT, started_at REAL)")
+                conn.execute("CREATE TABLE messages (session_id TEXT, timestamp REAL)")
+                conn.execute("INSERT INTO sessions VALUES ('old-cli', 'cli', 100)")
+                conn.execute("INSERT INTO messages VALUES ('old-cli', 300)")
+            member = {"key": "dev", "home": home}
+            reset = home / "dashboard-chat-reset.json"
+            reset.write_text('{"reset_at": 200}', encoding="utf-8")
+            with mock.patch.object(server, "DASHBOARD_CHAT_RESET", reset):
+                self.assertEqual(server.newest_session(member), (None, None))
+                with sqlite3.connect(home / "state.db") as conn:
+                    conn.execute("INSERT INTO sessions VALUES ('new-cli', 'cli', 201)")
+                self.assertEqual(server.newest_session(member), ("new-cli", "cli"))
+            with sqlite3.connect(home / "state.db") as conn:
+                self.assertEqual(conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0], 2)
 
     def test_query_wrap_does_not_enter_reply(self):
         raw = "Query: reply exactly OK. Do not\nuse tools.\n\n☤ Hermes\nOK\n\n"
