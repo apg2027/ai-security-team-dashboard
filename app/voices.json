@@ -113,6 +113,7 @@
   "scenario_lines": {
     "1": "Local voice online.",
     "2": "ElevenLabs voice online.",
-    "3": "ElevenLabs voice online."
+    "3": "ElevenLabs voice online.",
+    "4": "Google Cloud voice online."
   }
 }

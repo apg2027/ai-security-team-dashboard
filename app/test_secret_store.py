@@ -105,6 +105,22 @@ class KeyVaultTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {'SCYLAX_KEY_VAULT': 'bad name!'}), self.assertRaises(s.SecretError):
             s.get('scylax-azure-devops', 'org')
 
+    def test_how_to_store_degrades_gracefully_when_key_vault_is_unset_or_invalid(self):
+        with mock.patch.dict(os.environ, {'SCYLAX_SECRETS': '', 'SCYLAX_KEY_VAULT': ''}), \
+                mock.patch.object(s.sys, 'platform', 'linux'):
+            guidance = s.how_to_store('scylax-azure-devops', 'org')
+            self.assertIn('SCYLAX_KEY_VAULT', guidance)
+            self.assertIn('Key Vault Secrets User', guidance)
+            self.assertIn('scylax-azure-devops--org', guidance)
+            self.assertFalse(s.exists('scylax-azure-devops', 'org'))
+            with self.assertRaises(s.SecretError):
+                s.get('scylax-azure-devops', 'org')
+        with mock.patch.dict(os.environ, {'SCYLAX_SECRETS': '', 'SCYLAX_KEY_VAULT': 'bad name!'}), \
+                mock.patch.object(s.sys, 'platform', 'linux'):
+            self.assertIn('not a valid Key Vault name', s.how_to_store('scylax-azure-devops', 'org'))
+        with mock.patch.dict(os.environ, {'SCYLAX_SECRETS': 'unknown-store'}):
+            self.assertIn('Unknown secret store', s.how_to_store('scylax-azure-devops', 'org'))
+
 
 class HashiCorpVaultTest(unittest.TestCase):
     ENV = {'SCYLAX_SECRETS': 'hashicorp-vault', 'VAULT_ADDR': 'http://localhost:8220', 'VAULT_TOKEN': 'tok-123',

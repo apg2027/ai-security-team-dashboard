@@ -1609,32 +1609,40 @@ function greetAsAgent(key, alwaysGreet = false) {
 
   try {
     if (GREET_AUDIO) { GREET_AUDIO.onended = null; GREET_AUDIO.pause(); GREET_AUDIO.currentTime = 0; }
-    GREET_AUDIO = new Audio("/api/greeting?agent=" + encodeURIComponent(key));
-    GREET_AUDIO.volume = 0.95;
-    GREET_AUDIO.onended = openMic;
-    GREET_AUDIO.onerror = () => {
-      // The conversation used to open in full voice mode after a greeting that never played:
-      // mic listening, a "speaking" state, and nothing anywhere saying this machine has no
-      // engine. Said through pttState, because the conversation log is rebuilt from CHAT_LOG
-      // on every render and an appended line would vanish at the next one.
-      const noEngine = noEngineHere();
-      pttState(noEngine ? "no speech engine here — type to talk"
-                        : "that greeting could not be spoken — text still works", "warn");
-      // And do NOT then open the mic. Saying "no speech engine" and immediately starting a
-      // listening cycle overwrote the notice 260ms later and ended on "did not catch that,
-      // tap the globe and speak" - blaming the buyer for silence on a machine that cannot
-      // speak or listen. A transient failure still opens it; a machine with no voice at all
-      // opens in text, which is the mode it actually has.
-      setTimeout(openMic, 250);     // openMic itself declines when there is no engine
-    };
-    // Autoplay is allowed here because this only ever runs from a click or a keypress. A
-    // rejected promise costs the voice, never the greeting on screen - and the mic still opens,
-    // just without waiting for a sentence that is never going to be spoken.
-    const played = GREET_AUDIO.play();
-    if (played && played.catch) played.catch(() => setTimeout(openMic, 800));
-    // If the file stalls, do not strand the user in a conversation whose mic never opens.
-    clearTimeout(GREET_MIC_TIMER);
-    GREET_MIC_TIMER = setTimeout(openMic, 9000);
+    if (noEngineHere()) {
+      pttState(VOICE_CFG && VOICE_CFG.cloud_hosted
+        ? "no cloud speech key configured — add ElevenLabs or Google TTS, or type to talk"
+        : "no speech engine here — type to talk", "warn");
+    } else {
+      GREET_AUDIO = new Audio("/api/greeting?agent=" + encodeURIComponent(key));
+      GREET_AUDIO.volume = 0.95;
+      GREET_AUDIO.onended = openMic;
+      GREET_AUDIO.onerror = () => {
+        // The conversation used to open in full voice mode after a greeting that never played:
+        // mic listening, a "speaking" state, and nothing anywhere saying this machine has no
+        // engine. Said through pttState, because the conversation log is rebuilt from CHAT_LOG
+        // on every render and an appended line would vanish at the next one.
+        const noEngine = noEngineHere();
+        pttState(noEngine ? (VOICE_CFG && VOICE_CFG.cloud_hosted
+                            ? "no cloud speech key configured — add ElevenLabs or Google TTS, or type to talk"
+                            : "no speech engine here — type to talk")
+                          : "that greeting could not be spoken — text still works", "warn");
+        // And do NOT then open the mic. Saying "no speech engine" and immediately starting a
+        // listening cycle overwrote the notice 260ms later and ended on "did not catch that,
+        // tap the globe and speak" - blaming the buyer for silence on a machine that cannot
+        // speak or listen. A transient failure still opens it; a machine with no voice at all
+        // opens in text, which is the mode it actually has.
+        setTimeout(openMic, 250);     // openMic itself declines when there is no engine
+      };
+      // Autoplay is allowed here because this only ever runs from a click or a keypress. A
+      // rejected promise costs the voice, never the greeting on screen - and the mic still opens,
+      // just without waiting for a sentence that is never going to be spoken.
+      const played = GREET_AUDIO.play();
+      if (played && played.catch) played.catch(() => setTimeout(openMic, 800));
+      // If the file stalls, do not strand the user in a conversation whose mic never opens.
+      clearTimeout(GREET_MIC_TIMER);
+      GREET_MIC_TIMER = setTimeout(openMic, 9000);
+    }
   } catch (e) { setTimeout(openMic, 800); }
 
   clearTimeout(GREET_TIMER);
@@ -2530,7 +2538,9 @@ function renderVoiceSettings() {
     const isActive = s.n === VOICE_CFG.scenario && !dead;
     return `<div class="scenario-card${isActive ? " active" : ""}${locked ? " locked" : ""}"
                  data-scenario="${s.n}" role="button" tabindex="${locked ? -1 : 0}"
-                 title="${locked ? (dead ? "The local speech engine is not running on this machine."
+                 title="${locked ? (dead ? (VOICE_CFG && VOICE_CFG.cloud_hosted
+                                            ? "Local speech engine is not installed in cloud staging. Use ElevenLabs or Google Cloud TTS."
+                                            : "The local speech engine is not running on this machine.")
                                           : (s.n === 4 ? "Set GOOGLE_TTS_API_KEY on the Scylax server." : "Add an ElevenLabs key in Settings to use this voice."))
                                  : esc(s.name)}">
       <div class="scenario-num">scenario ${s.n}${isActive ? " · active" : (dead ? " · unavailable" : (locked ? " · needs a key" : ""))}</div>
@@ -2583,11 +2593,16 @@ function renderVoiceSettings() {
 
   if (!engineUp && VOICE_CFG.scenario === 1) {
     foot.className = "scenario-foot warn";
-    foot.textContent = keyed
-      ? "the local speech engine is not running - scenario 3 still works, 1 and 2 need it back"
-      : (VOICE_CFG && VOICE_CFG.engine_installed === false
-          ? "voice was not installed on this machine, so the team answers in text - re-run the installer without JMC_NO_VOICE, or add an elevenlabs key for the any-browser scenario"
-          : "the local speech engine is not running, so there is no voice yet - restart the Scylax-voice service, or add an elevenlabs key for the any-browser scenario");
+    if (keyed || googleKeyed) {
+      const ready = [keyed ? "scenarios 2 and 3 (ElevenLabs)" : "", googleKeyed ? "scenario 4 (Google Cloud TTS)" : ""].filter(Boolean).join(" and ");
+      foot.textContent = "the local speech engine is not running - " + ready + " can speak now";
+    } else if (VOICE_CFG && VOICE_CFG.cloud_hosted) {
+      foot.textContent = "no cloud speech key is configured on this server yet - add an ElevenLabs key in Settings (scenarios 2-3) or set GOOGLE_TTS_API_KEY (scenario 4); text chat works normally";
+    } else {
+      foot.textContent = VOICE_CFG && VOICE_CFG.engine_installed === false
+        ? "voice was not installed on this machine, so the team answers in text - re-run the installer without JMC_NO_VOICE, add an ElevenLabs key, or set GOOGLE_TTS_API_KEY"
+        : "the local speech engine is not running, so there is no voice yet - restart the Scylax-voice service, add an ElevenLabs key, or set GOOGLE_TTS_API_KEY";
+    }
   } else if (!keyed && VOICE_CFG.scenario !== 4) {
     foot.className = "scenario-foot warn";
     foot.textContent = "scenarios 2 and 3 need an elevenlabs key - add one below";

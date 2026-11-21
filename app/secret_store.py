@@ -75,15 +75,31 @@ def exists(name, account):
 
 def how_to_store(name, account):
     """The command the owner runs to add or replace the secret (it prompts, so the value stays out of history)."""
-    if backend() == 'hashicorp-vault':
-        mount, path = _hcv_location(name, account)
+    try:
+        chosen = backend()
+    except SecretError as error:
+        return str(error)
+    if chosen == 'hashicorp-vault':
+        try:
+            mount, path = _hcv_location(name, account)
+        except SecretError as error:
+            return str(error)
         return (f'Store it in Vault: in Terminal run  read -rs SECRET && printf %s "$SECRET" | vault kv put '
                 f'-mount={mount} {path} value=-; unset SECRET  (it reads the value without showing it or putting it on a '
                 'command line). The Vault web page works too: a secret at that path with one field named value.')
-    if backend() == 'azure-keyvault':
-        vault = _vault_name()
+    if chosen == 'azure-keyvault':
+        kv_name = keyvault_name(name, account)
+        try:
+            vault = _vault_name()
+        except SecretError as error:
+            if not (os.environ.get('SCYLAX_KEY_VAULT') or '').strip():
+                return (f'Set SCYLAX_KEY_VAULT to the Azure Key Vault name and grant this app\'s managed identity '
+                        f'"Key Vault Secrets User", then store {kv_name}: in Terminal run  '
+                        f'read -rs SECRET && printf %s "$SECRET" | az keyvault secret set --vault-name <vault-name> '
+                        f'--name {kv_name} --file /dev/stdin >/dev/null; unset SECRET')
+            return str(error)
         return (f'Store it in Azure Key Vault {vault}: in Terminal run  read -rs SECRET && printf %s "$SECRET" | '
-                f'az keyvault secret set --vault-name {vault} --name {keyvault_name(name, account)} --file /dev/stdin '
+                f'az keyvault secret set --vault-name {vault} --name {kv_name} --file /dev/stdin '
                 '>/dev/null; unset SECRET  (it reads the value without showing it or putting it on a command line).')
     return (f'Store it in the Keychain: in Terminal run  security add-generic-password -U -s {name} -a {account} -w  '
             '(it asks for the value, so it is not saved in your shell history).')

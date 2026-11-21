@@ -162,6 +162,33 @@ class ConnectionsTest(unittest.TestCase):
             def _read_body(self):raise AssertionError('Body should not be read')
         request=Request();c.handle(request,'POST','/api/connections/configure');self.assertEqual(request.status,403)
 
+    def test_get_connections_returns_200_on_linux_without_key_vault(self):
+        import secret_store
+        c.CONFIG.write_text(json.dumps({
+            'azure_devops': {'organization': 'demo-org', 'auth': 'pat'},
+            'microsoft_security': {'tenant_id': '11111111-1111-1111-1111-111111111111',
+                                   'client_id': '22222222-2222-2222-2222-222222222222', 'auth': 'app'},
+            'aws_security': {'region': 'eu-west-1', 'access_key_id': 'AKIAIOSFODNN7EXAMPLE', 'auth': 'keys'},
+            'gcp_security': {'project_id': 'demo-project', 'service_account': 'scylax@demo-project.iam.gserviceaccount.com', 'auth': 'key'},
+        }))
+
+        class Request:
+            headers = {}
+            def _query(self): return {}
+            def _send(self, status, data):
+                self.status = status
+                self.data = data
+
+        request = Request()
+        with patch.dict(os.environ, {'SCYLAX_SECRETS': '', 'SCYLAX_KEY_VAULT': '', 'SCYLAX_ADO_AUTH': ''}), \
+                patch.object(secret_store.sys, 'platform', 'linux'):
+            c.handle(request, 'GET', '/api/connections')
+        self.assertEqual(request.status, 200)
+        rows = {row['id']: row for row in request.data['connections']}
+        for provider in ('azure_devops', 'microsoft_security', 'aws_security', 'gcp_security'):
+            self.assertFalse(rows[provider]['connected'], provider)
+            self.assertIn('SCYLAX_KEY_VAULT', rows[provider]['secret_help'], provider)
+
 
 
 class ToolRefusalTest(unittest.TestCase):
