@@ -11,7 +11,9 @@ async function openIntegrations(page) {
   const burger = page.locator('#nav-burger');
   if (await burger.isVisible()) await burger.click();
   await page.locator('[data-nav="settings"]').first().click();
-  await page.locator('.set-rail-item[data-set="integrations"]').click();
+  const settingsRail = page.locator('.set-rail-item[data-set="integrations"]:visible');
+  const desktopPanel = page.locator('#wn-panel').getByRole('button', { name: /^Integrations/ }).filter({ visible: true });
+  await settingsRail.or(desktopPanel).click();
   await page.locator('[data-set-panel="integrations"]').waitFor({ state: 'visible' });
 }
 
@@ -23,6 +25,7 @@ async function openIntegrations(page) {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       let selected = false;
+      await page.route('**/api/voice/timing', route => route.fulfill({ status: 204 }));
       await page.route(/\/api\/connections(?:\?.*)?$/, async route => {
         const response = await route.fetch();
         const state = await response.json();
@@ -88,6 +91,7 @@ async function openIntegrations(page) {
         return route.fulfill({json:wingmanState()});
       }
       if (request.method() === 'POST') {
+        if (path === '/api/voice/timing') return route.fulfill({ status: 204 });
         if (path === '/api/integrations/wingman/connect') {
           assert.deepEqual(request.postDataJSON(),{access_level:'read_only'});
           return route.fulfill({ json: { pairing_code: 'fixture-one-time-code-for-ui-only', expires_in_seconds: 600 } });
