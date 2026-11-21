@@ -460,7 +460,13 @@ def sync_profiles(data,profiles):
         if not isinstance(mcp,dict):raise ConnectionError('Invalid agent tool configuration.')
         enabled=any(profile in item.get('agents',[]) and not item.get('paused') and not item.get('removed') for item in data.values())
         for old_key in ('Scylax-connections','jarvis-connections'):mcp.pop(old_key,None)
-        if enabled:mcp['scylax-connections']={'command':sys.executable,'args':[str(context.ROOT/'connection_runtime.py'),profile]}
+        if enabled:
+            mcp['scylax-connections']={'command':sys.executable,'args':[str(context.ROOT/'connection_runtime.py'),profile]}
+            if os.environ.get('MPA_STAGING_RUNTIME')=='1':
+                # Hermes deliberately filters inherited helper variables. Pass paths,
+                # never dashboard credentials, through the server's explicit env.
+                mcp['scylax-connections']['env']={'JMC_DATA_DIR':str(context.DATA_DIR),
+                                                  'HERMES_HOME':str(context._home('default'))}
         else:mcp.pop('scylax-connections',None)
         config['mcp_servers']=mcp
         import shlex

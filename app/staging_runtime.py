@@ -70,6 +70,23 @@ def persistent_composio(runtime_home, dashboard_home):
     link.symlink_to(target, target_is_directory=True)
 
 
+def restore_connection_environment(home, dashboard_home):
+    """Repair only our restored staging MCP entries before the gateway loads them."""
+    import yaml
+    for folder in [home, *sorted((home / 'profiles').glob('*'))]:
+        path = folder / 'config.yaml'
+        if folder.is_symlink() or path.is_symlink() or not path.is_file():
+            continue
+        config = yaml.safe_load(path.read_text()) or {}
+        server = (config.get('mcp_servers') or {}).get('scylax-connections')
+        profile = 'default' if folder == home else folder.name
+        if not isinstance(server, dict) or server.get('args') != ['/opt/jarvis/app/connection_runtime.py', profile]:
+            continue
+        server['env'] = {**(server.get('env') or {}), 'JMC_DATA_DIR': str(dashboard_home),
+                         'HERMES_HOME': str(home)}
+        path.write_text(yaml.safe_dump(config, sort_keys=False))
+
+
 def snapshot(source, target):
     """Persist a consistent SQLite snapshot and the small runtime configuration tree."""
     for file in source.rglob('*'):
@@ -133,6 +150,7 @@ def main():
         soul = folder / 'SOUL.md'
         if not soul.exists():
             soul.write_text(f'Your name is {name}.\nYour role is {role}.\n')
+    restore_connection_environment(home, dashboard_home)
     python = '/opt/hermes/.venv/bin/python'
     gateway = subprocess.Popen([python, '-m', 'hermes_cli.main', '--profile', 'default',
                                 'gateway', 'run', '--replace'], env=gateway_environment(env))
