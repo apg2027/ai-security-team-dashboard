@@ -1,0 +1,119 @@
+"""Independent Azure staging runtime, with no inherited home or channel credentials."""
+import fcntl
+import os
+from pathlib import Path
+import secrets
+import shutil
+import signal
+import sqlite3
+import subprocess
+import tempfile
+import time
+
+
+def snapshot(source, target):
+    """Persist a consistent SQLite snapshot and the small runtime configuration tree."""
+    for file in source.rglob('*'):
+        relative = file.relative_to(source)
+        if (not file.is_file() or file.is_symlink()
+                or any(part in {'logs', 'cache', '__pycache__', 'backups', 'runtime',
+                                'audio_cache', 'image_cache'} for part in relative.parts)
+                or file.name.endswith(('.pid', '.lock', '.sock', '-wal', '-shm'))
+                or file.name == 'gateway_state.json'):
+            continue
+        destination = target / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        pending = destination.with_name(destination.name + '.part')
+        if file.suffix in {'.db', '.sqlite', '.sqlite3'}:
+            # SQLite locking runs on local disk. Azure Files receives only a finished file.
+            with tempfile.TemporaryDirectory(prefix='mpa-snapshot-') as directory:
+                backup = Path(directory) / 'snapshot.db'
+                with sqlite3.connect(f'file:{file}?mode=ro', uri=True) as source_db:
+                    with sqlite3.connect(backup) as target_db:
+                        source_db.backup(target_db)
+                shutil.copy2(backup, pending)
+        else:
+            shutil.copy2(file, pending)
+        os.replace(pending, destination)
+
+
+def main():
+    persistent = Path('/opt/data')
+    # The shared lock also covers shutdown snapshots and overlapping Azure restarts.
+    # Holding it before restoring prevents a second replica from using stale state.
+    writer_lock = (persistent / 'runtime-writer.lock').open('a')
+    fcntl.flock(writer_lock.fileno(), fcntl.LOCK_EX)
+    home = Path('/tmp/mpa-runtime/hermes')
+    saved = persistent / 'state' / 'hermes'
+    dashboard_home = home.parent / 'dashboard'
+    saved_dashboard = persistent / 'state' / 'dashboard'
+    home.mkdir(parents=True, exist_ok=True)
+    saved.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(saved, home, dirs_exist_ok=True)
+    saved_dashboard.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(saved_dashboard, dashboard_home, dirs_exist_ok=True)
+    # Children receive only explicit staging settings, never credentials baked into a base image.
+    env = {key: value for key, value in os.environ.items()
+           if key in {'PATH', 'LANG', 'LC_ALL', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+                      'JMC_TOKEN', 'JARVIS_BUILD_SHA', 'CONTAINER_APP_NAME',
+                      'CONTAINER_APP_REVISION'}}
+    env.update(HOME='/tmp/mpa-runtime', HERMES_HOME=str(home), HERMES_SOURCE='/opt/hermes',
+               HERMES_ALLOW_ROOT_GATEWAY='1', HERMES_DOCKER_EXEC_AS_ROOT='1',
+               JMC_BIND='0.0.0.0', JMC_PORT='8900', JMC_AUTH='1', JMC_NO_TELEGRAM='1',
+               JMC_DATA_DIR=str(dashboard_home),
+               JMC_HERMES_BIN='/opt/hermes/.venv/bin/hermes',
+               JMC_HERMES_PYTHON='/opt/hermes/.venv/bin/python',
+               API_SERVER_KEY=secrets.token_urlsafe(32), API_SERVER_ENABLED='true',
+               API_SERVER_HOST='127.0.0.1', API_SERVER_PORT='8642')
+    config = home / 'config.yaml'
+    if not config.exists():
+        config.write_text('platforms:\n  api_server:\n    enabled: true\n    extra:\n      host: 127.0.0.1\n      port: 8642\n')
+    # Only staging's own home is restored; a fresh app starts without model or bot accounts.
+    for profile, name, role in [('default', 'Atlas', 'Chief of staff'),
+                                ('dev', 'DEV', 'Engineering'),
+                                ('research', 'RESEARCH', 'Intelligence'),
+                                ('assistant', 'ASSISTANT', 'Comms and calendar')]:
+        folder = home if profile == 'default' else home / 'profiles' / profile
+        folder.mkdir(parents=True, exist_ok=True)
+        soul = folder / 'SOUL.md'
+        if not soul.exists():
+            soul.write_text(f'Your name is {name}.\nYour role is {role}.\n')
+    python = '/opt/hermes/.venv/bin/python'
+    gateway = subprocess.Popen([python, '-m', 'hermes_cli.main', '--profile', 'default',
+                                'gateway', 'run', '--replace'], env=env)
+    dashboard = subprocess.Popen([python, '/opt/jarvis/app/server.py'], env=env)
+    stopping = False
+
+    def stop(_signal, _frame):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    synced = time.monotonic()
+    try:
+        while not stopping and gateway.poll() is None and dashboard.poll() is None:
+            if time.monotonic() - synced > 25:
+                snapshot(home, saved)
+                snapshot(dashboard_home, saved_dashboard)
+                print('Staging state snapshot completed.', flush=True)
+                synced = time.monotonic()
+            time.sleep(1)
+    finally:
+        for child in (dashboard, gateway):
+            if child.poll() is None:
+                child.terminate()
+        for child in (dashboard, gateway):
+            try:
+                child.wait(timeout=25)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        snapshot(home, saved)
+        snapshot(dashboard_home, saved_dashboard)
+    if not stopping:
+        raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

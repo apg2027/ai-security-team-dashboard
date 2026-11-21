@@ -14,10 +14,20 @@ worktrees also start from `origin/main` unless `JMC_DEVELOPMENT_BASE_REF` is set
 
 ## Promote to Azure staging
 
-The Azure Container App `hermes-dev-candidate` is the production-shaped staging
-environment. Its image contains both the dashboard and Hermes; the container
-starts one Hermes gateway and both processes use the same runtime home. Persistent
-Hermes state is restored from `/opt/data` and synced back to that volume.
+The dashboard staging app is `mpa-dashboard-staging` in resource group
+`mpa-staging-rg`, with its own `mpa-staging-env` and storage account
+`mpastg53a0028b` / share `dashboard-state`. It is separate from the older
+`hermes-dev-candidate` Scylax gateway and the original local Hermes gateway.
+The staging runtime starts the dashboard and one API-only Hermes gateway,
+restores its own state from `/opt/data/state/hermes`. SQLite runs on container-local
+disk, completed snapshots are copied atomically to the share, and dashboard state
+is persisted under `/opt/data/state/dashboard`.
+The public HTTPS site requires its own dashboard token. The initial token is
+saved locally in ignored `app/data/staging-access.json` (0600) and in an Azure
+Container App secret. Open that file's private `launchUrl` once to establish
+the site's authentication cookie.
+Staging starts with no model or channel credentials; configure separate staging
+accounts before running agent turns or enabling bots.
 
 From a clean checkout of the reviewed `origin/main` commit, run:
 
@@ -30,10 +40,19 @@ git switch --detach origin/main
 Promotion refuses a dirty worktree or a commit that differs from `origin/main`.
 It tests a clean archive of that exact commit, builds an image tagged with its
 full SHA in ACR, updates staging, waits for revision health and `/healthz`, and
-keeps or restores traffic to the previous revision if health checks fail. It
+checks the public build SHA, and restores the previous revision if checks fail. It
 never pushes a Git branch. `./scripts/promote-staging.sh --check` reports local
 deployment state without querying Azure or deploying; `--force` rebuilds and
 redeploys the same reviewed commit.
+
+Promotion is restricted to this app's name, resource group, purpose tag and port
+8900. Its URL is read from Azure. It stops the previous staging revision and
+waits for its replica to exit before launching the next, so there is a brief
+staging interruption and only one Hermes writer. Its deployment marker and lock
+are separate from the historical gateway's files. Initial provisioning uses
+`python3 scripts/provision-staging.py --image <mpa-dashboard-image>` after creating
+the dedicated group, environment, storage account and pull identity; it refuses
+to overwrite an existing app.
 
 The dashboard's work-card staging action currently starts a **local rehearsal**.
 Use `promote-staging.sh` for the Azure environment.

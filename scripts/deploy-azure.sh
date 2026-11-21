@@ -23,14 +23,14 @@ main() {
 
   local ACR_NAME="${AZURE_ACR_NAME:-agentboxsharedacr}"
   local ACR_SERVER="${AZURE_ACR_LOGIN_SERVER:-agentboxsharedacr.azurecr.io}"
-  local RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:-hermes-dev-migration-rg}"
-  local APP_NAME="${AZURE_CONTAINER_APP:-hermes-dev-candidate}"
-  local APP_URL="${AZURE_APP_URL:-https://hermes-dev-candidate.bravefield-1d6c8bd2.westeurope.azurecontainerapps.io}"
-  local BASE_IMAGE="${HERMES_BASE_IMAGE:-agentboxsharedacr.azurecr.io/hermes-dev-migration:20261107-clean-v4}"
+  local RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:-mpa-staging-rg}"
+  local APP_NAME="${AZURE_CONTAINER_APP:-mpa-dashboard-staging}"
+  local APP_URL=""
+  local BASE_IMAGE="${HERMES_BASE_IMAGE:-agentboxsharedacr.azurecr.io/hermes-dev-migration@sha256:9ae0765b0486e716c82ec9c6552b3673c4680fd4ccf50726d6677eb5bea75f56}"
   local GIT_COMMON_DIR
   GIT_COMMON_DIR="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
-  STATE_FILE="$GIT_COMMON_DIR/last-azure-deployed-sha"
-  LOCK_FILE="$GIT_COMMON_DIR/deploy-azure.lock"
+  STATE_FILE="$GIT_COMMON_DIR/last-mpa-staging-deployed-sha"
+  LOCK_FILE="$GIT_COMMON_DIR/mpa-staging-deploy.lock"
 
   local FORCE=0
   local CHECK_ONLY=0
@@ -132,10 +132,14 @@ tmp_file = status_file + '.tmp'
 with open(tmp_file, 'w') as f:
     json.dump(current, f, indent=2)
 os.replace(tmp_file, status_file)
-" "$REPO_DIR" "$st" "$step_num" "$step_name" "$detail" "$error_msg" "$SHORT_SHA" "$HEAD_SHA" "${NEW_REVISION:-hermes-dev-candidate--jmc-${SHORT_SHA}}" "${FULL_IMAGE:-}" "$APP_URL" 2>/dev/null || true
+" "$REPO_DIR" "$st" "$step_num" "$step_name" "$detail" "$error_msg" "$SHORT_SHA" "$HEAD_SHA" "${NEW_REVISION:-${APP_NAME}--jmc-${SHORT_SHA}}" "${FULL_IMAGE:-}" "$APP_URL" 2>/dev/null || true
   }
 
   # Refuse uncommitted source before touching deployment state or Azure.
+  if [ "$RESOURCE_GROUP" != "mpa-staging-rg" ] || [ "$APP_NAME" != "mpa-dashboard-staging" ]; then
+    log "ERROR: promotion is restricted to mpa-staging-rg/mpa-dashboard-staging; refusing another gateway."
+    exit 1
+  fi
   if [ "$CHECK_ONLY" -eq 0 ] && [ -n "$(git status --porcelain)" ]; then
     log "ERROR: working tree is dirty; commit and review changes before promotion."
     exit 1
@@ -205,12 +209,22 @@ os.replace(tmp_file, status_file)
     exit 1
   fi
 
+  local TARGET
+  TARGET="$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+    --query '{host:properties.configuration.ingress.fqdn,port:properties.configuration.ingress.targetPort,purpose:tags.purpose}' -o json)"
+  APP_URL="$(printf '%s' "$TARGET" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d.get("purpose")=="mpa-dashboard-staging" and d.get("port")==8900 and d.get("host"), "Not the dashboard staging app"; print("https://"+d["host"])')"
+
   local IMAGE_TAG="${HEAD_SHA}"
-  local FULL_IMAGE="${ACR_SERVER}/jarvis:${IMAGE_TAG}"
+  local FULL_IMAGE="${ACR_SERVER}/mpa-dashboard:${IMAGE_TAG}"
 
   served_revision() {
     az containerapp ingress traffic show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" -o json |
       python3 -c 'import json,sys; rules=json.load(sys.stdin); rules=rules.get("traffic",rules) if isinstance(rules,dict) else rules; active=[r for r in rules if r.get("weight")==100 and r.get("revisionName")]; print(active[0]["revisionName"] if len(rules)==1 and len(active)==1 else "")'
+  }
+
+  public_health() {
+    curl -fsS --max-time 15 "${APP_URL%/}/healthz" |
+      python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d.get("ok") is True and d.get("buildSha")==sys.argv[1] else 1)' "$HEAD_SHA"
   }
 
   # A ready revision is not necessarily receiving public traffic in Multiple mode.
@@ -224,7 +238,7 @@ os.replace(tmp_file, status_file)
       REMOTE_HEALTH="$(az containerapp revision show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --revision "$REMOTE_READY" --query properties.healthState -o tsv 2>/dev/null || true)"
       REMOTE_IMAGE="$(az containerapp revision show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --revision "$REMOTE_READY" --query 'properties.template.containers[0].image' -o tsv 2>/dev/null || true)"
     fi
-    if [ "$REMOTE_HEALTH" = "Healthy" ] && [ "$REMOTE_IMAGE" = "$FULL_IMAGE" ] && curl -fsS "${APP_URL%/}/healthz" >/dev/null 2>&1; then
+    if [ "$REMOTE_HEALTH" = "Healthy" ] && [ "$REMOTE_IMAGE" = "$FULL_IMAGE" ] && public_health; then
       NEW_REVISION="$REMOTE_READY"
       echo "$HEAD_SHA" > "$STATE_FILE"
       update_status "completed" 5 "Live and Healthy" "${APP_URL}"
@@ -254,13 +268,13 @@ os.replace(tmp_file, status_file)
 
   # 4. Build image in ACR from clean HEAD snapshot (skip if tag already built unless --force)
   local TAG_EXISTS
-  TAG_EXISTS="$(az acr repository show-tags --name "$ACR_NAME" --repository jarvis --query "[?@=='${IMAGE_TAG}'] | length(@)" -o tsv 2>/dev/null || echo 0)"
+  TAG_EXISTS="$(az acr repository show-tags --name "$ACR_NAME" --repository mpa-dashboard --query "[?@=='${IMAGE_TAG}'] | length(@)" -o tsv 2>/dev/null || echo 0)"
   update_status "running" 3 "Building container image in ACR" "${FULL_IMAGE}"
   if [ "$FORCE" -eq 1 ] || [ "${TAG_EXISTS:-0}" = "0" ]; then
     log "Building container image ${FULL_IMAGE} in ACR (${ACR_NAME})..."
     az acr build \
       --registry "$ACR_NAME" \
-      --image "jarvis:${IMAGE_TAG}" \
+      --image "mpa-dashboard:${IMAGE_TAG}" \
       --build-arg "HERMES_BASE_IMAGE=${BASE_IMAGE}" \
       --build-arg "JARVIS_BUILD_SHA=${HEAD_SHA}" \
       "$BUILD_CTX_DIR"
@@ -292,6 +306,26 @@ os.replace(tmp_file, status_file)
   fi
   local NEW_REVISION="${APP_NAME}--${REV_SUFFIX}"
 
+  # Hermes is stateful: stop the old writer and let its shutdown snapshot finish first.
+  log "Stopping previous staging writer ${OLD_TRAFFIC_REVISION}..."
+  az containerapp revision deactivate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+    --revision "$OLD_TRAFFIC_REVISION" --output none
+  local STOPPED=0
+  for attempt in $(seq 1 30); do
+    if [ "$(az containerapp replica list --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$OLD_TRAFFIC_REVISION" --query 'length(@)' -o tsv)" = "0" ]; then
+      STOPPED=1
+      break
+    fi
+    sleep 2
+  done
+  if [ "$STOPPED" -ne 1 ]; then
+    az containerapp revision activate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$OLD_TRAFFIC_REVISION" --output none
+    log "ERROR: previous staging writer did not stop; promotion cancelled."
+    exit 1
+  fi
+
   update_status "running" 4 "Deploying revision to Azure Container Apps" "${NEW_REVISION}"
   log "Deploying revision ${NEW_REVISION} with image ${FULL_IMAGE}..."
   if ! az containerapp update \
@@ -300,12 +334,16 @@ os.replace(tmp_file, status_file)
     --image "$FULL_IMAGE" \
     --revision-suffix "$REV_SUFFIX" \
     --output none; then
-    update_status "failed" 4 "Azure revision update failed" "${APP_URL}" "Container App update failed; old traffic remains assigned"
+    az containerapp revision deactivate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$NEW_REVISION" --output none || true
+    az containerapp revision activate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$OLD_TRAFFIC_REVISION" --output none
+    update_status "failed" 4 "Azure revision update failed" "${APP_URL}" "Container App update failed; previous revision reactivated"
     exit 1
   fi
 
-  # 6. Wait until Azure marks this exact revision ready. The public URL still
-  # serves the old revision until we switch traffic explicitly below.
+  # 6. Wait until Azure marks this exact revision ready. Traffic is still pinned
+  # to the stopped previous revision; staging is unavailable during this handover.
   update_status "running" 5 "Verifying live health probe (/healthz)" "${APP_URL}"
   log "Waiting for ${NEW_REVISION} to pass health checks..."
   local HEALTHY=0
@@ -351,6 +389,8 @@ os.replace(tmp_file, status_file)
       --resource-group "$RESOURCE_GROUP" \
       --revision "$NEW_REVISION" \
       --output none || true
+    az containerapp revision activate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$OLD_TRAFFIC_REVISION" --output none
     exit 1
   fi
 
@@ -358,17 +398,19 @@ os.replace(tmp_file, status_file)
   if ! az containerapp ingress traffic set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
     --revision-weight "${NEW_REVISION}=100" --output none; then
     log "ERROR: staging traffic switch failed; restoring ${OLD_TRAFFIC_REVISION}."
-    az containerapp ingress traffic set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
-      --revision-weight "${OLD_TRAFFIC_REVISION}=100" --output none || true
     az containerapp revision deactivate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
       --revision "$NEW_REVISION" --output none || true
+    az containerapp revision activate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$OLD_TRAFFIC_REVISION" --output none
+    az containerapp ingress traffic set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision-weight "${OLD_TRAFFIC_REVISION}=100" --output none || true
     update_status "failed" 5 "Traffic switch failed" "${APP_URL}" "Could not switch staging traffic"
     exit 1
   fi
   local PUBLIC_HEALTHY=0 SERVED_REVISION
   for attempt in $(seq 1 10); do
     SERVED_REVISION="$(served_revision || true)"
-    if [ "$SERVED_REVISION" = "$NEW_REVISION" ] && curl -fsS "${APP_URL%/}/healthz" >/dev/null 2>&1; then
+    if [ "$SERVED_REVISION" = "$NEW_REVISION" ] && public_health; then
       PUBLIC_HEALTHY=1
       break
     fi
@@ -376,6 +418,10 @@ os.replace(tmp_file, status_file)
   done
   if [ "$PUBLIC_HEALTHY" -ne 1 ]; then
     log "ERROR: public staging health failed after traffic switch; restoring ${OLD_TRAFFIC_REVISION}."
+    az containerapp revision deactivate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$NEW_REVISION" --output none || true
+    az containerapp revision activate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$OLD_TRAFFIC_REVISION" --output none
     if ! az containerapp ingress traffic set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
       --revision-weight "${OLD_TRAFFIC_REVISION}=100" --output none; then
       update_status "failed" 5 "Rollback needs attention" "${APP_URL}" "Public health failed and previous traffic could not be restored"

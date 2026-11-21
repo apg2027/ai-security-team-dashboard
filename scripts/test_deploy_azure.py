@@ -45,7 +45,7 @@ class DeployAzureGuardTests(unittest.TestCase):
         result = self.deploy(self.repo, "--force")
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn("working tree is dirty", result.stdout)
-        self.assertFalse((self.repo / ".git" / "deploy-azure.lock").exists())
+        self.assertFalse((self.repo / ".git" / "mpa-staging-deploy.lock").exists())
 
     def test_check_works_from_linked_worktree(self):
         checkout = Path(self.temp.name) / "linked"
@@ -53,7 +53,14 @@ class DeployAzureGuardTests(unittest.TestCase):
         result = self.deploy(checkout, "--check")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("Azure traffic not queried", result.stdout)
-        self.assertFalse((self.repo / ".git" / "deploy-azure.lock").exists())
+        self.assertFalse((self.repo / ".git" / "mpa-staging-deploy.lock").exists())
+
+    def test_original_gateway_target_is_rejected(self):
+        result = subprocess.run(['bash', 'scripts/deploy-azure.sh', '--check'],
+                                cwd=self.repo, text=True, capture_output=True,
+                                env={**os.environ, 'AZURE_CONTAINER_APP': 'hermes-dev-candidate'})
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('refusing another gateway', result.stdout)
 
     def test_stale_local_marker_does_not_skip_azure_traffic_switch(self):
         remote = Path(self.temp.name) / "origin.git"
@@ -62,13 +69,13 @@ class DeployAzureGuardTests(unittest.TestCase):
         self.git("remote", "add", "origin", str(remote))
         self.git("push", "-qu", "origin", "main")
         sha = self.git("rev-parse", "HEAD")
-        (self.repo / ".git" / "last-azure-deployed-sha").write_text(sha)
+        (self.repo / ".git" / "last-mpa-staging-deployed-sha").write_text(sha)
 
         state_file = Path(self.temp.name) / "azure.json"
         state_file.write_text(json.dumps({
-            "served": "hermes-dev-candidate--old",
-            "ready": "hermes-dev-candidate--old",
-            "images": {"hermes-dev-candidate--old": "example.invalid/old:1"},
+            "served": "mpa-dashboard-staging--old",
+            "ready": "mpa-dashboard-staging--old",
+            "images": {"mpa-dashboard-staging--old": "example.invalid/old:1"},
         }))
         fake_bin = Path(self.temp.name) / "bin"
         fake_bin.mkdir()
@@ -85,7 +92,11 @@ if a[:3] == ["acr", "repository", "show-tags"]:
     print("1")
 elif a[:2] == ["containerapp", "show"]:
     q = opt("--query")
-    print("Multiple" if "activeRevisionsMode" in q else s["ready"])
+
+    if "host:" in q:
+        print(json.dumps({"host": "staging.invalid", "port": 8900, "purpose": "mpa-dashboard-staging"}))
+    else:
+        print("Multiple" if "activeRevisionsMode" in q else s["ready"])
 elif a[:3] == ["containerapp", "ingress", "traffic"]:
     if a[3] == "show":
         print(json.dumps([{"revisionName": s["served"], "weight": 100}]))
@@ -103,6 +114,10 @@ elif a[:3] == ["containerapp", "revision", "show"]:
         print("Healthy")
     elif "containers[0].image" in q:
         print(s["images"][rev])
+elif a[:3] in (["containerapp", "revision", "activate"], ["containerapp", "revision", "deactivate"]):
+    pass
+elif a[:3] == ["containerapp", "replica", "list"]:
+    print(0)
 elif a[:2] == ["containerapp", "update"]:
     rev = opt("--name") + "--" + opt("--revision-suffix")
     s["ready"] = rev
@@ -114,15 +129,15 @@ else:
 ''')
         az.chmod(0o755)
         curl = fake_bin / "curl"
-        curl.write_text("#!/bin/sh\nexit 0\n")
+        curl.write_text('#!/usr/bin/env python3\nimport json,os\nprint(json.dumps({"ok":True,"buildSha":os.environ["FAKE_BUILD_SHA"]}))\n')
         curl.chmod(0o755)
         result = subprocess.run(["bash", "scripts/deploy-azure.sh"], cwd=self.repo,
                                 text=True, capture_output=True,
-                                env={**os.environ, "HERMES_HOME": "", "FAKE_AZ_STATE": str(state_file),
+                                env={**os.environ, "HERMES_HOME": "", "FAKE_AZ_STATE": str(state_file), "FAKE_BUILD_SHA": sha,
                                      "PATH": str(fake_bin) + os.pathsep + os.environ["PATH"]})
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(state_file.read_text())["served"],
-                         "hermes-dev-candidate--jmc-" + sha[:7])
+                         "mpa-dashboard-staging--jmc-" + sha[:7])
         self.assertIn("is live and Healthy", result.stdout)
 
 

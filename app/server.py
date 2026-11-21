@@ -186,6 +186,7 @@ def health_payload() -> dict:
         "homeFingerprint": _fingerprint(HERMES_HOME),
         "dataFingerprint": _fingerprint(DATA_DIR),
         "runtime": os.environ.get("MPA_RUNTIME", "source"),
+        "buildSha": os.environ.get("JARVIS_BUILD_SHA", ""),
     }
 
 
@@ -1604,11 +1605,11 @@ def start_github_refresh(force=False):
 
 
 DEPLOY_STATUS_FILE = DATA_DIR / "deploy-status.json"
-AZURE_DEPLOY_RESOURCE_GROUP = os.environ.get("AZURE_RESOURCE_GROUP", "hermes-dev-migration-rg")
-AZURE_DEPLOY_APP = os.environ.get("AZURE_CONTAINER_APP", "hermes-dev-candidate")
+AZURE_DEPLOY_RESOURCE_GROUP = os.environ.get("AZURE_RESOURCE_GROUP", "mpa-staging-rg")
+AZURE_DEPLOY_APP = os.environ.get("AZURE_CONTAINER_APP", "mpa-dashboard-staging")
 AZURE_DEPLOY_URL = os.environ.get(
     "AZURE_APP_URL",
-    "https://hermes-dev-candidate.bravefield-1d6c8bd2.westeurope.azurecontainerapps.io",
+    "https://mpa-dashboard-staging.bravepebble-0bea20bd.westeurope.azurecontainerapps.io",
 )
 _DEPLOY_STATUS_CACHE = {"at": 0.0, "value": None}
 _DEPLOY_STATUS_LOCK = threading.Lock()
@@ -1886,8 +1887,8 @@ def read_deployment():
 
 
 def trigger_azure_deploy():
-    """Trigger the Azure auto-deployment pipeline asynchronously from the UI."""
-    lock_file = PROJECT_DIR.parent / ".git" / "deploy-azure.lock"
+    """Trigger deliberate promotion to the dedicated dashboard staging app."""
+    lock_file = PROJECT_DIR.parent / ".git" / "mpa-staging-deploy.lock"
     if lock_file.exists():
         try:
             pid = int(lock_file.read_text().strip())
