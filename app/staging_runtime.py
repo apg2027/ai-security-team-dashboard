@@ -130,11 +130,12 @@ def main():
     saved_dashboard.mkdir(parents=True, exist_ok=True)
     shutil.copytree(saved_dashboard, dashboard_home, dirs_exist_ok=True)
     persistent_composio(home.parent, dashboard_home)
-    from staging_agents import apply_agents
+    from staging_agents import apply_agents, configure_vertex_sources
     imported = apply_agents(home, persistent / 'configuration' / 'agents.json')
     if imported:
         print(f'Imported {imported} staging agent configurations.', flush=True)
     env = child_environment(home, dashboard_home, os.environ)
+    configure_vertex_sources(home, env.get('VERTEX_CREDENTIALS_PATH') or env.get('GOOGLE_APPLICATION_CREDENTIALS'))
     config = home / 'config.yaml'
     if not config.exists():
         config.write_text('platforms:\n  api_server:\n    enabled: true\n    extra:\n      host: 127.0.0.1\n      port: 8642\n')
