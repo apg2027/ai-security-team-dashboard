@@ -651,6 +651,7 @@ def read_agent_state_db(member, problems):
         "reachable": False,
         "last_seen": None,
         "model": None,
+        "runtime_model": None,
         "recent": [],
         "sessions_24h": 0,
         "by_model": [],
@@ -751,6 +752,9 @@ def read_agent_state_db(member, problems):
                 ORDER BY started_at DESC LIMIT 1
                 """,
             )
+
+            from model_status import latest_runtime_model
+            out["runtime_model"] = latest_runtime_model(conn, configured_model(member), configured_provider(member))
 
             # The dossier's "newest session" block reads title/source/model/
             # messages/tokens off these, so they are selected here rather than
@@ -1169,8 +1173,8 @@ def read_gateway(problems):
         produces false alarms all day, so age is reported, never acted on.
       * The file also keeps saying "running" forever after the process dies,
         so the field alone is not proof of life.
-    `state` is therefore "running" only when the file says so AND the pid is
-    alive. Nothing here is hard-coded.
+    A live degraded gateway remains degraded; a dead process is stopped
+    regardless of the state left on disk.
     """
     gateway = {
         "state": "stopped",
@@ -1209,7 +1213,13 @@ def read_gateway(problems):
 
     platforms = data.get("platforms")
     if isinstance(platforms, dict):
-        gateway["platforms"] = sorted(platforms.keys())
+        # Persisted adapter failures from a previous process must not mark the
+        # replacement gateway unhealthy after those adapters were disabled.
+        current = {name: value for name, value in platforms.items()
+                   if isinstance(value, dict) and value.get("writer_pid", pid) == pid}
+        gateway["platforms"] = sorted(current.keys())
+        gateway["platform_states"] = {name: value.get("state") for name, value in current.items()}
+        gateway["unavailable_platforms"] = [name for name, state in gateway["platform_states"].items() if state != "connected"]
 
     updated = normalise_ts(data.get("updated_at"))
     gateway["updated_at"] = iso(updated)
@@ -1217,11 +1227,10 @@ def read_gateway(problems):
         gateway["file_age_seconds"] = int(max(0, time.time() - updated))
 
     gateway["pid_alive"] = pid_is_hermes_gateway(gateway["pid"])
-    gateway["state"] = (
-        "running"
-        if gateway["file_state"] == "running" and gateway["pid_alive"]
-        else "stopped"
-    )
+    from gateway_health import gateway_state
+    gateway["state"] = gateway_state(gateway["file_state"], gateway["pid_alive"])
+    from local_gateway import gateway_notifications
+    gateway["notifications"] = gateway_notifications()
     return gateway
 
 
@@ -2123,6 +2132,9 @@ def build_state():
                 # Configured default first (what it runs on), falling back to
                 # the model its last session actually recorded.
                 "model": configured_model(member) or hermes["model"],
+                "configuredModel": configured_model(member),
+                "configuredProvider": configured_provider(member),
+                "runtimeModel": hermes["runtime_model"],
                 # what this agent ACTUALLY has, not what the roster was written with
                 "channel": _channel_for(member, hermes["telegram"]),
                 "telegram": hermes["telegram"],
@@ -2296,9 +2308,9 @@ def build_state():
         )
 
     # ---- events ----------------------------------------------------------
-    if gateway["state"] == "running":
+    if gateway["state"] in ("running", "degraded"):
         notes.append(
-            f"Gateway alive (pid {gateway['pid']}), "
+            f"Gateway {gateway['state']} (pid {gateway['pid']}), "
             f"platforms: {', '.join(gateway['platforms']) or 'none'}"
         )
     else:
@@ -2325,7 +2337,9 @@ def build_state():
 
     # ---- alerts ----------------------------------------------------------
     alerts = []
-    if gateway["state"] != "running" and not gateway.get("packaged") and not gateway.get("local_only"):
+    if gateway["state"] == "degraded":
+        alerts.append({"level": "warn", "text": "Hermes gateway degraded; unavailable platforms: " + ", ".join(gateway.get("unavailable_platforms", []))})
+    elif gateway["state"] != "running" and not gateway.get("packaged") and not gateway.get("local_only"):
         alerts.append({"level": "high", "text": "Hermes gateway is not confirmed running"})
     if log["unmatched"]:
         alerts.append(
@@ -3376,14 +3390,23 @@ def _voice_api_key(member):
     if os.environ.get("MPA_RUNTIME") == "packaged" and _packaged_gateway_port() is None:
         return ""
     # A source run with no gateway of its own must not answer through whichever Hermes holds the default port.
-    if os.environ.get("MPA_RUNTIME") != "packaged" and read_gateway([]).get("state") != "running":
-        return ""
+    if os.environ.get("MPA_RUNTIME") != "packaged":
+        gateway = read_gateway([])
+        from gateway_health import configured_api_port
+        if (not gateway.get("pid_alive") or gateway.get("platform_states", {}).get("api_server") != "connected"
+                or not configured_api_port(HERMES_HOME)):
+            return ""
     return _env_file_value(member['home'], 'API_SERVER_KEY') or (
         os.environ.get('API_SERVER_KEY', '').strip() if member['key'] == 'default' else '')
 
 
 def _voice_api_url(member, path):
     port = _packaged_gateway_port() if os.environ.get("MPA_RUNTIME") == "packaged" else None
+    if os.environ.get("MPA_RUNTIME") != "packaged":
+        from gateway_health import configured_api_port
+        port = configured_api_port(HERMES_HOME)
+        if not port:
+            raise ValueError("The local Hermes API port is not configured")
     base = f'http://127.0.0.1:{port}' if port else os.environ.get('HERMES_API_BASE_URL', 'http://127.0.0.1:8642').rstrip('/')
     prefix = '' if member['key'] == 'default' else '/p/' + urllib.parse.quote(member['key'], safe='')
     return base + prefix + path
@@ -7767,12 +7790,23 @@ def _stop_children_then_exit(_signum, _frame):
 
 
 def main():
+    gateway_watchdog_stop = threading.Event()
     if os.environ.get("MPA_RUNTIME") == "packaged":
         signal.signal(signal.SIGTERM, _stop_children_then_exit)
+    else:
+        def stop_source_dashboard(_signum, _frame):
+            gateway_watchdog_stop.set()
+            raise SystemExit(0)
+        signal.signal(signal.SIGTERM, stop_source_dashboard)
     server = DashboardHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     if os.environ.get("JMC_PREVIEW") != "1":
         sync_agent_configs()
+        if os.environ.get("MPA_RUNTIME") != "packaged":
+            from local_gateway import watch_for_app
+            threading.Thread(target=watch_for_app,
+                             args=(HERMES_HOME, PROJECT_DIR.parent / 'scripts/local-bin/hermes', gateway_watchdog_stop),
+                             name='local-gateway-watchdog', daemon=True).start()
     if os.environ.get('JMC_PREVIEW') != '1':
         import development
         development.start_dispatcher(HERMES_BIN)
@@ -7789,6 +7823,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        gateway_watchdog_stop.set()
         server.server_close()
 
 

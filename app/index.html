@@ -362,8 +362,6 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
                    thing this whole dashboard was cleaned of.
                    Bar and mirrored-bar styles were built alongside this, compared live,
                    and deleted once the owner picked the line. -->
-              <!-- Toasts land here (see toast() in script.js). -->
-                <div id="toast-host"></div>
                 <div class="vstage" id="vstage" hidden>
                 <div class="vstage-inner">
                   <canvas class="vwave" id="vwave" width="900" height="150"></canvas>
@@ -792,6 +790,12 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
         <section class="pf" data-sub-panel="profiles" aria-label="Agent profiles">
           <div class="pf-feed" id="pf-feed" tabindex="0" aria-roledescription="carousel" aria-label="Agents, one at a time"></div>
           <nav class="pf-rail" id="pf-rail" aria-label="Jump to an agent"></nav>
+        </section>
+
+        <section class="hud-panel runtime-panel" data-sub-panel="team" aria-labelledby="runtime-model-title">
+          <h2 id="runtime-model-title">Agent runtime models</h2>
+          <p>Latest model recorded by Hermes for each agent. Idle agents show their last observed session.</p>
+          <ul class="runtime-model-list" id="runtime-model-list"><li>Reading runtime models…</li></ul>
         </section>
 
         <!-- Specialists: every Hermes profile beyond the core four, plus Create a specialist.
@@ -1953,5 +1957,7 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
   <script src="xterm.js"></script>
   <script src="xterm-fit.js"></script>
   <script src="terminal.js"></script>
+  <!-- Global notices remain visible on every dashboard page. -->
+  <div id="toast-host" role="status" aria-live="polite" aria-atomic="false"></div>
 </body>
 </html>

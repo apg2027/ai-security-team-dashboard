@@ -68,6 +68,20 @@
 
   window.onCrewState = function (c) {
     crew = Array.isArray(c) ? c : [];
+    var models = $("runtime-model-list");
+    if (models) models.innerHTML = crew.map(function (a) {
+      var runtime = a.runtimeModel;
+      var state = runtime ? runtime.status : 'unknown';
+      var labels = { fallback: 'Fallback', different: 'Different model', matching: 'Matches configuration', unverified: 'Provider unverified', unknown: 'Not yet observed' };
+      var observed = runtime && runtime.observedAt ? new Date(runtime.observedAt * 1000).toLocaleString() : '';
+      return '<li class="runtime-model-card" data-model-status="' + esc(state) + '">' +
+        '<div class="runtime-model-head"><b>' + esc(a.name) + '</b><span class="runtime-model-status">' + esc(labels[state] || labels.unknown) + '</span></div>' +
+        '<dl><dt>Last observed</dt><dd>' + esc(runtime ? runtime.model : 'No runtime evidence') +
+        (runtime && runtime.provider ? ' · ' + esc(runtime.provider) : '') + '</dd>' +
+        '<dt>Configured</dt><dd>' + esc(a.configuredModel || 'Not set') +
+        (a.configuredProvider ? ' · ' + esc(a.configuredProvider) : '') + '</dd></dl>' +
+        (observed ? '<small>Observed <time datetime="' + esc(new Date(runtime.observedAt * 1000).toISOString()) + '">' + esc(observed) + '</time></small>' : '') + '</li>';
+    }).join('');
     if (!tg && !tgAsked) { tgAsked = true; checkTelegram(); }
     render();
   };

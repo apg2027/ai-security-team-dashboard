@@ -2538,6 +2538,10 @@ html[data-theme-preset="ember-dark"] .globe.portrait {--globe-sphere-inner:#4430
 .toast-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--hud-amber); flex: 0 0 auto; }
 .toast.bad { border-color: color-mix(in srgb, var(--crit) 50%, transparent); }
 .toast.bad .toast-dot { background: var(--crit); }
+.toast.good { border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
+.toast.good .toast-dot { background: var(--ok); }
+#toast-host { max-width: calc(100% - 32px); }
+#toast-host .toast { min-width: 0; width: max-content; max-width: 100%; }
 .toast-text {
   font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.01em;
   text-transform: none; color: color-mix(in srgb, var(--foreground) 90%, transparent); line-height: 1.6;

@@ -28,6 +28,15 @@
       "port": 8897
     },
     {
+      "name": "scylax-site",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m", "http.server", "8765", "--bind", "127.0.0.1",
+        "--directory", "/private/tmp/claude-503/-Users-developer-Desktop-my-personal-assistant/84a3f00e-cdba-4c3a-b46f-901347c12245/scratchpad/hero/site"
+      ],
+      "port": 8765
+    },
+    {
       "name": "dashboard-preview-alt",
       "runtimeExecutable": "bash",
       "runtimeArgs": [

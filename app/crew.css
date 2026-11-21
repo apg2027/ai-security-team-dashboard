@@ -3,6 +3,19 @@
    the Create a specialist dialog. crew.js fills both. Shares the HUD panel, the Settings buttons
    (.model-refresh, .as-accent) and the Agent setup search box look. */
 
+.runtime-panel { margin: 1.5rem auto; padding: 1.25rem; max-width: var(--shell-max); border-radius: 10px; }
+.runtime-panel h2 { margin: 0; font-size: 1.2rem; }
+.runtime-panel > p, .runtime-model-card > small { color: var(--hud-dim); font-size: 12px; }
+.runtime-model-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; list-style: none; padding: 0; margin: 16px 0 0; }
+.runtime-model-card { min-width: 0; padding: 14px; border: 1px solid var(--line, #555); border-radius: 10px; background: var(--background); }
+.runtime-model-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+.runtime-model-status { font-size: 12px; color: var(--hud-dim); }
+.runtime-model-card:is([data-model-status="fallback"], [data-model-status="different"]) { border-color: var(--hud-amber); }
+.runtime-model-card:is([data-model-status="fallback"], [data-model-status="different"]) .runtime-model-status { color: var(--hud-amber); font-weight: 600; }
+.runtime-model-card dl { margin: 12px 0; font-size: 13px; }
+.runtime-model-card dt { color: var(--hud-dim); font-size: 12px; margin-top: 8px; }
+.runtime-model-card dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
 .cr-panel {
   position: relative; border-radius: 6px; padding: 1.4rem 1.6rem 1.5rem;
   margin: 2.5rem auto 0; max-width: var(--shell-max);

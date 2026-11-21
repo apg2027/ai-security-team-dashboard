@@ -61,9 +61,12 @@ def run():
                 page.goto(f"http://127.0.0.1:{server.server_port}/?nosse=1", wait_until="networkidle")
                 page.wait_for_function("window.ScylaxState !== undefined")
                 cases = [
+                    ({"state": "degraded", "unavailable_platforms": ["slack", "discord"]}, "partial", "Gateway degraded", None),
+                    ({"state": "starting"}, "partial", "Gateway starting", None),
+                    ({"state": "stopping"}, "partial", "Gateway stopping", None),
                     ({"state": "stopped", "telegram": "up"}, "down", "Gateway down", "rgb(255, 90, 77)"),
                     ({}, "down", "Gateway down", "rgb(255, 90, 77)"),
-                    ({"state": "running", "telegram": "disabled"}, "partial", "Partial · Telegram disabled", None),
+                    ({"state": "running", "telegram": "disabled"}, "healthy", "Gateway running", "rgb(60, 203, 139)"),
                     ({"state": "running", "telegram": "down"}, "partial", "Partial · Telegram not connected", None),
                     ({"state": "running", "telegram": "disconnected"}, "partial", "Partial · Telegram not connected", None),
                     ({"state": "running", "telegram": "unknown"}, "partial", "Partial · Telegram not connected", None),

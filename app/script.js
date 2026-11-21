@@ -1015,7 +1015,7 @@ function toast(message, kind) {
   const host = document.getElementById("toast-host");
   if (!host) return;
   const el = document.createElement("div");
-  el.className = "toast" + (kind === "bad" ? " bad" : "");
+  el.className = "toast" + (kind === "bad" ? " bad" : kind === "good" ? " good" : "");
   el.innerHTML = `<span class="toast-dot"></span><span class="toast-text">${esc(message)}</span>`;
   host.appendChild(el);
   const kill = () => {
@@ -1500,6 +1500,7 @@ function warmAvatars() {
 function renderAgentDots() {
   const host = document.getElementById("agent-dots");
   if (!host || !CREW.length) return;
+  host.classList.add('orbit-managed');
   host.innerHTML = CREW.map((c, i) => {
     const accent = ACCENTS[i % ACCENTS.length];
     return `<button type="button" class="agent-dot${c.key === PICK ? " active" : ""}"
@@ -1761,7 +1762,7 @@ function renderHomeCrew() {
   // markup on that cadence is wasted work, and once these faces animate in it would restart
   // the animation every 3 seconds - a permanent pulse. Only redraw when the team or the
   // selection actually differs.
-  const sig = CREW.map((c) => c.key).join("|") + "::" + HOME_AGENT;
+  const sig = JSON.stringify(CREW.map((c) => [c.key, c.name, c.role])) + "::" + HOME_AGENT;
   if (sig === HOME_CREW_SIG) return;
   HOME_CREW_SIG = sig;
   // A redraw after the first is an agent switch: the entrance must not play again.
@@ -1773,15 +1774,77 @@ function renderHomeCrew() {
     const accent = ACCENTS[i % ACCENTS.length];
     const angle = (slot / ring.length) * 360 - 90;   // first slot at 12 o'clock
     return `<button type="button" class="home-face" style="color:${accent};--a:${angle.toFixed(2)}deg;--i:${slot}"
-              data-homeagent="${esc(c.key)}" title="Talk to ${esc(c.name)} (${i + 1})"
-              aria-label="Talk to ${esc(c.name)}">
+              data-homeagent="${esc(c.key)}"
+              aria-label="Talk to ${esc(c.name)}" aria-describedby="home-orbit-info-${esc(c.key)}">
               <span class="ring"></span>
               <span class="key">${i + 1}</span>
               ${FACE(c.key)}
-              <span class="nm">${esc(c.name)}</span>
+              <span class="nm" role="tooltip" id="home-orbit-info-${esc(c.key)}"><strong>${esc(c.name)}</strong><span>${esc(c.role || 'Team agent')}</span></span>
             </button>`;
   }).join("");
 }
+
+// Freeze immediately for reading, then ramp back to normal speed without
+// resetting the animation's current position.
+(function wireHomeOrbitSpeed() {
+  let frame = 0;
+  function sync() {
+    cancelAnimationFrame(frame);
+    const host = document.getElementById('home-crew');
+    const orbit = host?.getAnimations().find(a => a.animationName === 'home-ring-spin');
+    if (!orbit || !document.documentElement.classList.contains('immersive')) return;
+    if (host.querySelector('.home-face:is(:hover, :focus-visible)')) {
+      orbit.playbackRate = 0;
+      return;
+    }
+    const initial = orbit.playbackRate;
+    if (initial === 1) return;
+    const start = performance.now();
+    function resume(now) {
+      const progress = Math.min(1, (now - start) / 700);
+      const eased = progress * progress * (3 - 2 * progress);
+      orbit.playbackRate = initial + (1 - initial) * eased;
+      if (progress < 1) frame = requestAnimationFrame(resume);
+    }
+    frame = requestAnimationFrame(resume);
+  }
+  for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) {
+    document.addEventListener(type, event => {
+      if (event.target.closest('.home-face')) {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(sync);
+      }
+    });
+  }
+})();
+
+// Keep orbit labels inside the centre panel and the visible window.
+function positionHomeCrewTooltip(face) {
+  if (!face || !document.documentElement.classList.contains('immersive')) return;
+  const tip = face.querySelector('.nm');
+  const panel = face.closest('.col-mid');
+  if (!tip || !panel) return;
+  tip.style.setProperty('--tooltip-shift', '0px');
+  tip.classList.remove('below');
+  const bounds = panel.getBoundingClientRect();
+  const left = Math.max(8, bounds.left + 8);
+  const right = Math.min(innerWidth - 8, bounds.right - 8);
+  tip.style.maxWidth = `${Math.max(1, right - left)}px`;
+  const rect = tip.getBoundingClientRect();
+  // Account for the slight scale applied to the hovered avatar itself.
+  const scale = face.getBoundingClientRect().width / face.offsetWidth || 1;
+  const shift = Math.max(left - rect.left, Math.min(0, right - rect.right));
+  tip.style.setProperty('--tooltip-shift', `${shift / scale}px`);
+  if (rect.top < Math.max(8, bounds.top + 8)) tip.classList.add('below');
+}
+document.addEventListener('pointerover', (event) => {
+  const face = event.target.closest('.home-face');
+  if (face && !face.contains(event.relatedTarget)) positionHomeCrewTooltip(face);
+});
+document.addEventListener('focusin', (event) => positionHomeCrewTooltip(event.target.closest('.home-face')));
+const repositionHomeCrewTooltip = () => positionHomeCrewTooltip(document.querySelector('.home-face:is(:hover, :focus-visible)'));
+window.addEventListener('resize', repositionHomeCrewTooltip);
+document.addEventListener('scroll', repositionHomeCrewTooltip, true);
 
 /* ---------- home keyboard ----------
    Deliberately NOT Ctrl+1..4: Chrome, Firefox and Safari all reserve those for switching
@@ -1877,7 +1940,11 @@ function renderRosterDossier() {
     [short(a.events), "events \u00b7 80h", a.events],
   ];
   const rows = [
-    ["Model", esc(a.model)],
+    ["Last observed model", esc(a.runtimeModel?.model || "Not yet observed") +
+      (a.runtimeModel?.provider ? " · " + esc(a.runtimeModel.provider) : "") +
+      (a.runtimeModel?.status === "fallback" ? ' <strong class="runtime-model-status">Fallback</strong>' :
+        a.runtimeModel?.status === "different" ? ' <strong class="runtime-model-status">Different model</strong>' : "")],
+    ["Configured model", esc(a.configuredModel || a.model || "Not set")],
     ["Channel", esc(a.channel) + (a.telegram ? " \u00b7 live thread" : "")],
     ["Own session store", a.reachable ? "yes" : "not created yet"],
     ["Outcomes", `${mix.completed || 0} done \u00b7 ${mix.running || 0} running \u00b7 ${mix.failed || 0} failed`],
@@ -4050,6 +4117,14 @@ function gatewayStatus(gateway = {}) {
     return { level: "healthy", text: "Gateway off by design",
       detail: "This local test copy runs without a gateway. Typed chat and voice still work." };
   }
+  if (gateway.state === "degraded") {
+    const unavailable = (gateway.unavailable_platforms || []).join(", ");
+    return { level: "partial", text: "Gateway degraded",
+      detail: "Gateway process is running with limited service." + (unavailable ? ` Unavailable platforms: ${unavailable}.` : "") };
+  }
+  if (gateway.state === "starting" || gateway.state === "stopping") {
+    return { level: "partial", text: `Gateway ${gateway.state}`, detail: `Gateway is ${gateway.state}.` };
+  }
   if (gateway.state !== "running") {
     return { level: "down", text: "Gateway down", detail: "Gateway is not running." };
   }
@@ -4057,12 +4132,40 @@ function gatewayStatus(gateway = {}) {
   if (gateway.telegram === "up" || gateway.telegram === "connected") {
     return { level: "healthy", text: "Fully healthy", detail: "Gateway is running; Telegram is connected." };
   }
+  if (gateway.telegram === "disabled") {
+    return { level: "healthy", text: "Gateway running",
+      detail: "Gateway is running. Telegram is intentionally disabled for this local dashboard." };
+  }
   const telegram = gateway.telegram === "disabled" ? "disabled" : "not connected";
   return { level: "partial", text: `Partial · Telegram ${telegram}`,
     detail: `Gateway is running; Telegram is ${telegram}.` };
 }
 
+let gatewayNoticeCursor;
+function notifyGatewayEvents(feed) {
+  if (!feed || !feed.runId || !Array.isArray(feed.events)) return;
+  if (gatewayNoticeCursor === undefined) {
+    try { gatewayNoticeCursor = JSON.parse(sessionStorage.getItem('local-gateway-notices') || 'null'); }
+    catch (_) { gatewayNoticeCursor = null; }
+  }
+  if (!gatewayNoticeCursor || gatewayNoticeCursor.runId !== feed.runId) {
+    // Establish a baseline on opening the dashboard; do not replay old incidents.
+    gatewayNoticeCursor = {runId: feed.runId, id: Math.max(0, ...feed.events.map(e => e.id))};
+  } else {
+    for (const event of feed.events) {
+      if (event.id <= gatewayNoticeCursor.id) continue;
+      if (event.kind === 'crashed' || event.kind === 'recovered') {
+        toast(event.message, event.kind === 'crashed' ? 'bad' : 'good');
+      }
+      gatewayNoticeCursor.id = event.id;
+    }
+  }
+  try { sessionStorage.setItem('local-gateway-notices', JSON.stringify(gatewayNoticeCursor)); }
+  catch (_) { /* The in-memory cursor still prevents duplicate notices. */ }
+}
+
 function renderGatewayStatus(gateway) {
+  notifyGatewayEvents(gateway && gateway.notifications);
   const status = gatewayStatus(gateway || {});
   document.querySelectorAll(".uplink, #comms-sys").forEach((element) => {
     element.dataset.health = status.level;

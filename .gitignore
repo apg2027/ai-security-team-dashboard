@@ -2,6 +2,7 @@
 logs/
 backups/
 *.log
+*.jsonl
 
 # Account data written by the comms poller (mail/calendar contents) and its job state.
 personal/comms-cache*.json
