@@ -105,8 +105,9 @@ class CandidateModelTests(unittest.TestCase):
             self.skipTest("Candidate python not found")
         bridge = Path(server.PROJECT_DIR) / "hermes_models.py"
         # Bare environment without explicit HERMES_SOURCE
-        env = {"HOME": "/Users/developer", "PATH": "/usr/bin:/bin"}
-        res = subprocess.run([str(cand_python), str(bridge), "list"], env=env, capture_output=True, text=True)
+        with tempfile.TemporaryDirectory() as empty_home:
+            env = {"HOME": "/Users/developer", "PATH": "/usr/bin:/bin", "HERMES_HOME": empty_home}
+            res = subprocess.run([str(cand_python), str(bridge), "list"], env=env, capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, f"Bridge failed: {res.stderr}")
         import json
         data = json.loads(res.stdout or "{}")
@@ -123,7 +124,7 @@ class CandidateModelTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             prof = Path(tmp)
             (prof / "config.yaml").write_text("model:\n  provider: old\n  default: old-model\n", encoding="utf-8")
-            env = {"HOME": "/Users/developer", "PATH": "/usr/bin:/bin"}
+            env = {"HOME": "/Users/developer", "PATH": "/usr/bin:/bin", "HERMES_HOME": tmp}
             res = subprocess.run([str(cand_python), str(bridge), "set", str(prof), "openrouter", "openai/gpt-6-astra"],
                                  env=env, capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, f"Bridge set failed: {res.stderr}")

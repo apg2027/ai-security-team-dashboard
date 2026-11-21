@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Automated build, test, and zero-collision deployment to Azure Container Apps.
+# Explicit promotion of a reviewed origin/main commit to Azure staging.
 # Wrapped in main() so bash parses the entire script into memory before execution,
 # making running deployments immune to concurrent git checkouts or file edits.
 #
 # Usage:
-#   scripts/deploy-azure.sh            # Deploy if main HEAD differs from last deployed SHA
+#   scripts/deploy-azure.sh            # Promote the checked-out origin/main commit
 #   scripts/deploy-azure.sh --force    # Force rebuild and deploy even if SHA matches
-#   scripts/deploy-azure.sh --check    # Only check for undeployed commits and worktree status
+#   scripts/deploy-azure.sh --check    # Compare HEAD with the local deployment record
 
 set -euo pipefail
 
@@ -27,8 +27,10 @@ main() {
   local APP_NAME="${AZURE_CONTAINER_APP:-hermes-dev-candidate}"
   local APP_URL="${AZURE_APP_URL:-https://hermes-dev-candidate.bravefield-1d6c8bd2.westeurope.azurecontainerapps.io}"
   local BASE_IMAGE="${HERMES_BASE_IMAGE:-agentboxsharedacr.azurecr.io/hermes-dev-migration:20261107-clean-v4}"
-  STATE_FILE="$REPO_DIR/.git/last-azure-deployed-sha"
-  LOCK_FILE="$REPO_DIR/.git/deploy-azure.lock"
+  local GIT_COMMON_DIR
+  GIT_COMMON_DIR="$(cd "$(git rev-parse --git-common-dir)" && pwd)"
+  STATE_FILE="$GIT_COMMON_DIR/last-azure-deployed-sha"
+  LOCK_FILE="$GIT_COMMON_DIR/deploy-azure.lock"
 
   local FORCE=0
   local CHECK_ONLY=0
@@ -36,6 +38,7 @@ main() {
     case "$arg" in
       --force) FORCE=1 ;;
       --check) CHECK_ONLY=1 ;;
+      *) echo "Unknown option: $arg" >&2; exit 2 ;;
     esac
   done
 
@@ -90,7 +93,7 @@ if st in ('completed', 'failed') and existing.get('state') == 'running':
     history = history[:10]
 
 all_steps = [
-    'Pre-flight unit tests (160 tests)',
+    'Pre-flight unit tests',
     'Export clean git archive snapshot',
     'Build image in ACR (agentboxsharedacr)',
     'Deploy revision to Azure Container Apps',
@@ -132,6 +135,12 @@ os.replace(tmp_file, status_file)
 " "$REPO_DIR" "$st" "$step_num" "$step_name" "$detail" "$error_msg" "$SHORT_SHA" "$HEAD_SHA" "${NEW_REVISION:-hermes-dev-candidate--jmc-${SHORT_SHA}}" "${FULL_IMAGE:-}" "$APP_URL" 2>/dev/null || true
   }
 
+  # Refuse uncommitted source before touching deployment state or Azure.
+  if [ "$CHECK_ONLY" -eq 0 ] && [ -n "$(git status --porcelain)" ]; then
+    log "ERROR: working tree is dirty; commit and review changes before promotion."
+    exit 1
+  fi
+
   # Prevent concurrent deployment runs
   if [ -f "$LOCK_FILE" ]; then
     local lock_pid
@@ -144,15 +153,19 @@ os.replace(tmp_file, status_file)
   fi
   echo $$ > "$LOCK_FILE"
   BUILD_CTX_DIR=""
+  TEST_HOME=""
   cleanup() {
     rm -f "${LOCK_FILE:-}"
     if [ -n "${BUILD_CTX_DIR:-}" ] && [ -d "${BUILD_CTX_DIR:-}" ]; then
       rm -rf "$BUILD_CTX_DIR"
     fi
+    if [ -n "${TEST_HOME:-}" ] && [ -d "${TEST_HOME:-}" ]; then
+      rm -rf "$TEST_HOME"
+    fi
   }
   trap cleanup EXIT
 
-  if [ -f "$REPO_DIR/.git/index.lock" ]; then
+  if [ -f "$(git rev-parse --git-path index.lock)" ]; then
     log "Git index.lock present; another git operation is active. Skipping."
     exit 0
   fi
@@ -167,7 +180,7 @@ os.replace(tmp_file, status_file)
 
   # Report any unmerged commits across other agent worktrees/branches
   local UNMERGED
-  UNMERGED="$(git log --all --not main --oneline 2>/dev/null || true)"
+  UNMERGED="$(git log --all --not origin/main --oneline 2>/dev/null || true)"
   if [ -n "$UNMERGED" ]; then
     log "Note — commits present on non-main branches/worktrees:"
     printf '%s\n' "$UNMERGED" | sed 's/^/  /'
@@ -175,33 +188,44 @@ os.replace(tmp_file, status_file)
 
   if [ "$CHECK_ONLY" -eq 1 ]; then
     if [ "$HEAD_SHA" = "$LAST_SHA" ]; then
-      log "Status: UP TO DATE ($SHORT_SHA is already deployed)."
+      log "Local deployment record matches HEAD ($SHORT_SHA); Azure traffic not queried."
     else
-      log "Status: PENDING DEPLOY (${LAST_SHA:0:7} -> $SHORT_SHA)."
+      log "Local deployment record differs from HEAD (${LAST_SHA:0:7} -> $SHORT_SHA); Azure traffic not queried."
     fi
     exit 0
   fi
 
-  if [ "$FORCE" -eq 0 ] && [ "$HEAD_SHA" = "$LAST_SHA" ]; then
-    log "HEAD ($SHORT_SHA) is already deployed. Nothing to do."
-    exit 0
+  # Promotion must never publish source code or silently omit local edits from git archive.
+  # The only deployable source is the reviewed commit already present on origin/main.
+  git fetch origin main
+  local REMOTE_MAIN_SHA
+  REMOTE_MAIN_SHA="$(git rev-parse origin/main)"
+  if [ "$HEAD_SHA" != "$REMOTE_MAIN_SHA" ]; then
+    log "ERROR: HEAD ($SHORT_SHA) is not origin/main (${REMOTE_MAIN_SHA:0:7}); promote the reviewed main commit."
+    exit 1
   fi
 
   local IMAGE_TAG="${HEAD_SHA}"
   local FULL_IMAGE="${ACR_SERVER}/jarvis:${IMAGE_TAG}"
 
-  # If GitHub Actions already deployed this exact commit and it is Healthy on Azure, sync state and exit cleanly
+  served_revision() {
+    az containerapp ingress traffic show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" -o json |
+      python3 -c 'import json,sys; rules=json.load(sys.stdin); rules=rules.get("traffic",rules) if isinstance(rules,dict) else rules; active=[r for r in rules if r.get("weight")==100 and r.get("revisionName")]; print(active[0]["revisionName"] if len(rules)==1 and len(active)==1 else "")'
+  }
+
+  # A ready revision is not necessarily receiving public traffic in Multiple mode.
   if [ "$FORCE" -eq 0 ]; then
-    local REMOTE_READY REMOTE_IMAGE REMOTE_HEALTH
+    local REMOTE_READY REMOTE_IMAGE REMOTE_HEALTH REMOTE_SERVED
     REMOTE_READY="$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query properties.latestReadyRevisionName -o tsv 2>/dev/null || true)"
-    REMOTE_IMAGE="$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query 'properties.template.containers[0].image' -o tsv 2>/dev/null || true)"
+    REMOTE_SERVED="$(served_revision)"
+    REMOTE_IMAGE=""
     REMOTE_HEALTH=""
-    if [ -n "$REMOTE_READY" ]; then
+    if [ -n "$REMOTE_READY" ] && [ "$REMOTE_READY" = "$REMOTE_SERVED" ]; then
       REMOTE_HEALTH="$(az containerapp revision show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --revision "$REMOTE_READY" --query properties.healthState -o tsv 2>/dev/null || true)"
+      REMOTE_IMAGE="$(az containerapp revision show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --revision "$REMOTE_READY" --query 'properties.template.containers[0].image' -o tsv 2>/dev/null || true)"
     fi
-    if [ "$REMOTE_HEALTH" = "Healthy" ] && { [ "$REMOTE_IMAGE" = "$FULL_IMAGE" ] || [[ "$REMOTE_READY" == "${APP_NAME}--jmc-${SHORT_SHA}"* ]]; } && curl -fsS "${APP_URL%/}/healthz" >/dev/null 2>&1; then
+    if [ "$REMOTE_HEALTH" = "Healthy" ] && [ "$REMOTE_IMAGE" = "$FULL_IMAGE" ] && curl -fsS "${APP_URL%/}/healthz" >/dev/null 2>&1; then
       NEW_REVISION="$REMOTE_READY"
-      FULL_IMAGE="${REMOTE_IMAGE:-$FULL_IMAGE}"
       echo "$HEAD_SHA" > "$STATE_FILE"
       update_status "completed" 5 "Live and Healthy" "${APP_URL}"
       log "HEAD ($SHORT_SHA) is already live and Healthy on Azure (${REMOTE_READY}); synced local deploy state."
@@ -210,21 +234,18 @@ os.replace(tmp_file, status_file)
   fi
 
   # 1. Export clean committed HEAD snapshot so in-progress uncommitted edits never pollute tests or ACR builds
-  update_status "running" 1 "Running unit tests (160 tests)" "Verifying local test suite..."
+  update_status "running" 1 "Running unit tests" "Verifying local test suite..."
   BUILD_CTX_DIR="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-deploy-ctx.XXXXXX")"
   git archive "$HEAD_SHA" | tar -x -C "$BUILD_CTX_DIR"
 
   log "Running unit tests against clean HEAD ($SHORT_SHA)..."
-  (cd "$BUILD_CTX_DIR" && python3 -m unittest discover -s app -p 'test_*.py')
+  TEST_HOME="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-test-home.XXXXXX")"
+  (cd "$BUILD_CTX_DIR" && HOME="$TEST_HOME" HERMES_HOME="$TEST_HOME/.hermes" \
+    PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${HOME}/Library/Caches/ms-playwright}" \
+    python3 -m unittest discover -s app -p 'test_*.py')
 
-  # 2. Push main -> origin/master if needed
+  # 2. The source was already published and verified above. Deployment never pushes git.
   update_status "running" 2 "Exporting clean git archive snapshot" "Prepared isolated build directory"
-  local ORIGIN_SHA
-  ORIGIN_SHA="$(git rev-parse origin/master 2>/dev/null || true)"
-  if [ "$HEAD_SHA" != "$ORIGIN_SHA" ]; then
-    log "Pushing main ($SHORT_SHA) to origin/master..."
-    git push origin main:master
-  fi
 
   # 3. Clean up stale ACR build tarballs to prevent local disk exhaustion (Errno 28)
   if [ -n "${TMPDIR:-}" ] && [ -d "${TMPDIR}" ]; then
@@ -252,13 +273,19 @@ os.replace(tmp_file, status_file)
     find "$TMPDIR" -maxdepth 1 -name 'build_archive_*.tar.gz' -delete 2>/dev/null || true
   fi
 
-  # 5. Record active revisions before update
-  local OLD_REVISIONS
-  OLD_REVISIONS="$(az containerapp revision list \
-    --name "$APP_NAME" \
-    --resource-group "$RESOURCE_GROUP" \
-    --query "[?properties.active].name" -o tsv)"
-
+  # 5. Record the currently served revision before update. Staging runs in
+  # multiple-revision mode; a healthy new revision does not automatically get traffic.
+  local REVISION_MODE OLD_TRAFFIC_REVISION
+  REVISION_MODE="$(az containerapp show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --query properties.configuration.activeRevisionsMode -o tsv)"
+  if [ "$REVISION_MODE" != "Multiple" ]; then
+    log "ERROR: expected Azure staging in Multiple revision mode, got $REVISION_MODE."
+    exit 1
+  fi
+  OLD_TRAFFIC_REVISION="$(served_revision)"
+  if [ -z "$OLD_TRAFFIC_REVISION" ]; then
+    log "ERROR: staging must have one revision receiving 100% traffic before promotion."
+    exit 1
+  fi
   local REV_SUFFIX="jmc-${SHORT_SHA}"
   if az containerapp revision show --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" --revision "${APP_NAME}--${REV_SUFFIX}" --output none 2>/dev/null; then
     REV_SUFFIX="jmc-${SHORT_SHA}-t$(date -u +%H%M%S)"
@@ -267,15 +294,18 @@ os.replace(tmp_file, status_file)
 
   update_status "running" 4 "Deploying revision to Azure Container Apps" "${NEW_REVISION}"
   log "Deploying revision ${NEW_REVISION} with image ${FULL_IMAGE}..."
-  az containerapp update \
+  if ! az containerapp update \
     --name "$APP_NAME" \
     --resource-group "$RESOURCE_GROUP" \
     --image "$FULL_IMAGE" \
     --revision-suffix "$REV_SUFFIX" \
-    --output none
+    --output none; then
+    update_status "failed" 4 "Azure revision update failed" "${APP_URL}" "Container App update failed; old traffic remains assigned"
+    exit 1
+  fi
 
-  # 6. Wait until Azure marks this exact revision ready before checking the public URL.
-  # Single-revision mode keeps the previous healthy revision serving until this transition.
+  # 6. Wait until Azure marks this exact revision ready. The public URL still
+  # serves the old revision until we switch traffic explicitly below.
   update_status "running" 5 "Verifying live health probe (/healthz)" "${APP_URL}"
   log "Waiting for ${NEW_REVISION} to pass health checks..."
   local HEALTHY=0
@@ -294,7 +324,7 @@ os.replace(tmp_file, status_file)
       --resource-group "$RESOURCE_GROUP" \
       --query properties.latestReadyRevisionName -o tsv 2>/dev/null || true)"
 
-    if [ "$HEALTH" = "Healthy" ] && [ "$LATEST_READY" = "$NEW_REVISION" ] && curl -fsS "${APP_URL%/}/healthz" >/dev/null 2>&1; then
+    if [ "$HEALTH" = "Healthy" ] && [ "$LATEST_READY" = "$NEW_REVISION" ]; then
       HEALTHY=1
       break
     fi
@@ -316,20 +346,45 @@ os.replace(tmp_file, status_file)
   if [ "$HEALTHY" -ne 1 ]; then
     log "ERROR: ${NEW_REVISION} failed health verification! Rolling back..."
     update_status "failed" 5 "Health verification failed; rolling back..." "${APP_URL}" "Health check failed after 24 attempts"
-    for old_rev in $OLD_REVISIONS; do
-      if [ "$old_rev" != "$NEW_REVISION" ]; then
-        az containerapp revision activate \
-          --name "$APP_NAME" \
-          --resource-group "$RESOURCE_GROUP" \
-          --revision "$old_rev" \
-          --output none || true
-      fi
-    done
     az containerapp revision deactivate \
       --name "$APP_NAME" \
       --resource-group "$RESOURCE_GROUP" \
       --revision "$NEW_REVISION" \
       --output none || true
+    exit 1
+  fi
+
+  log "Switching staging traffic from ${OLD_TRAFFIC_REVISION} to ${NEW_REVISION}..."
+  if ! az containerapp ingress traffic set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+    --revision-weight "${NEW_REVISION}=100" --output none; then
+    log "ERROR: staging traffic switch failed; restoring ${OLD_TRAFFIC_REVISION}."
+    az containerapp ingress traffic set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision-weight "${OLD_TRAFFIC_REVISION}=100" --output none || true
+    az containerapp revision deactivate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$NEW_REVISION" --output none || true
+    update_status "failed" 5 "Traffic switch failed" "${APP_URL}" "Could not switch staging traffic"
+    exit 1
+  fi
+  local PUBLIC_HEALTHY=0 SERVED_REVISION
+  for attempt in $(seq 1 10); do
+    SERVED_REVISION="$(served_revision || true)"
+    if [ "$SERVED_REVISION" = "$NEW_REVISION" ] && curl -fsS "${APP_URL%/}/healthz" >/dev/null 2>&1; then
+      PUBLIC_HEALTHY=1
+      break
+    fi
+    sleep 3
+  done
+  if [ "$PUBLIC_HEALTHY" -ne 1 ]; then
+    log "ERROR: public staging health failed after traffic switch; restoring ${OLD_TRAFFIC_REVISION}."
+    if ! az containerapp ingress traffic set --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision-weight "${OLD_TRAFFIC_REVISION}=100" --output none; then
+      update_status "failed" 5 "Rollback needs attention" "${APP_URL}" "Public health failed and previous traffic could not be restored"
+      log "CRITICAL: previous traffic could not be restored automatically."
+      exit 1
+    fi
+    az containerapp revision deactivate --name "$APP_NAME" --resource-group "$RESOURCE_GROUP" \
+      --revision "$NEW_REVISION" --output none || true
+    update_status "failed" 5 "Public health failed; previous traffic restored" "${APP_URL}" "Public health check failed after traffic switch"
     exit 1
   fi
 

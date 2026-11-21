@@ -299,7 +299,7 @@ def execute(data, hermes, card_detail, card_comment=None):
                 branch = 'jarvis/dev-' + card
                 path = STATE / 'worktrees' / card
                 path.parent.mkdir(parents=True, exist_ok=True)
-                base_ref = os.environ.get('JMC_DEVELOPMENT_BASE_REF', 'origin/master')
+                base_ref = os.environ.get('JMC_DEVELOPMENT_BASE_REF', 'origin/main')
                 try:
                     base = _git('rev-parse', '--verify', base_ref)
                 except DevelopmentError:

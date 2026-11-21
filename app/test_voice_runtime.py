@@ -164,6 +164,7 @@ class NativeVoiceTests(unittest.TestCase):
         member = {'key': 'dev', 'home': Path('/unused'), 'name': 'DEV'}
         with (mock.patch.object(server, 'newest_session', return_value=('existing', 'api_server')),
               mock.patch.object(server, '_voice_api_key', return_value='key'),
+              mock.patch('gateway_health.configured_api_port', return_value=8642),
               mock.patch.object(server, 'session_uses_profile_model', return_value=True),
               mock.patch.object(server, '_jev_route_for', return_value=None),
               mock.patch.object(voice_runtime, 'session_events', return_value=(item for item in [
@@ -184,6 +185,7 @@ class NativeVoiceTests(unittest.TestCase):
         for native_impl, expect_cli in ((successful, False), (unavailable, True)):
             with (mock.patch.object(server, 'newest_session', return_value=('existing', 'api_server')),
                   mock.patch.object(server, '_voice_api_key', return_value='key'),
+                  mock.patch('gateway_health.configured_api_port', return_value=8642),
                   mock.patch.object(server, 'session_uses_profile_model', return_value=True),
                   mock.patch.object(server, '_jev_route_for', return_value=None),
                   mock.patch.object(voice_runtime, 'session_events', side_effect=native_impl),

@@ -225,7 +225,10 @@ class VoiceStreamTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             (Path(directory) / ".env").write_text("API_SERVER_KEY=copied-key\n", encoding="utf-8")
             member = {"key": "default", "name": "Default", "home": Path(directory)}
-            with mock.patch.object(server, "read_gateway", return_value={"state": "running"}):
+            with (mock.patch.object(server, "read_gateway", return_value={
+                      "state": "running", "pid_alive": True,
+                      "platform_states": {"api_server": "connected"},
+                  }), mock.patch("gateway_health.configured_api_port", return_value=8642)):
                 self.assertEqual(server._voice_api_key(member), "copied-key")
             cli_events = [("done", {"reply": "from the bundled Hermes"})]
             with (mock.patch.dict(os.environ, {"MPA_RUNTIME": "packaged"}),
