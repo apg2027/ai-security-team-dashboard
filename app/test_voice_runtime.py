@@ -34,30 +34,37 @@ class NativeVoiceTests(unittest.TestCase):
         def serve():
             connection, _ = server_socket.accept()
             with connection:
-                received.append(connection.recv(65536))
-                connection.sendall(reply)
+                data = connection.recv(65536)
+                if data:
+                    received.append(data)
+                    connection.sendall(reply)
 
-        threading.Thread(target=serve, daemon=True).start()
-        return server_socket.getsockname()[1], received
+        listener = threading.Thread(target=serve, daemon=True)
+        listener.start()
+        return server_socket.getsockname()[1], received, listener
 
     def _request(self, port):
         return urllib.request.Request(f'http://127.0.0.1:{port}/p', data=b'private words',
                                       headers={'Authorization': 'Bearer secret'}, method='POST')
 
     def test_nothing_is_sent_to_a_listener_that_is_not_the_gateway(self):
-        port, received = self._listener(b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n')
+        port, received, listener = self._listener(b'HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n')
         opener = voice_runtime.proven_opener(port, 'expected gateway command')
         with mock.patch.object(voice_runtime, '_socket_peer_command', return_value='another hermes install'):
             with self.assertRaises(voice_runtime.Unavailable):
                 opener(self._request(port), timeout=2)
+        listener.join(timeout=2)
+        self.assertFalse(listener.is_alive())
         self.assertEqual(received, [])
 
     def test_a_proven_listener_receives_the_request_on_that_socket(self):
-        port, received = self._listener(b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok')
+        port, received, listener = self._listener(b'HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok')
         opener = voice_runtime.proven_opener(port, 'expected gateway command')
         with mock.patch.object(voice_runtime, '_socket_peer_command', return_value='expected gateway command') as peer:
             response = opener(self._request(port), timeout=2)
         self.assertEqual(response.read(), b'ok')
+        listener.join(timeout=2)
+        self.assertFalse(listener.is_alive())
         self.assertIn(b'Bearer secret', received[0])
         peer.assert_called_once()
 
