@@ -47,6 +47,31 @@ def export_agents(source):
     return {'version': 1, 'agents': agents}
 
 
+def configure_vertex_sources(home, credential_path):
+    """Bind Vertex profiles to this deployment's approved file, without copying tokens."""
+    if not credential_path:
+        return
+    credential = Path(credential_path)
+    if not credential.is_absolute() or not credential.is_file() or any(c in credential_path for c in '\r\n'):
+        raise ValueError('Staging Vertex credential file is unavailable')
+    for folder in [home, *sorted((home / 'profiles').glob('*'))]:
+        config_path, env_path = folder / 'config.yaml', folder / '.env'
+        if folder.is_symlink() or config_path.is_symlink() or env_path.is_symlink() or not config_path.is_file():
+            continue
+        config = yaml.safe_load(config_path.read_text()) or {}
+        if (config.get('model') or {}).get('provider') != 'vertex':
+            continue
+        old = env_path.read_text() if env_path.exists() else ''
+        keys = ('GOOGLE_APPLICATION_CREDENTIALS', 'VERTEX_CREDENTIALS_PATH')
+        lines = [line for line in old.splitlines()
+                 if not re.match(r'^\s*(?:export\s+)?(?:'+'|'.join(keys)+r')\s*=', line)]
+        lines.extend(key+'='+json.dumps(str(credential)) for key in keys)
+        updated = '\n'.join(lines)+'\n'
+        if updated != old:
+            env_path.write_text(updated)
+        env_path.chmod(0o600)
+
+
 def apply_agents(home, bundle_path):
     """Import each approved bundle once, preserving staging auth and conversation state."""
     home, bundle_path = Path(home), Path(bundle_path)

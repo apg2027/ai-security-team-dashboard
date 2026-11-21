@@ -7,6 +7,27 @@ from staging_runtime import snapshot, child_environment, gateway_environment, pe
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_restored_staging_connections_keep_their_shared_state_paths(self):
+        import yaml
+        from staging_runtime import restore_connection_environment
+        with tempfile.TemporaryDirectory() as directory:
+            home=Path(directory)/'hermes';dashboard=Path(directory)/'dashboard'
+            for profile in ('default','dev'):
+                folder=home if profile=='default' else home/'profiles'/profile
+                folder.mkdir(parents=True)
+                config={'model':{'default':'unchanged'},'mcp_servers':{
+                    'scylax-connections':{'command':'python','args':['/opt/jarvis/app/connection_runtime.py',profile]},
+                    'other':{'command':'original','env':{'UNCHANGED':'yes'}}}}
+                (folder/'config.yaml').write_text(yaml.safe_dump(config))
+            restore_connection_environment(home,dashboard)
+            for profile in ('default','dev'):
+                folder=home if profile=='default' else home/'profiles'/profile
+                config=yaml.safe_load((folder/'config.yaml').read_text())
+                self.assertEqual(config['mcp_servers']['scylax-connections']['env'],
+                                 {'HERMES_HOME':str(home),'JMC_DATA_DIR':str(dashboard)})
+                self.assertEqual(config['model'],{'default':'unchanged'})
+                self.assertEqual(config['mcp_servers']['other'],{'command':'original','env':{'UNCHANGED':'yes'}})
+
     def test_staging_composio_session_survives_snapshot_and_restore(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

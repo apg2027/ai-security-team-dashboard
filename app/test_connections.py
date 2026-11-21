@@ -56,6 +56,12 @@ class ConnectionsTest(unittest.TestCase):
         result=c.read({'provider':'obsidian','operation':'note','query':'note.md'},profile='default')
         self.assertIn('Knowledge',result['data']['text']);self.assertIn('existing:',self.config.read_text());self.assertIn('scylax-connections:',self.config.read_text())
         self.assertTrue(list((self.root/'backups').glob('config.yaml.*')))
+    def test_staging_mcp_receives_only_explicit_state_paths(self):
+        import yaml
+        with patch.dict(os.environ,{'MPA_STAGING_RUNTIME':'1','JMC_TOKEN':'not-for-agent'}),patch.object(c.context,'DATA_DIR',self.root/'dashboard'):
+            self.assign()
+        server=yaml.safe_load(self.config.read_text())['mcp_servers']['scylax-connections']
+        self.assertEqual(server['env'],{'JMC_DATA_DIR':str(self.root/'dashboard'),'HERMES_HOME':str(self.home)})
     def test_pause_rechecks_access_and_remove_unassigns(self):
         self.assign();c.configure({'provider':'obsidian','action':'pause'})
         with self.assertRaises(c.ConnectionError):c.read({'provider':'obsidian','operation':'notes'},profile='default')
