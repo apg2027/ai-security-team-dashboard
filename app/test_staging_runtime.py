@@ -3,10 +3,22 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from staging_runtime import snapshot, child_environment
+from staging_runtime import snapshot, child_environment, gateway_environment
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_dashboard_login_credentials_do_not_reach_gateway_agents(self):
+        env = child_environment(Path('/tmp/stage/.hermes'), Path('/tmp/stage/dashboard'), {
+            'MPA_LOGIN_ENABLED': '1', 'MPA_LOGIN_CLIENT_SECRET': 'web-only-secret',
+            'MPA_LOGIN_CLIENT_ID': 'web-app', 'GOOGLE_APPLICATION_CREDENTIALS': '/opt/data/model-auth/wif.json',
+        })
+        self.assertEqual(env['MPA_LOGIN_CLIENT_SECRET'], 'web-only-secret')
+        gateway = gateway_environment(env)
+        self.assertNotIn('MPA_LOGIN_CLIENT_SECRET', gateway)
+        self.assertNotIn('MPA_LOGIN_CLIENT_ID', gateway)
+        self.assertNotIn('MPA_LOGIN_ENABLED', gateway)
+        self.assertEqual(gateway['GOOGLE_APPLICATION_CREDENTIALS'], '/opt/data/model-auth/wif.json')
+
     def test_child_environment_uses_only_staging_auth_and_discards_inherited_credentials(self):
         env = child_environment(Path('/tmp/stage/.hermes'), Path('/tmp/stage/dashboard'), {
             'IDENTITY_ENDPOINT': 'http://localhost:123/token', 'IDENTITY_HEADER': 'staging-header',

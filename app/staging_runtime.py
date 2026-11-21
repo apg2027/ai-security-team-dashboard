@@ -16,12 +16,13 @@ MODEL_ENV_KEYS = {
     'GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES', 'GOOGLE_CLOUD_PROJECT',
     'VERTEX_PROJECT_ID', 'VERTEX_CREDENTIALS_PATH',
 }
+from staging_login import AUTH_ENV_KEYS
 
 
 def child_environment(home, dashboard_home, environ):
     """Pass only explicit staging settings and this container's managed identity."""
     env = {key: value for key, value in environ.items()
-           if key in MODEL_ENV_KEYS | {'PATH', 'LANG', 'LC_ALL', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+           if key in MODEL_ENV_KEYS | AUTH_ENV_KEYS | {'PATH', 'LANG', 'LC_ALL', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
                                        'JMC_TOKEN', 'JARVIS_BUILD_SHA', 'CONTAINER_APP_NAME',
                                        'CONTAINER_APP_REVISION'}}
     env.update(HOME=str(home.parent), HERMES_HOME=str(home), HERMES_SOURCE='/opt/hermes',
@@ -33,6 +34,11 @@ def child_environment(home, dashboard_home, environ):
                API_SERVER_KEY=secrets.token_urlsafe(32), API_SERVER_ENABLED='true',
                API_SERVER_HOST='127.0.0.1', API_SERVER_PORT='8642')
     return env
+
+
+def gateway_environment(env):
+    """The gateway and its agents do not need the dashboard's sign-in credential."""
+    return {key: value for key, value in env.items() if key not in AUTH_ENV_KEYS}
 
 
 def snapshot(source, target):
@@ -99,7 +105,7 @@ def main():
             soul.write_text(f'Your name is {name}.\nYour role is {role}.\n')
     python = '/opt/hermes/.venv/bin/python'
     gateway = subprocess.Popen([python, '-m', 'hermes_cli.main', '--profile', 'default',
-                                'gateway', 'run', '--replace'], env=env)
+                                'gateway', 'run', '--replace'], env=gateway_environment(env))
     dashboard = subprocess.Popen([python, '/opt/jarvis/app/server.py'], env=env)
     stopping = False
 

@@ -6014,6 +6014,16 @@ class Handler(BaseHTTPRequestHandler):
         import hmac
         if self.client_address[0] in ("127.0.0.1", "::1"):
             return True
+        import staging_login
+        if staging_login.enabled():
+            machine = (self.headers.get('X-Auth-Token') or '').strip()
+            if machine and hmac.compare_digest(machine.encode(), TOKEN.encode()):
+                return True
+            try:
+                return bool(staging_login.service(str(DATA_DIR)).user(
+                    staging_login.cookie(self.headers, staging_login.SESSION_COOKIE)))
+            except Exception:
+                return False
         cands = []
         cands.append((urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("k") or [""])[0])
         cands.append((self.headers.get("X-Auth-Token") or "").strip())
@@ -6028,6 +6038,20 @@ class Handler(BaseHTTPRequestHandler):
 
     def _gate(self) -> bool:
         """True when the request may proceed. Otherwise it has been answered already."""
+        import staging_login
+        if staging_login.enabled():
+            if self.command not in ('GET', 'HEAD', 'OPTIONS') and self.headers.get('Origin') not in (None, staging_login.ORIGIN):
+                self.close_connection = True
+                self._send(403, {'error': 'Cross-origin requests are not allowed'})
+                return False
+            if self._authed():
+                return True
+            if self.command == 'GET' and 'text/html' in self.headers.get('Accept', '') and not self.path.startswith('/api/'):
+                staging_login.redirect(self, '/login')
+            else:
+                self.close_connection = True
+                self._send(401, {'error': 'Sign in to continue', 'loginUrl': '/login'})
+            return False
         if self._authed():
             parts = urllib.parse.urlsplit(self.path)
             q = urllib.parse.parse_qs(parts.query)
@@ -6162,6 +6186,11 @@ class Handler(BaseHTTPRequestHandler):
             self._send(404, {"error": f"{filename} not found", "version": VERSION})
             return
 
+        if filename == 'index.html':
+            import staging_login
+            if staging_login.enabled():
+                payload = payload.replace(b'<!-- staging-account -->',
+                    b'<form method="post" action="/logout"><button type="submit" class="nav-tools-item">Sign out</button></form>')
         content_type = CONTENT_TYPES.get(extension, "application/octet-stream")
         is_image = extension in IMAGE_EXTS
 
@@ -6415,6 +6444,9 @@ class Handler(BaseHTTPRequestHandler):
             wingman_relay.handle(self, 'POST', path)
             return
         if self._refused_as_foreign():
+            return
+        import staging_login
+        if staging_login.handle(self, DATA_DIR):
             return
         if GATE_ON and not self._gate():
             return
@@ -7276,6 +7308,9 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self._refused_as_foreign():
             return
+        import staging_login
+        if staging_login.handle(self, DATA_DIR):
+            return
         if self.path.split('?', 1)[0].rstrip('/') == '/_mpa/identity':
             # Challenge-response identity for the packaged app. Only a fresh nonce gets an answer, the
             # answer is never cacheable, and redirects are never issued (the app refuses them).
@@ -7778,6 +7813,11 @@ class Handler(BaseHTTPRequestHandler):
         )
 
     def log_message(self, fmt, *args):
+        import staging_login
+        if staging_login.enabled():
+            # Authorization codes and OAuth state never enter request logs.
+            print(f'{self.address_string()} {self.command} {urllib.parse.urlsplit(self.path).path}', flush=True)
+            return
         # One concise line to stderr, which systemd captures into the journal.
         print(f"{self.address_string()} {fmt % args}", flush=True)
 
