@@ -3,10 +3,27 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from staging_runtime import snapshot, child_environment, gateway_environment
+from staging_runtime import snapshot, child_environment, gateway_environment, persistent_composio
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_staging_composio_session_survives_snapshot_and_restore(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            runtime = root / 'runtime'
+            dashboard = runtime / 'dashboard'
+            dashboard.mkdir(parents=True)
+            persistent_composio(runtime, dashboard)
+            (runtime / '.composio' / 'user_data.json').write_text('staging-only-session')
+            snapshot(dashboard, root / 'saved')
+            restored = root / 'next'
+            restored.mkdir()
+            import shutil
+            shutil.copytree(root / 'saved', restored / 'dashboard')
+            persistent_composio(restored, restored / 'dashboard')
+            self.assertEqual((restored / '.composio' / 'user_data.json').read_text(), 'staging-only-session')
+            persistent_composio(restored, restored / 'dashboard')
+
     def test_dashboard_login_credentials_do_not_reach_gateway_agents(self):
         env = child_environment(Path('/tmp/stage/.hermes'), Path('/tmp/stage/dashboard'), {
             'MPA_LOGIN_ENABLED': '1', 'MPA_LOGIN_CLIENT_SECRET': 'web-only-secret',

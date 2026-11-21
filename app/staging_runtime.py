@@ -51,6 +51,25 @@ def gateway_environment(env):
     return {key: value for key, value in env.items() if key not in dashboard_only}
 
 
+def persistent_composio(runtime_home, dashboard_home):
+    """Keep this staging CLI session under the existing dashboard snapshot tree."""
+    target = dashboard_home / 'composio'
+    target.mkdir(parents=True, exist_ok=True)
+    target.chmod(0o700)
+    link = runtime_home / '.composio'
+    if link.is_symlink():
+        if link.resolve() != target.resolve():
+            raise RuntimeError('Unexpected staging Composio directory')
+        return
+    if link.exists():
+        # Only staging runtime files are migrated; no host home is consulted.
+        for file in link.iterdir():
+            if file.is_file() and not file.is_symlink() and not (target / file.name).exists():
+                shutil.copy2(file, target / file.name)
+        shutil.rmtree(link)
+    link.symlink_to(target, target_is_directory=True)
+
+
 def snapshot(source, target):
     """Persist a consistent SQLite snapshot and the small runtime configuration tree."""
     for file in source.rglob('*'):
@@ -93,6 +112,7 @@ def main():
     shutil.copytree(saved, home, dirs_exist_ok=True)
     saved_dashboard.mkdir(parents=True, exist_ok=True)
     shutil.copytree(saved_dashboard, dashboard_home, dirs_exist_ok=True)
+    persistent_composio(home.parent, dashboard_home)
     from staging_agents import apply_agents
     imported = apply_agents(home, persistent / 'configuration' / 'agents.json')
     if imported:
