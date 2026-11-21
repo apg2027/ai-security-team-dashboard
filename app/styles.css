@@ -996,6 +996,7 @@ button.nav-tab {
    edge. Flex-centring a fixed-width stage plus a bounded dossier makes both margins equal
    at any width. */
 .orbit-wrap {
+  position: relative; z-index: 2;
   display: flex; flex-wrap: nowrap; justify-content: center; align-items: center;
   row-gap: 1.75rem;
   column-gap: clamp(1.25rem, 2.2vw, 2.75rem);
@@ -1020,6 +1021,7 @@ button.nav-tab {
   fill: rgba(255,255,255,0.45); text-anchor: middle; cursor: pointer;
 }
 .orbit-dossier {
+  position: relative; z-index: 2;
   flex: 1 1 640px; max-width: 920px; min-width: 0;
   border-radius: 6px; padding: 1.25rem 1.5rem; background-color: rgba(5,9,16,0.9);
 }
@@ -1156,6 +1158,16 @@ button.nav-tab {
     #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0,
     #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent 100%);
+}
+/* Agents view: use full stage height without the bottom skyline fade mask so the lower
+   dossier rows and "Chat with Atlas" button stay crisp, unclipped, and clickable above #city
+   on 800-860px desktop viewports. Mirrors work.css (keeps mobile / short-screen page scroll). */
+@media (min-width: 821px) and (min-height: 701px) {
+  .stage:has(.view[data-view="agents"]:not([hidden])) {
+    height: calc(100dvh - var(--header-h));
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
 }
 @media (max-height: 700px) {
   /* page-scroll fallback: no band, so no mask */

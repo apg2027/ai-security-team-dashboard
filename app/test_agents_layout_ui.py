@@ -5,6 +5,7 @@ state or external services are touched. Run with:
   python3 -m unittest test_agents_layout_ui -v
 """
 import http.server
+import mimetypes
 import os
 import struct
 import tempfile
@@ -104,8 +105,14 @@ class AgentsLayoutUiTests(unittest.TestCase):
         }
 
         app_dir = str(Path(__file__).parent)
-        data_dir = cls.data_dir
-        avatar_script = avatars.startup_script(data_dir, [k for k, *_ in AGENTS]).encode("utf-8")
+        cls.avatar_script = avatars.startup_script(cls.data_dir, [k for k, *_ in AGENTS])
+        cls.avatar_bytes = {
+            avatars.subject_from_image(f"/avatars/agents/{k}.png"): avatars.file_for(
+                cls.data_dir, avatars.subject_from_image(f"/avatars/agents/{k}.png")
+            ).read_bytes()
+            for k, *_ in AGENTS
+        }
+        mimetypes.init()
 
         class QuietStaticHandler(http.server.SimpleHTTPRequestHandler):
             def __init__(self, *args, **kwargs):
@@ -115,38 +122,16 @@ class AgentsLayoutUiTests(unittest.TestCase):
                 pass
 
             def do_GET(self):
-                path = urlsplit(self.path).path
                 try:
-                    if path == "/avatars-map.js":
-                        self.send_response(200)
-                        self.send_header("Content-Type", "application/javascript")
-                        self.send_header("Content-Length", str(len(avatar_script)))
-                        self.end_headers()
-                        self.wfile.write(avatar_script)
-                        return
-                    if path == "/sections-map.js":
-                        self.send_response(200)
-                        self.send_header("Content-Type", "application/javascript")
-                        self.send_header("Content-Length", "0")
-                        self.end_headers()
-                        return
-                    subject = avatars.subject_from_image(path)
-                    if subject:
-                        target = avatars.file_for(data_dir, subject)
-                        if target.is_file():
-                            body = target.read_bytes()
-                            self.send_response(200)
-                            self.send_header("Content-Type", "image/png")
-                            self.send_header("Content-Length", str(len(body)))
-                            self.end_headers()
-                            self.wfile.write(body)
-                            return
                     super().do_GET()
                 except (BrokenPipeError, ConnectionResetError):
                     pass
 
-        cls.http = http.server.ThreadingHTTPServer(("127.0.0.1", 0), QuietStaticHandler)
-        cls.http.daemon_threads = True
+        class ThreadedStaticServer(http.server.ThreadingHTTPServer):
+            request_queue_size = 128
+            daemon_threads = True
+
+        cls.http = ThreadedStaticServer(("127.0.0.1", 0), QuietStaticHandler)
         cls.thread = threading.Thread(target=cls.http.serve_forever, daemon=True)
         cls.thread.start()
         cls.base_url = f"http://127.0.0.1:{cls.http.server_address[1]}"
@@ -180,6 +165,12 @@ class AgentsLayoutUiTests(unittest.TestCase):
                 route.abort()
             elif url.path.endswith(".mp4") or url.path.startswith("/vendor/"):
                 route.abort()
+            elif url.path == "/avatars-map.js":
+                route.fulfill(content_type="application/javascript", body=self.avatar_script)
+            elif url.path == "/sections-map.js":
+                route.fulfill(content_type="application/javascript", body="")
+            elif (subject := avatars.subject_from_image(url.path)) and subject in self.avatar_bytes:
+                route.fulfill(content_type="image/png", body=self.avatar_bytes[subject])
             elif url.path == "/api/state":
                 route.fulfill(json=self.state_payload)
             elif url.path.startswith("/api/"):
@@ -230,9 +221,9 @@ class AgentsLayoutUiTests(unittest.TestCase):
                 try:
                     page.wait_for_selector("#agent-dots .agent-dot-face")
                     page.wait_for_selector("#roster-dossier .dos-portrait img")
-                    page.evaluate("document.querySelectorAll('#agent-dots img').forEach(i => { i.loading = 'eager'; })")
                     page.wait_for_function("""() => {
                       const imgs = [...document.querySelectorAll('#agent-dots .agent-dot-face, #roster-dossier .dos-portrait img')];
+                      imgs.forEach(i => { if (i.loading === 'lazy') i.loading = 'eager'; });
                       return imgs.length === 18 && imgs.every(i => i.complete && i.naturalWidth === 512);
                     }""")
                     page.wait_for_timeout(120)
@@ -244,11 +235,19 @@ class AgentsLayoutUiTests(unittest.TestCase):
                       const portrait = document.querySelector('#roster-dossier .dos-portrait');
                       const dossier = document.querySelector('#roster-dossier');
                       const dots = document.querySelector('#agent-dots');
+                      const stage = document.querySelector('.stage');
+                      const chatBtn = document.querySelector('#roster-dossier button[data-flip="comms"]');
+                      const btnRect = chatBtn ? r(chatBtn) : null;
+                      const hitEl = btnRect
+                        ? document.elementFromPoint(btnRect.left + btnRect.width / 2, btnRect.top + btnRect.height / 2)
+                        : null;
+                      const stageStyle = stage ? getComputedStyle(stage) : null;
                       const truncatedFigs = figs
                         .filter(el => el.scrollWidth > el.clientWidth + 1)
                         .map(el => ({ text: el.textContent, scrollW: el.scrollWidth, clientW: el.clientWidth }));
                       return {
                         innerWidth: window.innerWidth,
+                        innerHeight: window.innerHeight,
                         scrollWidth: document.documentElement.scrollWidth,
                         faceCount: faces.length,
                         maxFaceW: Math.round(Math.max(...faces.map(f => r(f).width))),
@@ -261,9 +260,14 @@ class AgentsLayoutUiTests(unittest.TestCase):
                         portraitH: Math.round(r(portrait).height),
                         dossierW: Math.round(r(dossier).width),
                         dossierH: Math.round(r(dossier).height),
+                        dossierBottom: Math.round(r(dossier).bottom),
                         dossierRight: Math.round(r(dossier).right),
                         dotsH: Math.round(r(dots).height),
                         dotsRight: Math.round(r(dots).right),
+                        stageBottom: stage ? Math.round(r(stage).bottom) : 0,
+                        stageMask: stageStyle ? (stageStyle.maskImage || stageStyle.webkitMaskImage || 'none') : '',
+                        chatBtnBottom: btnRect ? Math.round(btnRect.bottom) : 0,
+                        chatBtnHit: !!(chatBtn && hitEl && (hitEl === chatBtn || chatBtn.contains(hitEl))),
                         figTexts: figs.map(el => el.textContent),
                         truncatedFigs,
                       };
@@ -286,9 +290,23 @@ class AgentsLayoutUiTests(unittest.TestCase):
                     self.assertLessEqual(metrics["dossierH"], max_dossier_h, metrics)
                     if width >= 1200:
                         self.assertLessEqual(metrics["dotsH"], 440, metrics)
+                    if label in ("wide1512", "mid1400", "laptop1280"):
+                        # Lower dossier rows and "Chat with Atlas" must sit visibly above #city,
+                        # unclipped by .stage and not faded by a bottom mask.
+                        self.assertEqual(metrics["stageMask"], "none", metrics)
+                        self.assertLessEqual(metrics["chatBtnBottom"], height, metrics)
+                        self.assertLessEqual(metrics["chatBtnBottom"], metrics["stageBottom"], metrics)
+                        self.assertTrue(metrics["chatBtnHit"], f"{label} Chat button obstructed: {metrics}")
 
                     if shot_dir:
                         page.screenshot(path=str(Path(shot_dir) / f"agents-verified-immersive-{label}.png"))
+
+                    if label == "laptop1280":
+                        # Verify "Chat with Atlas" is genuinely clickable without scrolling at 1280x800.
+                        page.locator('#roster-dossier button[data-flip="comms"]').click()
+                        page.wait_for_function("document.querySelector('#roster-dossier .dos-flip')?.getAttribute('data-flipped') === 'true'")
+                        page.locator('#roster-dossier button[data-flip="stats"]').click()
+                        page.wait_for_function("document.querySelector('#roster-dossier .dos-flip')?.getAttribute('data-flipped') === 'false'")
 
                     if label == "wide1512":
                         # Verify dossier flip to chat back-face is unclipped and fits within card bounds.
