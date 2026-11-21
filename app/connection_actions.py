@@ -116,6 +116,12 @@ def schema(body,profile=None):
 
 _SCHEMAS={}
 SCHEMA_SECONDS=600
+# Zoho Mail puts a resource name before its read verb. Keep exact exceptions:
+# accepting a read verb anywhere in a slug could also admit write operations.
+RESOURCE_PREFIXED_READS=frozenset({
+    'ZOHO_MAIL_ACCOUNTS_LIST_ACCOUNTS','ZOHO_MAIL_FOLDERS_LIST_FOLDERS',
+    'ZOHO_MAIL_MESSAGES_LIST_EMAILS','ZOHO_MAIL_MESSAGES_GET_MESSAGE_CONTENT',
+})
 
 def execute_read(body,profile=None):
     """Use Alfred's read-action allowlist, with this connection's exact account.
@@ -153,7 +159,7 @@ def execute_read(body,profile=None):
             cursor,times=module.paging(name) if hasattr(module,'paging') else (None,None)
             return count_values(provider,lambda args:module.call(row,slug,args),payload,count_by,cursor,max_pages,times,slug)
         return in_parts({'provider':provider,'data':module.call(row,slug,payload)},profile)
-    if provider=='obsidian' or not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action):
+    if provider=='obsidian' or (slug not in RESOURCE_PREFIXED_READS and not __import__('re').match(r'(?:BATCH_)?(?:GET|FETCH|LIST|SEARCH|READ|FIND|RETRIEVE|QUERY|CHECK)(?:_|$)',action)):
         raise c.ConnectionError('Choose a read action. Changes must use the action review workflow.')
     definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
     if any(key not in payload for key in definition.get('required',[])):
