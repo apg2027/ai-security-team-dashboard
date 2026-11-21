@@ -3,10 +3,24 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from staging_runtime import snapshot
+from staging_runtime import snapshot, child_environment
 
 
 class SnapshotTests(unittest.TestCase):
+    def test_child_environment_uses_only_staging_auth_and_discards_inherited_credentials(self):
+        env = child_environment(Path('/tmp/stage/.hermes'), Path('/tmp/stage/dashboard'), {
+            'IDENTITY_ENDPOINT': 'http://localhost:123/token', 'IDENTITY_HEADER': 'staging-header',
+            'AZURE_CLIENT_ID': 'approved-identity', 'GOOGLE_APPLICATION_CREDENTIALS': '/opt/data/model-auth/wif.json',
+            'TELEGRAM_BOT_TOKEN': 'do-not-import', 'OPENAI_API_KEY': 'do-not-import',
+            'HERMES_HOME': '/original/hermes', 'JMC_TOKEN': 'dashboard-access',
+        })
+        self.assertEqual(env['IDENTITY_HEADER'], 'staging-header')
+        self.assertEqual(env['HERMES_HOME'], '/tmp/stage/.hermes')
+        self.assertEqual(env['HOME'], '/tmp/stage')
+        self.assertEqual(env['JMC_NO_TELEGRAM'], '1')
+        self.assertNotIn('TELEGRAM_BOT_TOKEN', env)
+        self.assertNotIn('OPENAI_API_KEY', env)
+
     def test_snapshot_backs_up_sqlite_and_excludes_process_state(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'runtime'

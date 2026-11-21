@@ -10,6 +10,30 @@ import subprocess
 import tempfile
 import time
 
+MODEL_ENV_KEYS = {
+    'IDENTITY_ENDPOINT', 'IDENTITY_HEADER', 'AZURE_CLIENT_ID',
+    'HERMES_VERTEX_AZURE_RESOURCE', 'GOOGLE_APPLICATION_CREDENTIALS',
+    'GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES', 'GOOGLE_CLOUD_PROJECT',
+    'VERTEX_PROJECT_ID', 'VERTEX_CREDENTIALS_PATH',
+}
+
+
+def child_environment(home, dashboard_home, environ):
+    """Pass only explicit staging settings and this container's managed identity."""
+    env = {key: value for key, value in environ.items()
+           if key in MODEL_ENV_KEYS | {'PATH', 'LANG', 'LC_ALL', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+                                       'JMC_TOKEN', 'JARVIS_BUILD_SHA', 'CONTAINER_APP_NAME',
+                                       'CONTAINER_APP_REVISION'}}
+    env.update(HOME=str(home.parent), HERMES_HOME=str(home), HERMES_SOURCE='/opt/hermes',
+               HERMES_ALLOW_ROOT_GATEWAY='1', HERMES_DOCKER_EXEC_AS_ROOT='1',
+               JMC_BIND='0.0.0.0', JMC_PORT='8900', JMC_AUTH='1', JMC_NO_TELEGRAM='1',
+               JMC_DATA_DIR=str(dashboard_home),
+               JMC_HERMES_BIN='/opt/hermes/.venv/bin/hermes',
+               JMC_HERMES_PYTHON='/opt/hermes/.venv/bin/python',
+               API_SERVER_KEY=secrets.token_urlsafe(32), API_SERVER_ENABLED='true',
+               API_SERVER_HOST='127.0.0.1', API_SERVER_PORT='8642')
+    return env
+
 
 def snapshot(source, target):
     """Persist a consistent SQLite snapshot and the small runtime configuration tree."""
@@ -43,7 +67,8 @@ def main():
     # Holding it before restoring prevents a second replica from using stale state.
     writer_lock = (persistent / 'runtime-writer.lock').open('a')
     fcntl.flock(writer_lock.fileno(), fcntl.LOCK_EX)
-    home = Path('/tmp/mpa-runtime/hermes')
+    # Canonical HOME/.hermes lets specialist profiles share the one staging OAuth store.
+    home = Path('/tmp/mpa-runtime/.hermes')
     saved = persistent / 'state' / 'hermes'
     dashboard_home = home.parent / 'dashboard'
     saved_dashboard = persistent / 'state' / 'dashboard'
@@ -52,19 +77,11 @@ def main():
     shutil.copytree(saved, home, dirs_exist_ok=True)
     saved_dashboard.mkdir(parents=True, exist_ok=True)
     shutil.copytree(saved_dashboard, dashboard_home, dirs_exist_ok=True)
-    # Children receive only explicit staging settings, never credentials baked into a base image.
-    env = {key: value for key, value in os.environ.items()
-           if key in {'PATH', 'LANG', 'LC_ALL', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
-                      'JMC_TOKEN', 'JARVIS_BUILD_SHA', 'CONTAINER_APP_NAME',
-                      'CONTAINER_APP_REVISION'}}
-    env.update(HOME='/tmp/mpa-runtime', HERMES_HOME=str(home), HERMES_SOURCE='/opt/hermes',
-               HERMES_ALLOW_ROOT_GATEWAY='1', HERMES_DOCKER_EXEC_AS_ROOT='1',
-               JMC_BIND='0.0.0.0', JMC_PORT='8900', JMC_AUTH='1', JMC_NO_TELEGRAM='1',
-               JMC_DATA_DIR=str(dashboard_home),
-               JMC_HERMES_BIN='/opt/hermes/.venv/bin/hermes',
-               JMC_HERMES_PYTHON='/opt/hermes/.venv/bin/python',
-               API_SERVER_KEY=secrets.token_urlsafe(32), API_SERVER_ENABLED='true',
-               API_SERVER_HOST='127.0.0.1', API_SERVER_PORT='8642')
+    from staging_agents import apply_agents
+    imported = apply_agents(home, persistent / 'configuration' / 'agents.json')
+    if imported:
+        print(f'Imported {imported} staging agent configurations.', flush=True)
+    env = child_environment(home, dashboard_home, os.environ)
     config = home / 'config.yaml'
     if not config.exists():
         config.write_text('platforms:\n  api_server:\n    enabled: true\n    extra:\n      host: 127.0.0.1\n      port: 8642\n')

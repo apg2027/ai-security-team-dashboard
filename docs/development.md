@@ -63,6 +63,24 @@ those channels in the Azure Hermes home and migrate the intended profile state.
 Keep only one active consumer for each bot token while changing channel ownership.
 The local development gateway and original Hermes gateway remain independent.
 
+## Match local agents and models
+
+`python3 scripts/sync-staging-agents.py` reads the dedicated local dashboard home
+(`~/.my-personal-assistant/hermes`) and stages identities, profile descriptions,
+primary models, reasoning settings and configured fallbacks. It excludes local
+`.env` and `auth.json` files, channel settings, hooks, MCP commands, jobs and
+conversation databases. The next staging runtime start applies a changed bundle
+once; later restarts preserve manual staging changes until a new bundle is staged.
+
+Staging uses its approved Azure managed identity with the Vertex federation
+metadata in `/opt/data/model-auth/wif.json`. Only the explicitly named model
+authentication environment fields and the container's own identity endpoint/header
+are passed to its child processes. No local Google refresh token is copied.
+OpenAI Codex uses a fresh staging OAuth session for the intended local account;
+keep its single auth store at staging's canonical `HOME/.hermes/auth.json` so the
+specialists share coordinated token refreshes. Credentials persist in staging's
+own `state/hermes` snapshot. Model setup does not enable messaging channels.
+
 For an Obsidian wiki in Azure, mount persistent Azure Files shares at
 `/opt/obsidian-vault` and `/opt/obsidian-vault/sources`, and set
 `OBSIDIAN_VAULT_PATH=/opt/obsidian-vault`. `scripts/provision-wiki.sh` provisions
