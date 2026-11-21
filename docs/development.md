@@ -49,3 +49,34 @@ For an Obsidian wiki in Azure, mount persistent Azure Files shares at
 `OBSIDIAN_VAULT_PATH=/opt/obsidian-vault`. `scripts/provision-wiki.sh` provisions
 these mounts for an existing Container App. Azure resources and secrets are not
 stored in this repository.
+
+## Phone-first development and staging
+
+Connect the private repository in Codex Cloud and select it when starting a task
+from the ChatGPT app. Open a PR from Codex, then review and merge it from GitHub.
+The Azure staging workflow runs the development checks on PRs and on main.
+Once configured, a successful run on main promotes the tested commit. Use
+**Run workflow** on main to retry a promotion.
+
+Verify the existing Container App and registry before provisioning resources.
+The promotion script expects Multiple revision mode with a named revision
+serving 100% of traffic, a working HTTPS health endpoint, and an accessible
+Hermes base image in ACR.
+
+1. Create a GitHub environment named `staging` and restrict it to main.
+2. Register an Azure federated credential for the subject
+   `repo:AIfactory1011/my-personal-assistant:environment:staging`. Scope its
+   access to submitting and reading ACR builds and image tags on the staging
+   registry and managing revisions and traffic on the staging Container App.
+   Preserve the Container App's own registry pull access.
+3. Set the staging environment variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
+   `AZURE_SUBSCRIPTION_ID`, `AZURE_ACR_NAME`, `AZURE_ACR_LOGIN_SERVER`,
+   `AZURE_RESOURCE_GROUP`, `AZURE_CONTAINER_APP`, `AZURE_APP_URL`, and
+   `HERMES_BASE_IMAGE`. Pin the base image by digest where available.
+4. Set the repository Actions variable `AZURE_STAGING_ENABLED` to `true`.
+   Dispatch the workflow from main and verify the Azure revision and HTTPS
+   health check before sharing the staging URL.
+
+The deploy job signs in via OIDC and submits the image build to ACR. Use
+Actions as the sole promoter once enabled. Manual promotions do not share
+its concurrency lock.

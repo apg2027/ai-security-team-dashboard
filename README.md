@@ -1,6 +1,6 @@
 # My Personal Assistant
 
-This is an independent local copy of the Jarvis platform, backed up in the private `AIfactory1011/my-personal-assistant` GitHub repository. It has no `.github` workflow directory. GitHub PR, CI, Azure deployment, and cloud rollback actions are disabled in this copy; local previews and local rehearsals stay on this machine.
+This is the Jarvis platform in the private `AIfactory1011/my-personal-assistant` GitHub repository. For local development, Codex Cloud, and Azure staging, see the [development guide](docs/development.md).
 
 ## Run locally
 

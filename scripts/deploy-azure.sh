@@ -11,10 +11,20 @@
 set -euo pipefail
 
 main() {
-  # Hard guard: only run from the local macOS development host, never from inside the Azure container itself
-  if [ -f /.dockerenv ] || [ "${HERMES_HOME:-}" = "/opt/data" ] || [ -n "${CONTAINER_APP_NAME:-}" ] || [ "$(uname -s)" != "Darwin" ]; then
-    echo "[deploy-azure] Skipping: inside container or non-macOS environment."
-    exit 0
+  local CI_PROMOTION=0
+  if [ "${1:-}" = "--ci" ]; then
+    CI_PROMOTION=1
+    shift
+    if [ "${GITHUB_ACTIONS:-}" != "true" ] || [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
+      echo "[deploy-azure] CI promotion requires GitHub Actions on main." >&2
+      exit 1
+    fi
+  fi
+
+  if [ -f /.dockerenv ] || [ "${HERMES_HOME:-}" = "/opt/data" ] || [ -n "${CONTAINER_APP_NAME:-}" ] ||
+    { [ "$CI_PROMOTION" -eq 0 ] && [ "$(uname -s)" != "Darwin" ]; }; then
+    echo "[deploy-azure] Unsupported promotion environment." >&2
+    exit 1
   fi
 
   local REPO_DIR
@@ -205,6 +215,11 @@ os.replace(tmp_file, status_file)
     exit 1
   fi
 
+  if [ "$CI_PROMOTION" -eq 1 ] && [ "$HEAD_SHA" != "${GITHUB_SHA:-}" ]; then
+    log "ERROR: checkout does not match the commit tested by this workflow."
+    exit 1
+  fi
+
   local IMAGE_TAG="${HEAD_SHA}"
   local FULL_IMAGE="${ACR_SERVER}/jarvis:${IMAGE_TAG}"
 
@@ -238,11 +253,15 @@ os.replace(tmp_file, status_file)
   BUILD_CTX_DIR="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-deploy-ctx.XXXXXX")"
   git archive "$HEAD_SHA" | tar -x -C "$BUILD_CTX_DIR"
 
-  log "Running unit tests against clean HEAD ($SHORT_SHA)..."
-  TEST_HOME="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-test-home.XXXXXX")"
-  (cd "$BUILD_CTX_DIR" && HOME="$TEST_HOME" HERMES_HOME="$TEST_HOME/.hermes" \
-    PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${HOME}/Library/Caches/ms-playwright}" \
-    python3 -m unittest discover -s app -p 'test_*.py')
+  if [ "$CI_PROMOTION" -eq 1 ]; then
+    log "Using GitHub Actions checks for $HEAD_SHA."
+  else
+    log "Running unit tests against clean HEAD ($SHORT_SHA)..."
+    TEST_HOME="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-test-home.XXXXXX")"
+    (cd "$BUILD_CTX_DIR" && HOME="$TEST_HOME" HERMES_HOME="$TEST_HOME/.hermes" \
+      PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${HOME}/Library/Caches/ms-playwright}" \
+      python3 -m unittest discover -s app -p 'test_*.py')
+  fi
 
   # 2. The source was already published and verified above. Deployment never pushes git.
   update_status "running" 2 "Exporting clean git archive snapshot" "Prepared isolated build directory"

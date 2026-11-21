@@ -1,0 +1,69 @@
+name: Azure staging
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: python -m pip install 'playwright==1.60.0' PyYAML
+      - run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/playwright" >> "$GITHUB_ENV"
+      - run: python -m playwright install --with-deps chromium
+      - run: npm ci --prefix app
+      - run: python -m unittest discover -s scripts -p test_deploy_azure.py
+      - run: ./scripts/check-development.sh
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && vars.AZURE_STAGING_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: azure-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AZURE_ACR_NAME: ${{ vars.AZURE_ACR_NAME }}
+      AZURE_ACR_LOGIN_SERVER: ${{ vars.AZURE_ACR_LOGIN_SERVER }}
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AZURE_CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+      AZURE_APP_URL: ${{ vars.AZURE_APP_URL }}
+      HERMES_BASE_IMAGE: ${{ vars.HERMES_BASE_IMAGE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check staging configuration
+        run: |
+          set -eu
+          : "${AZURE_ACR_NAME:?Set AZURE_ACR_NAME in staging}"
+          : "${AZURE_ACR_LOGIN_SERVER:?Set AZURE_ACR_LOGIN_SERVER in staging}"
+          : "${AZURE_RESOURCE_GROUP:?Set AZURE_RESOURCE_GROUP in staging}"
+          : "${AZURE_CONTAINER_APP:?Set AZURE_CONTAINER_APP in staging}"
+          : "${AZURE_APP_URL:?Set AZURE_APP_URL in staging}"
+          : "${HERMES_BASE_IMAGE:?Set HERMES_BASE_IMAGE in staging}"
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - run: ./scripts/promote-staging.sh --ci

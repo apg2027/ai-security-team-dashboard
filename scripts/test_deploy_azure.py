@@ -3,7 +3,6 @@
 import json
 import os
 from pathlib import Path
-import platform
 import shutil
 import subprocess
 import tempfile
@@ -13,7 +12,7 @@ import unittest
 SCRIPT = Path(__file__).with_name("deploy-azure.sh")
 
 
-@unittest.skipUnless(platform.system() == "Darwin", "promotion only runs on macOS")
+@unittest.skipIf(Path("/.dockerenv").exists(), "promotion refuses container execution")
 class DeployAzureGuardTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -36,9 +35,20 @@ class DeployAzureGuardTests(unittest.TestCase):
                               text=True, capture_output=True).stdout.strip()
 
     def deploy(self, repo, *args):
-        return subprocess.run(["bash", "scripts/deploy-azure.sh", *args],
+        return subprocess.run(["bash", "scripts/deploy-azure.sh", "--ci", *args],
                               cwd=repo, text=True, capture_output=True,
-                              env={**os.environ, "HERMES_HOME": ""})
+                              env=self.ci_env())
+
+    def ci_env(self, **overrides):
+        return {**os.environ, "HERMES_HOME": "", "GITHUB_ACTIONS": "true",
+                "GITHUB_REF": "refs/heads/main", **overrides}
+
+    def test_ci_refuses_other_branches(self):
+        result = subprocess.run(["bash", "scripts/deploy-azure.sh", "--ci"], cwd=self.repo,
+                                text=True, capture_output=True,
+                                env=self.ci_env(GITHUB_REF="refs/heads/feature"))
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("CI promotion requires GitHub Actions on main", result.stderr)
 
     def test_dirty_source_is_rejected_before_azure(self):
         (self.repo / "uncommitted.txt").write_text("not reviewed")
@@ -116,10 +126,10 @@ else:
         curl = fake_bin / "curl"
         curl.write_text("#!/bin/sh\nexit 0\n")
         curl.chmod(0o755)
-        result = subprocess.run(["bash", "scripts/deploy-azure.sh"], cwd=self.repo,
+        result = subprocess.run(["bash", "scripts/deploy-azure.sh", "--ci"], cwd=self.repo,
                                 text=True, capture_output=True,
-                                env={**os.environ, "HERMES_HOME": "", "FAKE_AZ_STATE": str(state_file),
-                                     "PATH": str(fake_bin) + os.pathsep + os.environ["PATH"]})
+                                env=self.ci_env(GITHUB_SHA=sha, FAKE_AZ_STATE=str(state_file),
+                                                PATH=str(fake_bin) + os.pathsep + os.environ["PATH"]))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(state_file.read_text())["served"],
                          "hermes-dev-candidate--jmc-" + sha[:7])
