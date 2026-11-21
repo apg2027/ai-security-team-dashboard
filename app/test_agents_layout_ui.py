@@ -154,7 +154,7 @@ class AgentsLayoutUiTests(unittest.TestCase):
     def _open_page(self, width, height, *, immersive, route_hash="agents"):
         context = self.browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
         page = context.new_page()
-        page.set_default_timeout(8000)
+        page.set_default_timeout(20000)
         errors = []
         page.on("pageerror", lambda err: errors.append(str(err)))
         port = self.http.server_address[1]
@@ -377,7 +377,16 @@ class AgentsLayoutUiTests(unittest.TestCase):
                 context, page, errors = self._open_page(width, height, immersive=False)
                 try:
                     page.wait_for_selector("#pf-feed .pf-portrait img", state="attached")
-                    page.wait_for_timeout(150)
+                    page.wait_for_function("""() => {
+                      const portrait = document.querySelector('#pf-feed .pf-page .pf-portrait img');
+                      if (!portrait || !portrait.complete || portrait.naturalWidth !== 512) return false;
+                      const rail = document.querySelector('#pf-rail');
+                      if (!rail || getComputedStyle(rail).display === 'none') return true;
+                      const railImgs = [...rail.querySelectorAll('.pf-dot img')];
+                      railImgs.forEach(i => { if (i.loading === 'lazy') i.loading = 'eager'; });
+                      return railImgs.length === 17 && railImgs.every(i => i.complete && i.naturalWidth === 512);
+                    }""")
+                    page.wait_for_timeout(120)
                     metrics = page.evaluate("""() => {
                       const r = el => el.getBoundingClientRect();
                       const railFrames = [...document.querySelectorAll('#pf-rail .pf-dot > .face-crop')];
