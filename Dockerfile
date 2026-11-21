@@ -11,7 +11,7 @@ RUN apt-get -o Acquire::Retries=3 update && \
     chmod 755 /usr/local/bin/composio && \
     mkdir -p /root/.local/bin && ln -sf /usr/local/bin/composio /root/.local/bin/composio
 
-RUN /opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/pip --python /opt/hermes/.venv/bin/python install --no-cache-dir PyYAML
+RUN /opt/hermes/tools/python-3.14.9+20261021-linux-x64/bin/pip --python /opt/hermes/.venv/bin/python install --no-cache-dir PyYAML microsoft-teams-apps==2.1.1
 COPY app /opt/jarvis/app
 COPY plugins /opt/jarvis/plugins
 COPY personal /opt/jarvis/personal

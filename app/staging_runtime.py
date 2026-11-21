@@ -85,6 +85,8 @@ def main():
     config = home / 'config.yaml'
     if not config.exists():
         config.write_text('platforms:\n  api_server:\n    enabled: true\n    extra:\n      host: 127.0.0.1\n      port: 8642\n')
+    from staging_channels import configure_channels
+    configure_channels(home, persistent / 'configuration' / 'channels.json', env, os.environ)
     # Only staging's own home is restored; a fresh app starts without model or bot accounts.
     for profile, name, role in [('default', 'Atlas', 'Chief of staff'),
                                 ('dev', 'DEV', 'Engineering'),

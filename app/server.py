@@ -6403,6 +6403,10 @@ class Handler(BaseHTTPRequestHandler):
         self._jobsmgr_only("HEAD")
 
     def do_POST(self):
+        if self.path == '/api/messages':
+            import teams_ingress
+            teams_ingress.handle(self)
+            return
         # Pairing uses a single-use code; relay calls authenticate the device.
         # They cannot use the operator's dashboard token on the browser machine.
         path = self.path.split('?', 1)[0].rstrip('/')

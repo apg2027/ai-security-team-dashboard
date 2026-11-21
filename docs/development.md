@@ -81,6 +81,41 @@ keep its single auth store at staging's canonical `HOME/.hermes/auth.json` so th
 specialists share coordinated token refreshes. Credentials persist in staging's
 own `state/hermes` snapshot. Model setup does not enable messaging channels.
 
+## Separate staging messaging bots
+
+Telegram, Slack, Teams and Discord remain disabled until explicitly configured.
+Use a new bot/application for staging on each service. Reusing the local bot can
+steal Telegram updates, divide Slack events, or produce duplicate Discord replies.
+The original gateway and its webhook endpoints must remain unchanged.
+
+Keep the private input at `app/data/staging-channels.json` (ignored by Git, mode
+`0600`). Its shape is `{"version":1,"channels":{"telegram":{"enabled":true,
+"credentials":{"TELEGRAM_BOT_TOKEN":"..."},"allowed_users":"<user-id>",
+"routes":[{"chat_id":"<chat-id>","thread_id":"<topic-id>","profile":"watch"}]}}}`.
+Slack requires `SLACK_BOT_TOKEN` and `SLACK_APP_TOKEN`; Discord requires
+`DISCORD_BOT_TOKEN`; Teams requires `TEAMS_CLIENT_ID`, `TEAMS_CLIENT_SECRET`,
+and `TEAMS_TENANT_ID`. Each enabled service requires its own allowed-user IDs.
+The Slack app must enable Socket Mode and subscribe to message/app-mention events;
+the Discord bot requires Message Content Intent. Install/invite only the staging
+apps into the intended test conversations. Unrouted conversations use Atlas.
+
+`python3 scripts/stage-staging-channels.py` checks bot identities against local
+gateway credentials, validates profile routes, then stores credentials as secrets
+on `mpa-dashboard-staging` and uploads only nonsecret settings to its own share.
+It never restarts a gateway. Add the generated secret references from ignored
+`app/data/staging-channel-env.json` to the staging container during its normal
+single-writer rollout. Runtime accepts only the `MPA_CHANNEL_` credentials and
+explicitly enabled services. Telegram uses Hermes polling; dashboard Telegram
+polling stays off, and history is read from Hermes gateway sessions.
+
+Teams' registered messaging endpoint is the staging dashboard's HTTPS
+`/api/messages`. This exact route forwards at most 1 MiB of JSON to the fixed
+loopback adapter on port 3978, preserves the Teams bearer JWT for SDK validation,
+and forwards no dashboard cookies or access tokens. It is disabled unless staging
+Teams is enabled; all other dashboard endpoints retain dashboard authentication.
+The Teams app registration must belong to the intended work tenant. Configure
+the Teams bot channel and install its separate Teams app before testing replies.
+
 For an Obsidian wiki in Azure, mount persistent Azure Files shares at
 `/opt/obsidian-vault` and `/opt/obsidian-vault/sources`, and set
 `OBSIDIAN_VAULT_PATH=/opt/obsidian-vault`. `scripts/provision-wiki.sh` provisions
