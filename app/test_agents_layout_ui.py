@@ -151,7 +151,7 @@ class AgentsLayoutUiTests(unittest.TestCase):
         cls.thread.join(5)
         cls.tmp.cleanup()
 
-    def _open_page(self, width, height, *, immersive, route_hash="agents"):
+    def _open_page(self, width, height, *, immersive, route_hash="agents", sidebar_open=False):
         context = self.browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
         page = context.new_page()
         page.set_default_timeout(20000)
@@ -205,7 +205,7 @@ class AgentsLayoutUiTests(unittest.TestCase):
             v: 3, accent: 'cyan', size: 100, mode: 'dark', theme: 'wn-original',
             immersive: {'true' if immersive else 'false'}
           }}));
-          localStorage.setItem('scylax-wn-panel', 'closed');
+          localStorage.setItem('scylax-wn-panel', '{"open" if sidebar_open else "closed"}');
           localStorage.setItem('scylax-sub-agents-v', '2');
           localStorage.setItem('scylax-sub-agents', 'profiles');
         """)
@@ -412,6 +412,28 @@ class AgentsLayoutUiTests(unittest.TestCase):
                         self.assertLessEqual(metrics["maxRailFrameRight"], width, metrics)
                     if shot_dir:
                         page.screenshot(path=str(Path(shot_dir) / f"agents-verified-calm-{label}.png"))
+                finally:
+                    context.close()
+
+    def test_profiles_remain_readable_with_secondary_sidebar_open(self):
+        for width in (1280, 1512):
+            with self.subTest(width=width):
+                context, page, errors = self._open_page(width, 800, immersive=True, sidebar_open=True)
+                try:
+                    page.wait_for_selector('#roster-dossier .dos-name')
+                    metrics = page.evaluate("""() => {
+                      const rect = s => document.querySelector(s).getBoundingClientRect();
+                      const dossier = rect('#roster-dossier');
+                      const stage = rect('#roster-orbit');
+                      const col = rect('#roster-dossier .dos-col');
+                      return {scroll: document.documentElement.scrollWidth,
+                        dossierWidth: dossier.width, columnWidth: col.width,
+                        stacked: dossier.top >= stage.bottom - 1};
+                    }""")
+                    self.assertEqual(errors, [])
+                    self.assertLessEqual(metrics['scroll'], width, metrics)
+                    self.assertTrue(metrics['stacked'], metrics)
+                    self.assertGreaterEqual(metrics['columnWidth'], 200, metrics)
                 finally:
                     context.close()
 
