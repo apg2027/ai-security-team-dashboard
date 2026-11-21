@@ -16,17 +16,26 @@ MODEL_ENV_KEYS = {
     'GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES', 'GOOGLE_CLOUD_PROJECT',
     'VERTEX_PROJECT_ID', 'VERTEX_CREDENTIALS_PATH',
 }
+CONNECTION_ENV_KEYS = {
+    'SCYLAX_SECRETS', 'SCYLAX_KEY_VAULT',
+    'SCYLAX_ADO_AUTH', 'SCYLAX_ADO_TENANT',
+    'SCYLAX_MSSEC_AUTH', 'SCYLAX_AWS_AUTH', 'SCYLAX_GCP_AUTH',
+    'OBSIDIAN_VAULT_PATH', 'OBSIDIAN_VAULT_NAME',
+}
+VOICE_ENV_KEYS = {'GOOGLE_TTS_API_KEY', 'ELEVENLABS_API_KEY'}
 from staging_login import AUTH_ENV_KEYS
 
 
 def child_environment(home, dashboard_home, environ):
     """Pass only explicit staging settings and this container's managed identity."""
-    env = {key: value for key, value in environ.items()
-           if key in MODEL_ENV_KEYS | AUTH_ENV_KEYS | {'PATH', 'LANG', 'LC_ALL', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
-                                       'JMC_TOKEN', 'JARVIS_BUILD_SHA', 'CONTAINER_APP_NAME',
-                                       'CONTAINER_APP_REVISION'}}
+    allowed = (MODEL_ENV_KEYS | AUTH_ENV_KEYS | CONNECTION_ENV_KEYS | VOICE_ENV_KEYS | {
+        'PATH', 'LANG', 'LC_ALL', 'SSL_CERT_FILE', 'SSL_CERT_DIR',
+        'JMC_TOKEN', 'JARVIS_BUILD_SHA', 'CONTAINER_APP_NAME', 'CONTAINER_APP_REVISION',
+    })
+    env = {key: value for key, value in environ.items() if key in allowed}
     env.update(HOME=str(home.parent), HERMES_HOME=str(home), HERMES_SOURCE='/opt/hermes',
                HERMES_ALLOW_ROOT_GATEWAY='1', HERMES_DOCKER_EXEC_AS_ROOT='1',
+               MPA_STAGING_RUNTIME='1',
                JMC_BIND='0.0.0.0', JMC_PORT='8900', JMC_AUTH='1', JMC_NO_TELEGRAM='1',
                JMC_DATA_DIR=str(dashboard_home),
                JMC_HERMES_BIN='/opt/hermes/.venv/bin/hermes',
@@ -37,8 +46,9 @@ def child_environment(home, dashboard_home, environ):
 
 
 def gateway_environment(env):
-    """The gateway and its agents do not need the dashboard's sign-in credential."""
-    return {key: value for key, value in env.items() if key not in AUTH_ENV_KEYS}
+    """The gateway and its agents do not need dashboard sign-in or dashboard TTS API keys."""
+    dashboard_only = AUTH_ENV_KEYS | VOICE_ENV_KEYS | {'MPA_STAGING_RUNTIME'}
+    return {key: value for key, value in env.items() if key not in dashboard_only}
 
 
 def snapshot(source, target):

@@ -152,3 +152,27 @@ For an Obsidian wiki in Azure, mount persistent Azure Files shares at
 `OBSIDIAN_VAULT_PATH=/opt/obsidian-vault`. `scripts/provision-wiki.sh` provisions
 these mounts for an existing Container App. Azure resources and secrets are not
 stored in this repository.
+
+## Staging connections and cloud voice
+
+`staging_runtime.py` forwards non-secret connection configuration (`SCYLAX_KEY_VAULT`,
+`SCYLAX_SECRETS`, `SCYLAX_ADO_AUTH`, `SCYLAX_ADO_TENANT`, `SCYLAX_MSSEC_AUTH`,
+`SCYLAX_AWS_AUTH`, `SCYLAX_GCP_AUTH`, `OBSIDIAN_VAULT_PATH`, and `OBSIDIAN_VAULT_NAME`)
+to its child processes. When `SCYLAX_KEY_VAULT` is unset, `/api/connections` still
+returns HTTP 200 and shows Key Vault setup instructions for secret-backed connectors
+instead of failing with HTTP 400. To enable Key Vault-backed connectors in staging,
+create or choose a dedicated Key Vault, grant `mpa-dashboard-staging`'s managed
+identity the `Key Vault Secrets User` role, and set `SCYLAX_KEY_VAULT=<vault-name>`
+on the Container App.
+
+The staging container does not bundle a local Kokoro/Piper speech engine. To enable
+spoken replies in staging, configure a staging-only Container App secret for either
+`GOOGLE_TTS_API_KEY` (Scenario 4, Google Cloud TTS) or `ELEVENLABS_API_KEY` (Scenarios
+2–3, ElevenLabs; or enter a staging ElevenLabs key in Settings, which persists under
+`JMC_DATA_DIR/.jarvis-secrets/elevenlabs.key`). `staging_runtime.py` sets `MPA_STAGING_RUNTIME=1` for the dashboard process only (and
+strips it along with voice API keys from the Hermes gateway environment). Dashboard
+state relocation into `JMC_DATA_DIR` (voice settings, motion settings, greeting cache,
+content, backups, and UI-saved ElevenLabs keys) and automatic cloud-voice scenario
+selection are scoped explicitly to `MPA_STAGING_RUNTIME=1` with
+`CONTAINER_APP_NAME=mpa-dashboard-staging`, so local desktop/source runs that set
+`JMC_DATA_DIR` keep their existing paths and never silently switch to paid cloud speech.

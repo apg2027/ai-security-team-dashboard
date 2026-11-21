@@ -155,14 +155,22 @@ DATA_DIR = Path(os.environ.get("JMC_DATA_DIR") or (PROJECT_DIR / "data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _is_staging_runtime(environ=None):
+    """True only when launched by staging_runtime.py for the dedicated Azure staging app."""
+    env = os.environ if environ is None else environ
+    return env.get("MPA_STAGING_RUNTIME") == "1" and env.get("CONTAINER_APP_NAME") == "mpa-dashboard-staging"
+
+
 def _state_path(name):
-    """Where a settings file or folder lives: beside the source, or in DATA_DIR for the packaged app, whose
-    sealed bundle must never change. A bundled default file is copied across the first time."""
+    """Where a settings file or folder lives: beside the source, or in DATA_DIR for the packaged app
+    and dedicated Azure staging (MPA_STAGING_RUNTIME=1 on mpa-dashboard-staging). A bundled default
+    file is copied across the first time."""
     bundled = PROJECT_DIR / name
-    if os.environ.get("MPA_RUNTIME") != "packaged":
+    if os.environ.get("MPA_RUNTIME") != "packaged" and not _is_staging_runtime():
         return bundled
     target = DATA_DIR / name
     if bundled.is_file() and not target.exists():
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(bundled.read_bytes())
     return target
 
@@ -3604,7 +3612,19 @@ def _stream_cli_agent_turn(member, text, prepared=None):
 # makes that impossible to get silently wrong.
 SERVICE_HOME = Path(pwd.getpwuid(os.getuid()).pw_dir)
 SERVICE_USER = pwd.getpwuid(os.getuid()).pw_name
-EL_KEY_PATH = SERVICE_HOME / ".jarvis-secrets" / "elevenlabs.key"
+
+
+def _el_key_path(environ=None):
+    """Where the ElevenLabs key file lives: DATA_DIR in dedicated Azure staging so snapshots persist it,
+    otherwise the existing SERVICE_HOME/.jarvis-secrets/elevenlabs.key location."""
+    return (
+        DATA_DIR / ".jarvis-secrets" / "elevenlabs.key"
+        if _is_staging_runtime(environ)
+        else SERVICE_HOME / ".jarvis-secrets" / "elevenlabs.key"
+    )
+
+
+EL_KEY_PATH = _el_key_path()
 
 VOICE_CONFIG_FILE = _state_path("voice-config.json")
 
@@ -3998,6 +4018,7 @@ def save_el_key(key, store=None):
         os.chmod(EL_KEY_PATH.parent, 0o700)
         EL_KEY_PATH.write_text(key, encoding="utf-8")
         os.chmod(EL_KEY_PATH, 0o600)
+        _EL_KEY_NATIVE["cleared"] = False
     except OSError as e:
         return False, f"could not save the key: {e}"
     return True, detail
@@ -4233,7 +4254,7 @@ def composio_link_url(what):
 
 
 def read_el_key():
-    """The ElevenLabs key, read from disk AT REQUEST TIME. None if absent.
+    """The ElevenLabs key, read from disk or environment AT REQUEST TIME. None if absent.
 
     Deliberately not cached and not read once at startup: the key may be
     added while this server is already running, and caching its absence would
@@ -4246,9 +4267,11 @@ def read_el_key():
         return None
     try:
         key = EL_KEY_PATH.read_text(encoding="utf-8").strip()
+        if key:
+            return key
     except OSError:
-        return None
-    return key or None
+        pass
+    return os.environ.get("ELEVENLABS_API_KEY", "").strip() or None
 
 
 def el_request(path, key, *, data=None, headers=None, method="GET"):
@@ -4357,17 +4380,30 @@ def voice_config_payload():
                 voice_id = chosen["id"]
             voice_name = chosen["name"] or ""
 
-    # With no key, the only scenario that can actually speak is 1. Report that
-    # as the effective one rather than leaving a paid card marked "active"
-    # while it is greyed out — a contradiction on screen, and a promise the
-    # talk button could not keep. The STORED preference is left untouched, so
-    # removing a key and putting it back restores the choice.
+    # Dedicated Azure staging has no local speech engine, so fall back to an available
+    # cloud engine instead of dead Scenario 1. Local/non-staging installs preserve the
+    # original behaviour and never silently switch to paid cloud speech.
+    # The STORED preference is left untouched, so removing/restoring a key preserves it.
+    engine_up = voice_engine_up()
+    engine_installed = voice_installed()
+    staging = _is_staging_runtime()
     effective = stored["scenario"]
     google_key = _google_tts_key()
-    if not key and effective in (2, 3):
-        effective = 1
-    if not google_key and effective == 4:
-        effective = 1
+    if staging:
+        if not key and effective in (2, 3):
+            effective = 4 if google_key else 1
+        if not google_key and effective == 4:
+            effective = 2 if key else 1
+        if effective == 1 and not engine_up and not engine_installed:
+            if key:
+                effective = 2
+            elif google_key:
+                effective = 4
+    else:
+        if not key and effective in (2, 3):
+            effective = 1
+        if not google_key and effective == 4:
+            effective = 1
 
     return {
         "scenario": effective,
@@ -4375,10 +4411,11 @@ def voice_config_payload():
         # service being down, left Control asserting "SCENARIO 1 - ACTIVE - Kokoro answers on
         # this machine" with nothing behind it, and the installer's own promise that "voice
         # shows unavailable" was never kept anywhere on the page.
-        "engine_up": voice_engine_up(),
+        "engine_up": engine_up,
         # down and never-installed look identical from a health probe, and the page was
         # telling a buyer who declined voice to restart a service that does not exist
-        "engine_installed": voice_installed(),
+        "engine_installed": engine_installed,
+        "cloud_hosted": staging,
         "el_key_present": bool(key),
         "el_voice": voice_id if key else "",
         "el_voice_name": voice_name,
@@ -4734,10 +4771,16 @@ def greeting_audio(agent_key, force=False):
     scenario = voice_config_payload()["scenario"]
     note = None
     if scenario > 1:
-        path, engine, el_note = build_greeting(agent_key, text, "google" if scenario == 4 else "elevenlabs", force)
+        primary = "google" if scenario == 4 else "elevenlabs"
+        path, engine, el_note = build_greeting(agent_key, text, primary, force)
         if path:
             return path, engine, text, el_note
         note = el_note
+        if primary == "elevenlabs" and _google_tts_key():
+            path, _, g_note = build_greeting(agent_key, text, "google", force)
+            if path:
+                return path, "google-fallback", text, "; ".join(n for n in (note, g_note) if n) or None
+            note = "; ".join(n for n in (note, g_note) if n)
 
     path, engine, local_note = build_greeting(agent_key, text, "kokoro", force)
     if not path:

@@ -33,6 +33,33 @@ class SnapshotTests(unittest.TestCase):
         self.assertNotIn('TELEGRAM_BOT_TOKEN', env)
         self.assertNotIn('OPENAI_API_KEY', env)
 
+    def test_child_environment_forwards_connection_config_and_isolates_voice_keys_to_dashboard(self):
+        env = child_environment(Path('/tmp/stage/.hermes'), Path('/tmp/stage/dashboard'), {
+            'SCYLAX_KEY_VAULT': 'mpa-staging-kv',
+            'SCYLAX_SECRETS': 'azure-keyvault',
+            'SCYLAX_ADO_AUTH': 'identity',
+            'OBSIDIAN_VAULT_PATH': '/opt/obsidian-vault',
+            'GOOGLE_TTS_API_KEY': 'staging-google-tts-key',
+            'ELEVENLABS_API_KEY': 'staging-el-key',
+            'VAULT_TOKEN': 'do-not-forward',
+            'TELEGRAM_BOT_TOKEN': 'do-not-forward',
+        })
+        self.assertEqual(env['SCYLAX_KEY_VAULT'], 'mpa-staging-kv')
+        self.assertEqual(env['SCYLAX_SECRETS'], 'azure-keyvault')
+        self.assertEqual(env['SCYLAX_ADO_AUTH'], 'identity')
+        self.assertEqual(env['OBSIDIAN_VAULT_PATH'], '/opt/obsidian-vault')
+        self.assertEqual(env['MPA_STAGING_RUNTIME'], '1')
+        self.assertEqual(env['GOOGLE_TTS_API_KEY'], 'staging-google-tts-key')
+        self.assertEqual(env['ELEVENLABS_API_KEY'], 'staging-el-key')
+        self.assertNotIn('VAULT_TOKEN', env)
+        self.assertNotIn('TELEGRAM_BOT_TOKEN', env)
+        gateway = gateway_environment(env)
+        self.assertEqual(gateway['SCYLAX_KEY_VAULT'], 'mpa-staging-kv')
+        self.assertEqual(gateway['OBSIDIAN_VAULT_PATH'], '/opt/obsidian-vault')
+        self.assertNotIn('MPA_STAGING_RUNTIME', gateway)
+        self.assertNotIn('GOOGLE_TTS_API_KEY', gateway)
+        self.assertNotIn('ELEVENLABS_API_KEY', gateway)
+
     def test_snapshot_backs_up_sqlite_and_excludes_process_state(self):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / 'runtime'
