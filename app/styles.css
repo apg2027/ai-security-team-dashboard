@@ -1963,6 +1963,27 @@ button.cd-row:focus-visible {
   .dos-grid.has-portrait { grid-template-columns: minmax(0, 1fr); }
   .dos-portrait { width: min(100%, 168px); aspect-ratio: 1 / 1; height: auto; max-height: 168px; justify-self: start; }}
 
+.view[data-view="agents"] { container: agents-page / inline-size; }
+.orbit-dossier { container: agent-dossier / inline-size; }
+/* Sidebars reduce the usable width without changing the viewport media queries. */
+@container agents-page (max-width: 1280px) {
+  html:not(.wn-panel-closed) .orbit-wrap { flex-direction: column; flex-wrap: wrap; align-items: center; }
+  html:not(.wn-panel-closed) .orbit-stage { flex: none; width: min(100%, 400px); min-width: 0; }
+  html:not(.wn-panel-closed) .orbit-dossier { flex: none; width: 100%; max-width: 100%; }
+  html:not(.wn-panel-closed) .agent-dots,
+  html:not(.wn-panel-closed) .agent-dots:has(> .agent-dot:nth-child(11)),
+  html:not(.wn-panel-closed) .agent-dots:has(> .agent-dot:nth-child(25)) {
+    display: flex; flex-wrap: wrap; justify-content: center; align-self: center;
+    max-width: 100%; gap: 10px;
+  }
+}
+@container agent-dossier (max-width: 600px) {
+  html:not(.wn-panel-closed) .dos-grid.has-portrait { grid-template-columns: minmax(0, 1fr); }
+  html:not(.wn-panel-closed) .dos-portrait { width: min(100%, 168px); aspect-ratio: 1; height: auto; max-height: 168px; }
+  html:not(.wn-panel-closed) .dos-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+  html:not(.wn-panel-closed) .dos-row > span:last-child { text-align: left; }
+}
+
 /* ---- Images ---- */
 .drop {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
