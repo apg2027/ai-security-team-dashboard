@@ -221,6 +221,12 @@ class HomeOrchestrationUiTests(unittest.TestCase):
           const expand = document.querySelector('#home-stage-expand');
           const faces = [...document.querySelectorAll('#home-crew .home-face')];
           const midRect = r(mid);
+          const faceBoxes = faces.map(r);
+          let avatarGap = Infinity;
+          for (let i=0; i<faceBoxes.length; i++) for (let j=i+1; j<faceBoxes.length; j++) {
+            const a=faceBoxes[i], b=faceBoxes[j];
+            avatarGap = Math.min(avatarGap, Math.hypot(a.x+a.width/2-b.x-b.width/2, a.y+a.height/2-b.y-b.height/2) - (a.width+b.width)*.58);
+          }
           const overflowFaces = faces.filter(f => {
             const fr = r(f);
             return fr.left < midRect.left - 2 || fr.right > midRect.right + 2;
@@ -252,6 +258,7 @@ class HomeOrchestrationUiTests(unittest.TestCase):
             dayW: Math.round(r(day).width),
             rightW: Math.round(r(right).width),
             globeW: Math.round(r(globe).width),
+            avatarGap,
             faceCount: faces.length,
             overflowFaces,
             clippedChips,
@@ -271,6 +278,7 @@ class HomeOrchestrationUiTests(unittest.TestCase):
             ("desktop1100-sidebar", 1100, 900, False),
             ("desktop1512", 1512, 860, True),
             ("desktop1440-tall", 1440, 1000, True),
+            ("desktop1296-short", 1296, 700, True),
             ("desktop1400", 1400, 900, True),
             ("laptop1280", 1280, 800, True),
             ("laptop1280-sidebar", 1280, 800, False),
@@ -330,7 +338,8 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                         self.assertLessEqual(m_both["dayW"], 48, m_both)
                         self.assertLessEqual(m_both["rightW"], 48, m_both)
                         self.assertGreater(m_both["midW"], m_open["midW"] + 250, (m_open, m_both))
-                    self.assertGreater(m_both["globeW"], 150, m_both)
+                    self.assertGreaterEqual(m_both["globeW"], min(400, height * .5), m_both)
+                    self.assertGreater(m_both['avatarGap'], 2, m_both)
                     # Every orbiting avatar must fit without scrolling.
                     self.assertTrue(page.evaluate("[...document.querySelectorAll('#home-crew .home-face')].every(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"))
                     self.assertEqual(m_both["overflowFaces"], 0, m_both)
@@ -346,7 +355,10 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                         page.evaluate("document.body.classList.remove('convo-open')")
 
                     if label == 'desktop1512':
+                        page.evaluate("document.querySelectorAll('.no-motion').forEach(el => el.classList.remove('no-motion'))")
                         page.emulate_media(reduced_motion='no-preference')
+                        page.wait_for_function("getComputedStyle(document.querySelector('.col-mid'), '::after').animationDuration === '18s'")
+                        self.assertEqual(page.locator('.col-mid').evaluate("el => getComputedStyle(el, '::after').animationDuration"), '18s')
                         face = page.locator('#home-crew .home-face').first
                         face.hover(force=True)
                         page.wait_for_function("getComputedStyle(document.querySelector('#home-crew .home-face .face-crop')).filter === 'none'")
@@ -360,6 +372,7 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                         self.assertGreaterEqual(box['y'], 0)
                         page.mouse.move(0, 0)
                         page.emulate_media(reduced_motion='reduce')
+                        self.assertEqual(page.locator('.col-mid').evaluate("el => getComputedStyle(el, '::after').animationName"), 'none')
 
                     if label == "laptop1280":
                         # Live conversation must reopen right column so #convo-panel is never crushed
@@ -393,7 +406,7 @@ class HomeOrchestrationUiTests(unittest.TestCase):
         try:
             self.assertEqual(self._measure_immersive(page)['expandPressed'], 'true')
             page.locator('.home-launch').evaluate("el => el.style.minHeight = '1100px'")
-            page.wait_for_timeout(200)
+            page.wait_for_function("[...document.querySelectorAll('#home-crew .home-face')].every(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })")
             self.assertTrue(page.evaluate("[...document.querySelectorAll('#home-crew .home-face')].every(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"))
             page.locator('.home-launch').evaluate("el => el.style.minHeight = ''")
             page.locator('#home-stage-expand').click()
@@ -404,6 +417,20 @@ class HomeOrchestrationUiTests(unittest.TestCase):
             self.assertEqual(errors, [])
         finally:
             context.close()
+
+    def test_fresh_focus_stays_readable_on_short_windows(self):
+        for width, sidebar_closed in ((1296, True), (1296, False), (1100, False)):
+            with self.subTest(width=width, sidebar_closed=sidebar_closed):
+                context, page, errors = self._open_home(width, 700, immersive=True, sidebar_closed=sidebar_closed, initial_sides=None)
+                try:
+                    page.wait_for_function("document.querySelector('.globe-wrap').getBoundingClientRect().width >= 350")
+                    measured = self._measure_immersive(page)
+                    self.assertEqual(measured['expandPressed'], 'true')
+                    self.assertGreater(measured['avatarGap'], 2, measured)
+                    self.assertTrue(page.evaluate("[...document.querySelectorAll('#home-crew .home-face')].every(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"))
+                    self.assertEqual(errors, [])
+                finally:
+                    context.close()
 
     def test_narrow_and_calm_home_unaffected(self):
         for label, width, height, immersive in (
