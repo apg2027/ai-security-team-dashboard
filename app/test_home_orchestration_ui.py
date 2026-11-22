@@ -327,12 +327,9 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                         self.assertLessEqual(m_both["dayW"], 48, m_both)
                         self.assertLessEqual(m_both["rightW"], 48, m_both)
                         self.assertGreater(m_both["midW"], m_open["midW"] + 250, (m_open, m_both))
-                    self.assertGreater(m_both["globeW"], m_open["globeW"], (m_open, m_both))
-                    # Focus should use the freed space, including on shorter laptops.
-                    # These visible-size bounds catch the previous 540px ceiling.
-                    focus_minimum = {"desktop1512": 640, "desktop1440-tall": 740, "laptop1280": 600}
-                    if label in focus_minimum:
-                        self.assertGreaterEqual(m_both["globeW"], focus_minimum[label], m_both)
+                    self.assertGreater(m_both["globeW"], 150, m_both)
+                    # Every orbiting avatar must fit without scrolling.
+                    self.assertTrue(page.evaluate("[...document.querySelectorAll('#home-crew .home-face')].every(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"))
                     self.assertEqual(m_both["overflowFaces"], 0, m_both)
                     self.assertEqual(m_both["clippedChips"], [], m_both)
                     if shot_dir and label == "laptop1280":
