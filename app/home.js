@@ -688,8 +688,38 @@
     homeSides = { left: Boolean(next.left), right: Boolean(next.right) };
     try { localStorage.setItem(HOME_SIDES_KEY, JSON.stringify(homeSides)); } catch (_) {}
     applyHomeSides();
+    if (homeSides.left && homeSides.right) {
+      root.querySelector('.home-grid')?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
+    fitHomeFocus();
   }
   applyHomeSides();
+
+  // Reserve the actual header, statistics and avatar clearance before sizing the orbit.
+  // Observe layout changes as well as window resizing (sidebar, theme and font size).
+  let focusFrame;
+  function fitHomeFocus() {
+    cancelAnimationFrame(focusFrame);
+    focusFrame = requestAnimationFrame(() => {
+      const mid = root.querySelector('.col-mid');
+      const wrap = mid?.querySelector('.globe-wrap');
+      if (!wrap || !mid.getBoundingClientRect().width) return;
+      const style = getComputedStyle(mid);
+      let reserved = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 64;
+      for (const child of mid.children) {
+        if (child === wrap || getComputedStyle(child).display === 'none') continue;
+        const cs = getComputedStyle(child);
+        if (cs.position === 'absolute' || cs.position === 'fixed') continue;
+        reserved += child.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      }
+      const size = Math.max(0, Math.floor(innerHeight - Math.max(0, mid.getBoundingClientRect().top) - reserved));
+      const value = `${size}px`;
+      if (mid.style.getPropertyValue('--focus-orbit-size') !== value) mid.style.setProperty('--focus-orbit-size', value);
+    });
+  }
+  const focusObserver = new ResizeObserver(fitHomeFocus);
+  [root.querySelector('.home-page'), root.querySelector('.col-mid')].filter(Boolean).forEach(el => focusObserver.observe(el));
+  window.addEventListener('resize', fitHomeFocus);
 
   /* Where things sit depends on the layout, so a few elements move (their handlers come along).
      Calm: the stat tiles are the KPI strip above the grid; today at a glance sits under the
