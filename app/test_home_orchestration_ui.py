@@ -357,8 +357,8 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                     if label == 'desktop1512':
                         page.evaluate("document.querySelectorAll('.no-motion').forEach(el => el.classList.remove('no-motion'))")
                         page.emulate_media(reduced_motion='no-preference')
-                        page.wait_for_function("getComputedStyle(document.querySelector('.col-mid'), '::after').animationDuration === '18s'")
-                        self.assertEqual(page.locator('.col-mid').evaluate("el => getComputedStyle(el, '::after').animationDuration"), '18s')
+                        backdrop = page.locator('.home-orbit-backdrop')
+                        page.wait_for_function("document.getAnimations().filter(a => a.animationName?.startsWith('home-orbit-light-') && a.playState === 'running').length === 2")
                         face = page.locator('#home-crew .home-face').first
                         face.hover(force=True)
                         page.wait_for_function("getComputedStyle(document.querySelector('#home-crew .home-face .face-crop')).filter === 'none'")
@@ -372,7 +372,7 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                         self.assertGreaterEqual(box['y'], 0)
                         page.mouse.move(0, 0)
                         page.emulate_media(reduced_motion='reduce')
-                        self.assertEqual(page.locator('.col-mid').evaluate("el => getComputedStyle(el, '::after').animationName"), 'none')
+                        self.assertTrue(backdrop.evaluate("el => ['::before', '::after'].every(layer => getComputedStyle(el, layer).animationName === 'none')"))
 
                     if label == "laptop1280":
                         # Live conversation must reopen right column so #convo-panel is never crushed
