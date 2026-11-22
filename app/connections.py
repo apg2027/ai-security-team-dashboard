@@ -367,17 +367,22 @@ def save_settings(data):
     except OSError:
         pass
 
-def calendar_selection():
-    row=load().get('googlecalendar',{})
-    return {'account':row.get('account',''), 'revision':int(row.get('calendar_revision') or 0),
-            'account_key':'|'.join(a['account'] for a in linked_accounts('googlecalendar')),
+def calendar_selection(provider=None):
+    from comms_sources import calendar_provider
+    settings=load();provider=provider or calendar_provider(settings)
+    if provider not in ('googlecalendar','zoho_calendar'):raise ConnectionError('Choose a supported calendar provider.')
+    row=settings.get(provider,{})
+    return {'provider':provider,'account':row.get('account',''), 'revision':int(row.get('calendar_revision') or 0),
+            'account_key':'|'.join(a['account'] for a in linked_accounts(provider,settings)),
             'calendars':row.get('calendars') or [{'id':'primary','name':'Primary'}]}
 
-def discover_calendars():
-    settings=load();account=selected('googlecalendar',settings,accounts(True))
+def discover_calendars(provider=None):
+    selection=calendar_selection(provider);provider=selection['provider']
+    settings=load();account=selected(provider,settings,accounts(True))
     if not account or account['status']!='ACTIVE':raise ConnectionError('Choose an active calendar account first.')
-    response=run(['execute','--account',account['id'],'GOOGLECALENDAR_LIST_CALENDARS',
-                  '-d',json.dumps({'max_results':250,'show_hidden':False,'show_deleted':False})],timeout=90)
+    slug='ZOHO_CALENDAR_LIST_CALENDARS' if provider=='zoho_calendar' else 'GOOGLECALENDAR_LIST_CALENDARS'
+    args={'category':'own','show_hidden_calendars':False} if provider=='zoho_calendar' else {'max_results':250,'show_hidden':False,'show_deleted':False}
+    response=run(['execute','--account',account['id'],slug,'-d',json.dumps(args)],timeout=90)
     if not isinstance(response,dict) or not response.get('successful'):
         raise ConnectionError('Calendar discovery is unavailable. Check the selected account.')
     result=response.get('data') or {}
@@ -385,33 +390,34 @@ def discover_calendars():
     rows=[]
     for item in result.get('calendars') or []:
         if not isinstance(item,dict) or item.get('deleted'):continue
-        cid=item.get('id');name=item.get('summaryOverride') or item.get('summary') or cid
+        cid=item.get('uid') if provider=='zoho_calendar' else item.get('id')
+        name=item.get('name') or item.get('summaryOverride') or item.get('summary') or cid
         if isinstance(cid,str) and 0<len(cid)<=256 and isinstance(name,str):
-            rows.append({'id':cid,'name':name[:120], 'primary':bool(item.get('primary')),
-                         'timezone':item.get('timeZone') if isinstance(item.get('timeZone'),str) else ''})
+            rows.append({'id':cid,'name':name[:120], 'primary':bool(item.get('primary') or item.get('isdefault')),
+                         'timezone':str(item.get('timezone') or item.get('timeZone') or '')[:80]})
     return {'calendars':rows,'partial':bool(result.get('next_page_token')),
-            'selection':calendar_selection()}
+            'selection':selection}
 
 def save_calendars(body):
     requested=body.get('ids')
     if not isinstance(requested,list) or not 1<=len(requested)<=5 or any(not isinstance(x,str) for x in requested):
         raise ConnectionError('Choose between one and five calendars.')
-    available=discover_calendars()
+    available=discover_calendars(body.get('provider'))
     if available['partial']:raise ConnectionError('Calendar discovery is incomplete. Try again later.')
     by_id={row['id']:row for row in available['calendars']}
     if any(cid not in by_id for cid in requested):raise ConnectionError('One selected calendar is no longer accessible.')
     with LOCK:
-        data=load();row=dict(data.get('googlecalendar') or {})
+        data=load();provider=available['selection']['provider'];row=dict(data.get(provider) or {})
         account=available['selection']['account']
         if row.get('account')!=account:raise ConnectionError('Calendar account changed. Refresh the connection first.')
         chosen=[{'id':cid,'name':by_id[cid]['name'],'timezone':by_id[cid]['timezone']}
                 for cid in dict.fromkeys(requested)]
         if row.get('calendars')!=chosen:
             row['calendars']=chosen;row['calendar_revision']=int(row.get('calendar_revision') or 0)+1
-            data['googlecalendar']=row;save_settings(data)
+            data[provider]=row;save_settings(data)
     import server
     server.start_comms_refresh(force=True)
-    return calendar_selection()
+    return calendar_selection(provider)
 
 GITHUB_REPO=re.compile(r'^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$')
 MAX_HOME_REPOS=8
@@ -521,10 +527,14 @@ def configure(body):
                 account=body.get('account','')
                 if not isinstance(account,str) or not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
                 row['account']=account
+                if provider in ('zoho_mail','zoho_calendar') and 'region' in body:
+                    from comms_sources import REGIONS
+                    if not isinstance(body['region'],str) or body['region'] not in REGIONS:raise ConnectionError('Choose a supported Zoho data centre.')
+                    row['region']=body['region']
                 if row.get('extra_accounts'):  # an account cannot be both main and extra
                     row['extra_accounts']=[e for e in row['extra_accounts'] if e.get('account')!=account]
                     if not row['extra_accounts']:row.pop('extra_accounts')
-                if provider=='googlecalendar' and account!=old.get('account'):
+                if provider in ('googlecalendar','zoho_calendar') and account!=old.get('account'):
                     row.pop('calendars',None)
                     row['calendar_revision']=int(old.get('calendar_revision') or 0)+1
         elif action in ('pause','resume'):row['paused']=action=='pause'
@@ -543,7 +553,7 @@ def configure(body):
             else:write_with_backup(CONFIG,previous.decode())
             raise
         context.audit('operator','connection.'+action,{'provider':provider,'agents':row.get('agents',[])})
-    if provider in ('googlecalendar', 'gmail'):
+    if provider in ('googlecalendar','zoho_calendar','gmail'):
         import server
         server.start_comms_refresh(force=True)
     elif provider == 'github':
@@ -774,7 +784,7 @@ def handle(req,method,path):
                 import connection_actions
                 req._send(200,{'actions':connection_actions.list_actions()});return
             if path=='/api/connections/calendars':
-                req._send(200,discover_calendars());return
+                req._send(200,discover_calendars((req._query().get('provider') or [None])[0]));return
             if path=='/api/connections/github/repos':
                 req._send(200,github_repos());return
             if path!='/api/connections':raise ConnectionError('Unknown connection route.')

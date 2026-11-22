@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Poll Gmail + Google Calendar through Composio and cache the counts for the dashboard.
+"""Poll configured calendar sources and Gmail through Composio for the dashboard.
 
 WHY A POLLER AND A CACHE, not a call from /api/state:
   - the dashboard refreshes every 3 seconds; calling Composio per request would be slow,
@@ -12,6 +12,8 @@ WHY A POLLER AND A CACHE, not a call from /api/state:
 READ-ONLY BY DESIGN. Only these tools are ever called:
     GMAIL_FETCH_EMAILS            (verbose:false, so message BODIES are never fetched)
     GOOGLECALENDAR_EVENTS_LIST    (primary calendar only)
+    ZOHO_CALENDAR_LIST_CALENDARS  (resolve the selected primary calendar)
+    ZOHO_CALENDAR_LIST_EVENTS     (seven-day window, recurring instances)
 Nothing here can send, label, delete or create. Do not add a write tool to this file.
 
 Usage:  comms-poll.py [--force]      (--force refreshes both sources immediately)
@@ -35,9 +37,11 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE.parent/'app'))
+from comms_sources import calendar_provider as configured_calendar_provider
 DATA_DIR = Path(os.environ["JMC_DATA_DIR"]) if os.environ.get("JMC_DATA_DIR") else HERE.parent / "app" / "data"
 # The packaged app's bundle is sealed, so its state goes to the data folder, never beside this script.
-STATE_DIR = DATA_DIR / "personal" if os.environ.get("MPA_RUNTIME") == "packaged" else HERE
+STATE_DIR = DATA_DIR / "personal" if os.environ.get("MPA_RUNTIME") == "packaged" or os.environ.get('MPA_STAGING_RUNTIME')=='1' else HERE
 STATE_DIR.mkdir(parents=True, exist_ok=True)
 CACHE = STATE_DIR / "comms-cache.json"
 REFRESH = STATE_DIR / "comms-refresh.json"
@@ -310,7 +314,7 @@ def accounts_key(linked):
 def calendar_selection():
     try:
         settings = json.loads(CONNECTIONS.read_text())
-        row = settings.get("googlecalendar") if isinstance(settings, dict) else None
+        row = settings.get(configured_calendar_provider(settings)) if isinstance(settings, dict) else None
         if not isinstance(row, dict):
             row = {}
         calendars = row.get("calendars") or [{"id": "primary", "name": "Primary"}]
@@ -424,14 +428,46 @@ def poll_mail(account=""):
             "partial": partial, "query": MAIL_QUERY, "items": items}
 
 
-def poll_calendar(account="", selection=None, previous=None):
+def zoho_event(raw, display_timezone):
+    """Translate Zoho's basic timestamps into the existing validated event format."""
+    if not isinstance(raw,dict) or raw.get('isdeleted'):return None
+    dates=raw.get('dateandtime') or {}
+    if not isinstance(dates,dict):return None
+    try:
+        zone=ZoneInfo(dates.get('timezone') or display_timezone)
+        def stamp(key):
+            value=dates.get(key) or raw.get(key)
+            if raw.get('isallday'):
+                return {'date':datetime.strptime(value,'%Y%m%d').date().isoformat()}
+            parsed=datetime.fromisoformat(value.replace('Z','+00:00'))
+            if parsed.tzinfo is None:parsed=parsed.replace(tzinfo=zone)
+            return {'dateTime':parsed.isoformat()}
+        start,end=stamp('start'),stamp('end')
+        if raw.get('isallday') and end['date']==start['date']:
+            end={'date':(datetime.strptime(start['date'],'%Y-%m-%d')+timedelta(days=1)).date().isoformat()}
+    except (ValueError,TypeError,AttributeError,ZoneInfoNotFoundError):return None
+    return {'id':str(raw.get('uid') or '')+':'+str(dates.get('start') or raw.get('start') or ''),
+            'summary':raw.get('title'),'start':start,'end':end,
+            'location':raw.get('location'),'description':raw.get('description'),
+            'htmlLink':raw.get('weburl')}
+
+
+def poll_calendar(account="", selection=None, previous=None, provider='googlecalendar'):
     """Read at most five calendars and two pages each, retaining failed calendars."""
     selection = selection or [{"id": "primary", "name": "Primary"}]
     previous = previous if isinstance(previous, dict) else {}
+    discovery_calls=0
+    if provider=='zoho_calendar' and any(c.get('id')=='primary' for c in selection):
+        data,error=run_tool('ZOHO_CALENDAR_LIST_CALENDARS',{'category':'own','show_hidden_calendars':False},account)
+        discovery_calls=1
+        if error:return {'connected':False,'error':error,'calls_made':1}
+        primary=next((c for c in (data or {}).get('calendars',[]) if isinstance(c,dict) and c.get('isdefault') and c.get('uid')),None)
+        if not primary:return {'connected':False,'error':'No primary Zoho calendar is available.','calls_made':1}
+        selection=[{'id':primary['uid'],'name':primary.get('name') or 'Primary','timezone':primary.get('timezone')} if c.get('id')=='primary' else c for c in selection]
     old_sources = previous.get("calendar_sources") or {}
-    sources, errors, partial, calls_made, successes = {}, [], False, 0, 0
+    sources, errors, partial, calls_made, successes = {}, [], False, discovery_calls, 0
     primary_zone = next((c.get("timezone") for c in selection if c.get("id") == "primary"), None)
-    primary_zone = primary_zone or previous.get("timezone")
+    primary_zone = primary_zone or next((c.get('timezone') for c in selection if c.get('timezone')),None) or previous.get("timezone")
     try:
         display_zone = ZoneInfo(primary_zone) if primary_zone else datetime.now().astimezone().tzinfo
     except (ZoneInfoNotFoundError, ValueError, TypeError):
@@ -447,7 +483,14 @@ def poll_calendar(account="", selection=None, previous=None):
             if token:
                 args["pageToken"] = token
             calls_made += 1
-            data, error = run_tool("GOOGLECALENDAR_EVENTS_LIST", args, account)
+            if provider=='zoho_calendar':
+                args={'calendar_id':cid,'range':{'start':now.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%SZ'),
+                      'end':end.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%SZ')},'timezone':str(display_zone),'by_instance':True}
+                data,error=run_tool('ZOHO_CALENDAR_LIST_EVENTS',args,account)
+                if not error and isinstance(data,dict):
+                    data={'items':[e for row in data.get('events',[]) if (e:=zoho_event(row,str(display_zone)))], 'timeZone':str(display_zone)}
+            else:
+                data, error = run_tool("GOOGLECALENDAR_EVENTS_LIST", args, account)
             if error:
                 break
             if not isinstance(data, dict):
@@ -534,16 +577,16 @@ def poll_all_mail(linked, previous=None):
             "error": "; ".join(errors) if errors else None}
 
 
-def poll_all_calendars(linked, selection, previous=None):
+def poll_all_calendars(linked, selection, previous=None, provider='googlecalendar'):
     """One combined agenda. Extra accounts read their primary calendar; a failed one keeps its last reading."""
     if len(linked) == 1:
-        return poll_calendar(linked[0]["account"], selection, previous)
+        return poll_calendar(linked[0]["account"], selection, previous,provider=provider)
     saved = (previous or {}).get("by_account") or {}
     by_account, sources, events, errors, calls, partial, succeeded = {}, {}, [], [], 0, False, None
     for index, item in enumerate(linked):
         label = item["label"]
         old = saved.get(label) if isinstance(saved.get(label), dict) else {}
-        result = poll_calendar(item["account"], selection if index == 0 else None, old)
+        result = poll_calendar(item["account"], selection if index == 0 else None, old,provider=provider)
         calls += result.get("calls_made", 0)
         if result.get("connected"):
             succeeded = succeeded or result
@@ -642,18 +685,21 @@ def main():
                               "pid": os.getpid(), "started_at": started_at,
                               "sources": {"mail": mail["refresh_state"],
                                           "calendar": "pending" if poll_calendar_now else "current"}})
-    if poll_calendar_now and service_off("googlecalendar"):
+    try:calendar_provider=configured_calendar_provider(json.loads(CONNECTIONS.read_text()))
+    except (OSError,ValueError):calendar_provider='googlecalendar'
+    if poll_calendar_now and service_off(calendar_provider):
         cal = off_reading()
     elif poll_calendar_now:
-        calendar_accounts = linked_accounts("googlecalendar")
+        calendar_accounts = linked_accounts(calendar_provider)
         selection, revision = calendar_selection()
-        cal_result = poll_all_calendars(calendar_accounts, selection, cal)
+        cal_result = poll_all_calendars(calendar_accounts, selection, cal,provider=calendar_provider)
         _, current_revision = calendar_selection()
         if current_revision != revision:
             cal_result = {"connected": False, "error": "calendar selection changed during refresh"}
         attempted_at = datetime.now(timezone.utc).isoformat()
         cal = merge_source(cal, cal_result, attempted_at, accounts_key(calendar_accounts),
                            selection_revision=current_revision)
+        cal['provider']=calendar_provider
         cal_calls = cal_result.get("calls_made", 0)
     out = {
         "schema_version": 2,

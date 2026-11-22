@@ -25,6 +25,15 @@ window.ScylaxLinks = (() => {
   };
   const MODES = ['auto', 'app', 'browser'];
   const api = {SERVICES, FALLBACK_MS: 2500};
+  api.homeUrl = (kind, capability = {}) => {
+    const fallback = kind === 'mail' ? 'https://mail.google.com/mail/u/0/#inbox' : SERVICES.calendar.web;
+    try {
+      const url = new URL(capability.web_url || fallback);
+      const host = kind === 'mail' ? /^(?:mail\.google\.com|mail\.zoho\.(?:com|eu|in|com\.au|com\.cn|jp|ca|sa|ae|uk|sg))$/
+        : /^(?:calendar\.google\.com|calendar\.zoho\.(?:com|eu|in|com\.au|com\.cn|jp|ca|sa|ae|uk|sg))$/;
+      return url.protocol === 'https:' && !url.username && !url.password && host.test(url.hostname) ? url.href : fallback;
+    } catch (_) { return fallback; }
+  };
 
   api.platform = () => {
     const ua = navigator.userAgent || '';
