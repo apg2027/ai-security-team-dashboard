@@ -479,6 +479,8 @@ def sync_profiles(data,profiles):
                 # never dashboard credentials, through the server's explicit env.
                 mcp['scylax-connections']['env']={'JMC_DATA_DIR':str(context.DATA_DIR),
                                                   'HERMES_HOME':str(context._home('default'))}
+                import native_broker
+                mcp['scylax-connections']['env'].update(native_broker.environment(profile,context.DATA_DIR))
         else:mcp.pop('scylax-connections',None)
         config['mcp_servers']=mcp
         import shlex

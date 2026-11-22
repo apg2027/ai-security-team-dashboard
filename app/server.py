@@ -7915,6 +7915,9 @@ def main():
             gateway_watchdog_stop.set()
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, stop_source_dashboard)
+    if os.environ.get('MPA_STAGING_RUNTIME')=='1':
+        import native_broker
+        native_broker.start(DATA_DIR)
     server = DashboardHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     if os.environ.get("JMC_PREVIEW") != "1":

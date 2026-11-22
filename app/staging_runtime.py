@@ -17,8 +17,8 @@ MODEL_ENV_KEYS = {
     'VERTEX_PROJECT_ID', 'VERTEX_CREDENTIALS_PATH',
 }
 CONNECTION_ENV_KEYS = {
-    'SCYLAX_SECRETS', 'SCYLAX_KEY_VAULT',
-    'SCYLAX_ADO_AUTH', 'SCYLAX_ADO_TENANT',
+    'SCYLAX_SECRETS', 'SCYLAX_KEY_VAULT', 'SCYLAX_KEY_VAULT_CLIENT_ID',
+    'SCYLAX_ADO_AUTH', 'SCYLAX_ADO_TENANT', 'SCYLAX_ADO_CLIENT_ID',
     'SCYLAX_MSSEC_AUTH', 'SCYLAX_AWS_AUTH', 'SCYLAX_GCP_AUTH',
     'OBSIDIAN_VAULT_PATH', 'OBSIDIAN_VAULT_NAME',
 }
@@ -84,6 +84,8 @@ def restore_connection_environment(home, dashboard_home):
             continue
         server['env'] = {**(server.get('env') or {}), 'JMC_DATA_DIR': str(dashboard_home),
                          'HERMES_HOME': str(home)}
+        import native_broker
+        server['env'].update(native_broker.environment(profile,dashboard_home))
         path.write_text(yaml.safe_dump(config, sort_keys=False))
 
 

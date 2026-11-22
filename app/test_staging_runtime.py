@@ -23,8 +23,11 @@ class SnapshotTests(unittest.TestCase):
             for profile in ('default','dev'):
                 folder=home if profile=='default' else home/'profiles'/profile
                 config=yaml.safe_load((folder/'config.yaml').read_text())
-                self.assertEqual(config['mcp_servers']['scylax-connections']['env'],
-                                 {'HERMES_HOME':str(home),'JMC_DATA_DIR':str(dashboard)})
+                env=config['mcp_servers']['scylax-connections']['env']
+                self.assertEqual(env['HERMES_HOME'],str(home))
+                self.assertEqual(env['JMC_DATA_DIR'],str(dashboard))
+                self.assertTrue(env['SCYLAX_NATIVE_KEY'])
+                self.assertNotIn('IDENTITY_HEADER',env)
                 self.assertEqual(config['model'],{'default':'unchanged'})
                 self.assertEqual(config['mcp_servers']['other'],{'command':'original','env':{'UNCHANGED':'yes'}})
 
@@ -74,6 +77,8 @@ class SnapshotTests(unittest.TestCase):
     def test_child_environment_forwards_connection_config_and_isolates_voice_keys_to_dashboard(self):
         env = child_environment(Path('/tmp/stage/.hermes'), Path('/tmp/stage/dashboard'), {
             'SCYLAX_KEY_VAULT': 'mpa-staging-kv',
+            'SCYLAX_KEY_VAULT_CLIENT_ID': 'vault-only-identity',
+            'SCYLAX_ADO_CLIENT_ID': 'devops-only-identity',
             'SCYLAX_SECRETS': 'azure-keyvault',
             'SCYLAX_ADO_AUTH': 'identity',
             'OBSIDIAN_VAULT_PATH': '/opt/obsidian-vault',
@@ -83,6 +88,8 @@ class SnapshotTests(unittest.TestCase):
             'TELEGRAM_BOT_TOKEN': 'do-not-forward',
         })
         self.assertEqual(env['SCYLAX_KEY_VAULT'], 'mpa-staging-kv')
+        self.assertEqual(env['SCYLAX_KEY_VAULT_CLIENT_ID'], 'vault-only-identity')
+        self.assertEqual(env['SCYLAX_ADO_CLIENT_ID'], 'devops-only-identity')
         self.assertEqual(env['SCYLAX_SECRETS'], 'azure-keyvault')
         self.assertEqual(env['SCYLAX_ADO_AUTH'], 'identity')
         self.assertEqual(env['OBSIDIAN_VAULT_PATH'], '/opt/obsidian-vault')
