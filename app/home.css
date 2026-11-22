@@ -1037,24 +1037,53 @@ html.immersive [data-view="home"] .home-face:is(:hover, :focus-visible) .nm { vi
    and allow collapsing the Today / Act side columns to compact edge rails on desktop. */
 .home-side-toggle, .home-side-rail, .home-stage-expand { display: none; }
 
-/* A restrained, theme-coloured cloud behind the orchestration, never over its controls. */
-html.immersive [data-view="home"] .col-mid::after {
-  content: ""; position: absolute; inset: 8% 3% 14%; z-index: -1; pointer-events: none;
-  border-radius: inherit; filter: blur(28px); opacity: .38;
-  background:
-    radial-gradient(ellipse at 32% 42%, color-mix(in srgb, var(--hud) 24%, transparent), transparent 62%),
-    radial-gradient(ellipse at 68% 58%, color-mix(in srgb, var(--hud-amber) 18%, transparent), transparent 60%),
-    radial-gradient(ellipse at 52% 34%, color-mix(in srgb, var(--foreground) 7%, transparent), transparent 65%);
-  animation: home-cloud-breathe 18s ease-in-out infinite alternate;
+/* Two layers of light drift across the stage at different speeds. The clip keeps
+   them inside the card without clipping the avatar tooltips. */
+.home-orbit-backdrop { display: none; }
+html.immersive [data-view="home"] .home-orbit-backdrop {
+  display: block; position: absolute; inset: 0; z-index: -1;
+  overflow: hidden; border-radius: inherit; pointer-events: none;
+  --orbit-cool: color-mix(in srgb, #789dd2 72%, var(--hud));
+  --orbit-warm: color-mix(in srgb, var(--hud-amber) 65%, var(--foreground));
 }
-@keyframes home-cloud-breathe {
-  from { opacity: .3; transform: scale(.97) translate(-1%, 1%); }
-  to { opacity: .55; transform: scale(1.04) translate(1%, -1%); }
+html[data-resolved-mode="light"] .home-orbit-backdrop { opacity: .6; }
+.home-orbit-backdrop::before, .home-orbit-backdrop::after {
+  content: ""; position: absolute; inset: 0;
+}
+.home-orbit-backdrop::before {
+  background:
+    radial-gradient(55% 34% at 26% 38%, color-mix(in srgb, var(--orbit-cool) 37%, transparent), transparent 76%),
+    radial-gradient(46% 27% at 73% 64%, color-mix(in srgb, var(--orbit-warm) 29%, transparent), transparent 80%),
+    radial-gradient(40% 38% at 76% 31%, color-mix(in srgb, var(--orbit-cool) 17%, transparent), transparent 75%);
+  opacity: .68;
+  animation: home-orbit-light-drift 22s ease-in-out infinite alternate;
+}
+.home-orbit-backdrop::after {
+  background:
+    radial-gradient(ellipse 38% 11% at 26% 60%, color-mix(in srgb, var(--orbit-cool) 25%, transparent), transparent 80%),
+    radial-gradient(ellipse 37% 13% at 69% 39%, color-mix(in srgb, var(--orbit-warm) 22%, transparent), transparent 78%),
+    radial-gradient(circle at 19% 34%, var(--orbit-cool) 1px, transparent 2px),
+    radial-gradient(circle at 28% 67%, var(--orbit-cool) 1px, transparent 2px),
+    radial-gradient(circle at 76% 29%, var(--orbit-warm) 1px, transparent 2px),
+    radial-gradient(circle at 82% 55%, var(--orbit-cool) 1px, transparent 2px),
+    radial-gradient(circle at 71% 75%, var(--orbit-warm) 1px, transparent 2px);
+  transform: rotate(-12deg);
+  opacity: .45;
+  animation: home-orbit-light-sweep 31s ease-in-out infinite alternate;
+}
+@keyframes home-orbit-light-drift {
+  from { opacity: .54; transform: translate(-6%, 4%) rotate(-7deg); }
+  to { opacity: .84; transform: translate(7%, -4%) rotate(5deg); }
+}
+@keyframes home-orbit-light-sweep {
+  from { opacity: .3; transform: translate(5%, -6%) rotate(-17deg); }
+  to { opacity: .62; transform: translate(-7%, 6%) rotate(-7deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.immersive [data-view="home"] .col-mid::after { animation: none; }
+  .home-orbit-backdrop::before, .home-orbit-backdrop::after { animation: none; }
 }
-html.m-no-transitions [data-view="home"] .col-mid::after { animation: none; }
+html:is(.m-off, .m-no-globe, .m-no-transitions) .home-orbit-backdrop::before,
+html:is(.m-off, .m-no-globe, .m-no-transitions) .home-orbit-backdrop::after { animation: none; }
 
 @media (min-width: 901px) {
   /* Focus trades the large greeting for the stage; Show sides restores the full overview. */
