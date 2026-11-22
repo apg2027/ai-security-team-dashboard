@@ -704,6 +704,13 @@
       const mid = root.querySelector('.col-mid');
       const wrap = mid?.querySelector('.globe-wrap');
       if (!wrap || !mid.getBoundingClientRect().width) return;
+      // A tall header (especially in the desktop sidebar layout) can place the
+      // initial Focus panel below the viewport. Bring it into view before fitting.
+      if (homeSides.left && homeSides.right &&
+          document.documentElement.classList.contains('immersive') &&
+          innerWidth > 900 && mid.getBoundingClientRect().top > innerHeight / 2) {
+        mid.scrollIntoView({ block: 'start', behavior: 'instant' });
+      }
       const style = getComputedStyle(mid);
       let reserved = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + 64;
       for (const child of mid.children) {

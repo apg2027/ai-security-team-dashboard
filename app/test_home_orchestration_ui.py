@@ -392,6 +392,10 @@ class HomeOrchestrationUiTests(unittest.TestCase):
         context, page, errors = self._open_home(1440, 1000, immersive=True, initial_sides=None)
         try:
             self.assertEqual(self._measure_immersive(page)['expandPressed'], 'true')
+            page.locator('.home-launch').evaluate("el => el.style.minHeight = '1100px'")
+            page.wait_for_timeout(200)
+            self.assertTrue(page.evaluate("[...document.querySelectorAll('#home-crew .home-face')].every(el => { const r=el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"))
+            page.locator('.home-launch').evaluate("el => el.style.minHeight = ''")
             page.locator('#home-stage-expand').click()
             self.assertEqual(self._measure_immersive(page)['expandPressed'], 'false')
             page.reload(wait_until='load')
