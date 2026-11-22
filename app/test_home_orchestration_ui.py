@@ -267,6 +267,7 @@ class HomeOrchestrationUiTests(unittest.TestCase):
             ("breakpoint901", 901, 900, True),
             ("desktop1100-sidebar", 1100, 900, False),
             ("desktop1512", 1512, 860, True),
+            ("desktop1440-tall", 1440, 1000, True),
             ("desktop1400", 1400, 900, True),
             ("laptop1280", 1280, 800, True),
             ("laptop1280-sidebar", 1280, 800, False),
@@ -327,6 +328,11 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                         self.assertLessEqual(m_both["rightW"], 48, m_both)
                         self.assertGreater(m_both["midW"], m_open["midW"] + 250, (m_open, m_both))
                     self.assertGreater(m_both["globeW"], m_open["globeW"], (m_open, m_both))
+                    # Focus should use the freed space, including on shorter laptops.
+                    # These visible-size bounds catch the previous 540px ceiling.
+                    focus_minimum = {"desktop1512": 640, "desktop1440-tall": 740, "laptop1280": 600}
+                    if label in focus_minimum:
+                        self.assertGreaterEqual(m_both["globeW"], focus_minimum[label], m_both)
                     self.assertEqual(m_both["overflowFaces"], 0, m_both)
                     self.assertEqual(m_both["clippedChips"], [], m_both)
                     if shot_dir and label == "laptop1280":
