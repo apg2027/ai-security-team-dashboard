@@ -384,7 +384,8 @@ def discover_calendars(provider=None):
     if provider=='outlook':
         from microsoft_comms import mailbox
         target=mailbox(settings.get('outlook',{}).get('mailbox'))
-        return {'calendars':[{'id':'primary','name':target+' calendar','primary':True,'timezone':'Europe/London'}], 'partial':False}
+        return {'calendars':[{'id':'primary','name':target+' calendar','primary':True,'timezone':'Europe/London'}],
+                'partial':False,'selection':selection}
     slug='ZOHO_CALENDAR_LIST_CALENDARS' if provider=='zoho_calendar' else 'GOOGLECALENDAR_LIST_CALENDARS'
     args={'category':'own','show_hidden_calendars':False} if provider=='zoho_calendar' else {'max_results':250,'show_hidden':False,'show_deleted':False}
     response=run(['execute','--account',account['id'],slug,'-d',json.dumps(args)],timeout=90)

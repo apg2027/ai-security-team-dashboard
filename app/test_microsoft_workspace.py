@@ -66,5 +66,16 @@ class MicrosoftWorkspaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             scoped_arguments({'mailbox':MAILBOX},{'next_link':'https://graph.microsoft.com/v1.0/me/messages'},schema)
 
+    def test_shared_calendar_selection_saves_in_the_microsoft_account(self):
+        import connections
+        with tempfile.TemporaryDirectory() as folder:
+            config=Path(folder)/'connections.json'
+            config.write_text(json.dumps({'outlook':{'account':'work','mailbox':MAILBOX}}))
+            with patch.object(connections,'CONFIG',config), patch.object(connections,'accounts',return_value={'outlook':[{'id':'work','status':'ACTIVE'}]}), patch('server.start_comms_refresh'):
+                result=connections.save_calendars({'provider':'outlook','ids':['primary']})
+        self.assertEqual(result['provider'],'outlook')
+        self.assertEqual(result['account'],'work')
+        self.assertEqual(result['calendars'][0]['timezone'],'Europe/London')
+
 if __name__ == '__main__':
     unittest.main()
