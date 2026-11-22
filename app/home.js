@@ -284,7 +284,7 @@
     const mainMail = (mail.accounts || []).length > 1 ? mail.accounts[0] : null;
     badge('home-launch-mail', mail.connected ? (mainMail ? mainMail.count : mail.count) : null, mainMail ? `${mainMail.label} unread` : 'unread');
     const inboxLink = root.querySelector('[data-launch="gmail"]');
-    if (inboxLink && window.ScylaxLinks?.homeUrl) inboxLink.href = window.ScylaxLinks.homeUrl('mail', mail);
+    if (inboxLink?.tagName === 'A' && window.ScylaxLinks?.homeUrl) inboxLink.href = window.ScylaxLinks.homeUrl('mail', mail);
     badge('home-launch-kanban', loaded && !workError ? active.length : null, 'open');
 
     const rank = {urgent:0,high:1,normal:2,medium:2,low:3};
