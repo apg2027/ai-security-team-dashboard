@@ -179,6 +179,10 @@ def _launch(org, npx):
         args = ['-a', 'pat']
     elif in_azure():
         env.update({k: os.environ[k] for k in IDENTITY_VARS if os.environ.get(k)})
+        # Select the DevOps identity only in this child; Vertex keeps the process-wide identity.
+        client = (os.environ.get('SCYLAX_ADO_CLIENT_ID') or '').strip()
+        if client:
+            env['AZURE_CLIENT_ID'] = client
         env['AZURE_TOKEN_CREDENTIALS'] = 'prod'  # managed or workload identity only, never a developer sign-in
         args = ['-a', 'env']
     else:

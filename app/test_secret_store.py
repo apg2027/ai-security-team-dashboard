@@ -86,6 +86,16 @@ class KeyVaultTest(unittest.TestCase):
         vault_calls = [c for c in self.calls if c[0].startswith('https://scylax-kv.vault.azure.net')]
         self.assertTrue(all('api-version=7.4' in u and h.get('Authorization') == 'Bearer tok' for u, h in vault_calls))
 
+    def test_vault_identity_override_does_not_change_other_resource_identity(self):
+        from urllib.parse import parse_qs, urlsplit
+        routes={'http://localhost:42356/msi/token':(200,{'access_token':'tok','expires_on':'9999999999'})}
+        with mock.patch.dict(os.environ,{'AZURE_CLIENT_ID':'vertex-identity','SCYLAX_KEY_VAULT_CLIENT_ID':'connector-identity'}), self.serve(routes):
+            s._managed_identity_token()
+            s._managed_identity_token('https://graph.microsoft.com')
+            self.assertEqual(os.environ['AZURE_CLIENT_ID'],'vertex-identity')
+        clients=[parse_qs(urlsplit(url).query).get('client_id') for url,_ in self.calls]
+        self.assertEqual(clients,[['connector-identity'],['vertex-identity']])
+
     def test_missing_and_forbidden(self):
         routes = {'http://localhost:42356/msi/token': (200, {'access_token': 'tok', 'expires_on': '9999999999'}),
                   'https://scylax-kv.vault.azure.net/secrets/scylax-azure-devops--org/versions': (404, None),

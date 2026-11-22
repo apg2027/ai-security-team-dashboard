@@ -189,7 +189,9 @@ def managed_identity_token(resource):
 
 def _managed_identity_token(resource=KEY_VAULT_SCOPE):
     endpoint, header = os.environ.get('IDENTITY_ENDPOINT'), os.environ.get('IDENTITY_HEADER')
-    client = os.environ.get('AZURE_CLIENT_ID')  # a user-assigned identity, when the app has several
+    # A staging-only vault identity must not replace the shared Vertex identity for other resources.
+    client = ((os.environ.get('SCYLAX_KEY_VAULT_CLIENT_ID') if resource == KEY_VAULT_SCOPE else None)
+              or os.environ.get('AZURE_CLIENT_ID'))
     if endpoint and header:  # Container Apps and App Service
         query = {'resource': resource, 'api-version': '2019-08-01', **({'client_id': client} if client else {})}
         request = urllib.request.Request(endpoint + '?' + urllib.parse.urlencode(query), headers={'X-IDENTITY-HEADER': header})
