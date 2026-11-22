@@ -485,6 +485,23 @@
       $('home-attention-filter').querySelector(`[data-home-filter="${attentionFilter}"]`)?.focus();
       return;
     }
+    if (button.dataset.homeSide) {
+      const side = button.dataset.homeSide;
+      if (side === 'left' || side === 'right') {
+        const next = !homeSides[side];
+        setHomeSides({ ...homeSides, [side]: next });
+        const focusTarget = root.querySelector(
+          `${next ? '.home-side-rail' : '.home-side-toggle'}[data-home-side="${side}"]`
+        );
+        focusTarget?.focus();
+      }
+      return;
+    }
+    if (button.dataset.homeSidesToggle !== undefined) {
+      const bothCollapsed = homeSides.left && homeSides.right;
+      setHomeSides({ left: !bothCollapsed, right: !bothCollapsed });
+      return;
+    }
     if (button.dataset.homeSub) { window.ScylaxSubnav?.pick('home', button.dataset.homeSub); return; }
     if (button.dataset.homeView) return go(button.dataset.homeView);
     if (button.dataset.homeEvent) {
@@ -630,6 +647,49 @@
       card.style.setProperty('--my', `${event.clientY - box.top}px`);
     });
   }, {passive: true});
+
+  // Immersive Home: collapsible Today (left) and Act (right) side panels to give the
+  // central Global Orchestration Layer more room. Persisted per browser.
+  const HOME_SIDES_KEY = 'scylax-home-sides';
+  let homeSides = { left: false, right: false };
+  try {
+    const saved = JSON.parse(localStorage.getItem(HOME_SIDES_KEY) || '{}');
+    if (saved && typeof saved === 'object') {
+      homeSides = { left: Boolean(saved.left), right: Boolean(saved.right) };
+    }
+  } catch (_) { /* Keep in-memory state if storage is unavailable. */ }
+  function applyHomeSides() {
+    const grid = root.querySelector('.home-grid');
+    if (!grid) return;
+    grid.classList.toggle('is-left-collapsed', homeSides.left);
+    grid.classList.toggle('is-right-collapsed', homeSides.right);
+    ['left', 'right'].forEach(side => {
+      const collapsed = homeSides[side];
+      root.querySelectorAll(`[data-home-side="${side}"]`).forEach(btn => {
+        btn.setAttribute('aria-expanded', String(!collapsed));
+      });
+    });
+    const expandBtn = $('home-stage-expand');
+    if (expandBtn) {
+      const focused = homeSides.left && homeSides.right;
+      expandBtn.setAttribute('aria-pressed', String(focused));
+      expandBtn.setAttribute(
+        'aria-label',
+        focused
+          ? 'Expand Today and Act side panels'
+          : 'Collapse side panels to expand Global Orchestration Layer'
+      );
+      expandBtn.title = focused ? 'Show side panels' : 'Collapse side panels';
+      const label = expandBtn.querySelector('[data-expand-label]');
+      if (label) label.textContent = focused ? 'Show sides' : 'Focus';
+    }
+  }
+  function setHomeSides(next) {
+    homeSides = { left: Boolean(next.left), right: Boolean(next.right) };
+    try { localStorage.setItem(HOME_SIDES_KEY, JSON.stringify(homeSides)); } catch (_) {}
+    applyHomeSides();
+  }
+  applyHomeSides();
 
   /* Where things sit depends on the layout, so a few elements move (their handlers come along).
      Calm: the stat tiles are the KPI strip above the grid; today at a glance sits under the
