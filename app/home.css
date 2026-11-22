@@ -1037,7 +1037,32 @@ html.immersive [data-view="home"] .home-face:is(:hover, :focus-visible) .nm { vi
    and allow collapsing the Today / Act side columns to compact edge rails on desktop. */
 .home-side-toggle, .home-side-rail, .home-stage-expand { display: none; }
 
+/* A restrained, theme-coloured cloud behind the orchestration, never over its controls. */
+html.immersive [data-view="home"] .col-mid::after {
+  content: ""; position: absolute; inset: 8% 3% 14%; z-index: -1; pointer-events: none;
+  border-radius: inherit; filter: blur(28px); opacity: .38;
+  background:
+    radial-gradient(ellipse at 32% 42%, color-mix(in srgb, var(--hud) 24%, transparent), transparent 62%),
+    radial-gradient(ellipse at 68% 58%, color-mix(in srgb, var(--hud-amber) 18%, transparent), transparent 60%),
+    radial-gradient(ellipse at 52% 34%, color-mix(in srgb, var(--foreground) 7%, transparent), transparent 65%);
+  animation: home-cloud-breathe 18s ease-in-out infinite alternate;
+}
+@keyframes home-cloud-breathe {
+  from { opacity: .3; transform: scale(.97) translate(-1%, 1%); }
+  to { opacity: .55; transform: scale(1.04) translate(1%, -1%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.immersive [data-view="home"] .col-mid::after { animation: none; }
+}
+html.m-no-transitions [data-view="home"] .col-mid::after { animation: none; }
+
 @media (min-width: 901px) {
+  /* Focus trades the large greeting for the stage; Show sides restores the full overview. */
+  html.immersive .home-page:has(.home-grid.is-left-collapsed.is-right-collapsed) > .home-heading { display: none; }
+  html.immersive .home-page:has(.home-grid.is-left-collapsed.is-right-collapsed) > .home-launch .home-launch-name {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  html.immersive .home-page:has(.home-grid.is-left-collapsed.is-right-collapsed) > .home-launch .home-launch-item { min-width: 0; }
   html.immersive [data-view="home"] .home-page {
     container: home-layout / inline-size;
   }
@@ -1080,8 +1105,10 @@ html.immersive [data-view="home"] .home-face:is(:hover, :focus-visible) .nm { vi
   }
   html.immersive [data-view="home"] .home-grid.is-left-collapsed.is-right-collapsed .globe-wrap {
     width: min(calc(100% - 76px), 900px, var(--focus-orbit-size, 35dvh));
-    margin-block: 0;
+    margin-block: auto; flex: none;
   }
+  html.immersive [data-view="home"] .home-grid.is-left-collapsed.is-right-collapsed .home-face { width: min(66px, 14%); }
+  html.immersive body:not(.convo-open) [data-view="home"] .home-grid.is-left-collapsed.is-right-collapsed .col-mid:not(:has(.vs-open)) > :is(.crew-slot, .voice-slot) { display: none; }
   html.immersive [data-view="home"] .home-grid.is-left-collapsed.is-right-collapsed .col-mid {
     padding-top: 1rem;
   }

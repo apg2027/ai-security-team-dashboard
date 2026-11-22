@@ -704,11 +704,12 @@
       const mid = root.querySelector('.col-mid');
       const wrap = mid?.querySelector('.globe-wrap');
       if (!wrap || !mid.getBoundingClientRect().width) return;
-      // A tall header (especially in the desktop sidebar layout) can place the
-      // initial Focus panel below the viewport. Bring it into view before fitting.
+      // Focus uses a compact header. If content above it grows, bring the stage
+      // into view rather than sacrificing the orbit's readable size.
       if (homeSides.left && homeSides.right &&
           document.documentElement.classList.contains('immersive') &&
-          innerWidth > 900 && mid.getBoundingClientRect().top > innerHeight / 2) {
+          !document.body.classList.contains('convo-open') &&
+          innerWidth > 900 && mid.getBoundingClientRect().top > 48) {
         mid.scrollIntoView({ block: 'start', behavior: 'instant' });
       }
       const style = getComputedStyle(mid);
