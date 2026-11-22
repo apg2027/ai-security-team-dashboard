@@ -1033,15 +1033,152 @@ html.immersive [data-view="home"] .home-face:is(:hover, :focus-visible) .nm { vi
   html.immersive [data-view="home"] .home-face > .face-crop { transition: none; }
   html.immersive [data-view="home"] .home-face:is(:hover, :focus-visible) > .face-crop { transform: none; }
 }
-/* Give the task lists more space than the decorative centre stage. */
-@media (min-width: 681px) {
+/* Give the Global Orchestration Layer room to breathe, keep orbiting faces inside its card,
+   and allow collapsing the Today / Act side columns to compact edge rails on desktop. */
+.home-side-toggle, .home-side-rail, .home-stage-expand { display: none; }
+
+@media (min-width: 901px) {
   html.immersive [data-view="home"] .home-grid {
-    grid-template-columns: minmax(0, 1.2fr) minmax(180px, 1fr) minmax(0, 1.2fr);
+    grid-template-columns: minmax(230px, 0.9fr) minmax(420px, 1.55fr) minmax(230px, 0.9fr);
   }
-  html.immersive [data-view="home"] .col-mid { grid-column: 2; grid-row: 1; padding-inline: .5rem; }
+  html.immersive [data-view="home"] .home-grid.is-left-collapsed:not(.is-right-collapsed) {
+    grid-template-columns: 44px minmax(460px, 2fr) minmax(240px, 0.85fr);
+  }
+  html.immersive [data-view="home"] .home-grid.is-right-collapsed:not(.is-left-collapsed) {
+    grid-template-columns: minmax(240px, 0.85fr) minmax(460px, 2fr) 44px;
+  }
+  html.immersive [data-view="home"] .home-grid.is-left-collapsed.is-right-collapsed {
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+  }
+  /* Keep the right column open when a live conversation panel occupies it. */
+  html.immersive body.convo-open [data-view="home"] .home-grid.is-right-collapsed:not(.is-left-collapsed) {
+    grid-template-columns: minmax(230px, 0.9fr) minmax(420px, 1.55fr) minmax(280px, 1fr);
+  }
+  html.immersive body.convo-open [data-view="home"] .home-grid.is-left-collapsed.is-right-collapsed {
+    grid-template-columns: 44px minmax(460px, 1.65fr) minmax(280px, 1fr);
+  }
+  html.immersive [data-view="home"] .col-mid {
+    grid-column: 2; grid-row: 1;
+    container-type: inline-size;
+    padding: 2.85rem clamp(1.25rem, 2.4vw, 2.25rem) 1rem;
+  }
+  html.immersive [data-view="home"] .col-mid .kicker {
+    margin-bottom: 2.2rem;
+  }
   html.immersive [data-view="home"] .home-day { grid-column: 1; grid-row: 1; }
   html.immersive [data-view="home"] .col-right { grid-column: 3; grid-row: 1; }
-  html.immersive [data-view="home"] .globe-wrap { width: min(100%, 440px); }
+  /* Leave >=34px clearance on each side of .globe-wrap so the 50cqw orbiting .home-face
+     badges stay completely inside the Global Orchestration Layer card border. */
+  html.immersive [data-view="home"] .globe-wrap {
+    width: min(calc(100% - 68px), 440px, max(280px, calc(100dvh - 380px)));
+  }
+  html.immersive [data-view="home"] .home-grid:is(.is-left-collapsed, .is-right-collapsed) .globe-wrap {
+    width: min(calc(100% - 72px), 500px, max(300px, calc(100dvh - 350px)));
+  }
+  html.immersive [data-view="home"] .home-grid.is-left-collapsed.is-right-collapsed .globe-wrap {
+    width: min(calc(100% - 76px), 540px, max(320px, calc(100dvh - 330px)));
+  }
+
+  /* Prevent bottom stat chips from clipping labels ("Meetings") or text ("loading"). */
+  html.immersive [data-view="home"] .col-mid > .chips {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    max-width: 680px;
+  }
+  html.immersive [data-view="home"] .col-mid > .chips .chip {
+    min-width: 0; padding: .7rem .75rem .75rem; column-gap: .4rem; row-gap: .55rem;
+  }
+  html.immersive [data-view="home"] .col-mid > .chips .chip .chip-label {
+    min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  html.immersive [data-view="home"] .col-mid > .chips .chip .chip-value {
+    max-width: 100%; font-size: clamp(20px, 1.8vw, 28px);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  html.immersive [data-view="home"] .col-mid > .chips .chip.loading .chip-value,
+  html.immersive [data-view="home"] .col-mid > .chips .chip.off .chip-value {
+    font-size: var(--fs-sm); letter-spacing: 0; color: var(--hud-dim);
+  }
+  @container (max-width: 470px) {
+    html.immersive [data-view="home"] .col-mid > .chips {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* Side collapse controls */
+  html.immersive [data-view="home"] .home-zone { align-items: center; }
+  html.immersive [data-view="home"] .home-zone::after { order: 1; }
+  html.immersive [data-view="home"] .home-side-toggle {
+    order: 2;
+    display: inline-grid; place-items: center; flex: none;
+    width: 26px; height: 24px; padding: 0; border-radius: 7px; cursor: pointer;
+    border: 1px solid var(--home-card-line);
+    background: color-mix(in srgb, var(--foreground) 4%, transparent);
+    color: var(--hud-dim); font: 600 13px/1 var(--font-mono);
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  html.immersive [data-view="home"] .home-side-toggle:hover,
+  html.immersive [data-view="home"] .home-side-toggle:focus-visible {
+    color: var(--foreground); border-color: var(--home-card-line-hi); background: var(--home-tile);
+  }
+
+  /* One-click Focus button inside the Global Orchestration Layer card */
+  html.immersive [data-view="home"] .home-stage-expand {
+    position: absolute; top: .7rem; right: .8rem; z-index: 20;
+    display: inline-flex; align-items: center; gap: .35rem;
+    height: 28px; padding: 0 .65rem; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--home-card-line);
+    background: color-mix(in srgb, var(--background) 78%, var(--foreground) 5%);
+    color: var(--hud-dim); font: 500 12px/1 var(--font-sans);
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  html.immersive [data-view="home"] .home-stage-expand:hover,
+  html.immersive [data-view="home"] .home-stage-expand:focus-visible,
+  html.immersive [data-view="home"] .home-stage-expand[aria-pressed="true"] {
+    color: var(--foreground); border-color: var(--home-card-line-hi); background: var(--home-tile);
+  }
+
+  /* Collapsed vertical edge rails */
+  html.immersive [data-view="home"] .home-grid.is-left-collapsed .home-day > .home-zone,
+  html.immersive [data-view="home"] .home-grid.is-left-collapsed .home-day > .home-section {
+    display: none;
+  }
+  html.immersive [data-view="home"] .home-grid.is-left-collapsed .home-day > .home-side-rail {
+    display: flex;
+  }
+  html.immersive body:not(.convo-open) [data-view="home"] .home-grid.is-right-collapsed .home-attention > .home-zone,
+  html.immersive body:not(.convo-open) [data-view="home"] .home-grid.is-right-collapsed .home-attention > .home-section {
+    display: none;
+  }
+  html.immersive body:not(.convo-open) [data-view="home"] .home-grid.is-right-collapsed .home-attention > .home-side-rail {
+    display: flex;
+  }
+  html.immersive [data-view="home"] .home-side-rail {
+    flex-direction: column; align-items: center; justify-content: flex-start; gap: .85rem;
+    width: 100%; height: 100%; min-height: 220px; padding: .95rem 0;
+    border: 1px solid var(--home-card-line); border-radius: var(--home-radius);
+    background: var(--home-card-bg); box-shadow: var(--home-card-shadow);
+    color: var(--hud-dim); cursor: pointer;
+    transition: border-color .2s, background .2s, color .2s;
+  }
+  html.immersive [data-view="home"] .home-side-rail:hover,
+  html.immersive [data-view="home"] .home-side-rail:focus-visible {
+    color: var(--foreground); border-color: var(--home-card-line-hi); background: var(--home-tile);
+  }
+  html.immersive [data-view="home"] .home-side-rail-icon {
+    font: 600 14px/1 var(--font-mono); color: var(--home-accent);
+  }
+  html.immersive [data-view="home"] .home-side-rail-label {
+    writing-mode: vertical-rl; font: 600 var(--fs-2xs)/1 var(--font-mono); letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  html.immersive [data-view="home"] .home-day > .home-side-rail .home-side-rail-label {
+    transform: rotate(180deg);
+  }
+}
+@media (max-width: 900px) {
+  html.immersive [data-view="home"] .globe-wrap {
+    width: min(calc(100% - 64px), 420px);
+  }
 }
 .home-focus, .home-filter, .home-glance, .home-item-cta, .home-shortcut-ico, .chip-sub,
 [data-view="home"] .chip.kpi-work { display: none; }
