@@ -5,6 +5,7 @@ so no real Hermes state or external services are touched. Run with:
   python3 -m unittest test_home_orchestration_ui -v
 """
 import http.server
+import json
 import mimetypes
 import os
 import struct
@@ -139,7 +140,7 @@ class HomeOrchestrationUiTests(unittest.TestCase):
         cls.thread.join(5)
         cls.tmp.cleanup()
 
-    def _open_home(self, width, height, *, immersive, sidebar_closed=True, initial_sides=None):
+    def _open_home(self, width, height, *, immersive, sidebar_closed=True, initial_sides="expanded"):
         context = self.browser.new_context(viewport={"width": width, "height": height}, reduced_motion="reduce")
         page = context.new_page()
         page.set_default_timeout(20000)
@@ -190,8 +191,10 @@ class HomeOrchestrationUiTests(unittest.TestCase):
 
         page.route("**/*", intercept)
         sides_js = ""
+        if initial_sides == "expanded":
+            initial_sides = {"left": False, "right": False}
         if initial_sides is not None:
-            sides_js = f"localStorage.setItem('scylax-home-sides', JSON.stringify({initial_sides}));"
+            sides_js = f"if (!localStorage.getItem('scylax-home-sides-v2')) localStorage.setItem('scylax-home-sides-v2', JSON.stringify({json.dumps(initial_sides)}));"
         page.add_init_script(f"""
           localStorage.setItem('scylax-appearance', JSON.stringify({{
             v: 3, accent: 'cyan', size: 100, mode: 'dark', theme: 'wn-original',
@@ -384,6 +387,19 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                         self.assertGreaterEqual(m_restored["rightW"], 200, m_restored)
                 finally:
                     context.close()
+
+    def test_focus_is_default_and_show_sides_is_remembered(self):
+        context, page, errors = self._open_home(1440, 1000, immersive=True, initial_sides=None)
+        try:
+            self.assertEqual(self._measure_immersive(page)['expandPressed'], 'true')
+            page.locator('#home-stage-expand').click()
+            self.assertEqual(self._measure_immersive(page)['expandPressed'], 'false')
+            page.reload(wait_until='load')
+            page.wait_for_selector('#home-crew .home-face')
+            self.assertEqual(self._measure_immersive(page)['expandPressed'], 'false')
+            self.assertEqual(errors, [])
+        finally:
+            context.close()
 
     def test_narrow_and_calm_home_unaffected(self):
         for label, width, height, immersive in (
