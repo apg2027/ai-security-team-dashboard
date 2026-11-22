@@ -650,11 +650,11 @@
 
   // Immersive Home: collapsible Today (left) and Act (right) side panels to give the
   // central Global Orchestration Layer more room. Persisted per browser.
-  const HOME_SIDES_KEY = 'scylax-home-sides';
-  let homeSides = { left: false, right: false };
+  const HOME_SIDES_KEY = 'scylax-home-sides-v2';
+  let homeSides = { left: true, right: true };
   try {
-    const saved = JSON.parse(localStorage.getItem(HOME_SIDES_KEY) || '{}');
-    if (saved && typeof saved === 'object') {
+    const saved = JSON.parse(localStorage.getItem(HOME_SIDES_KEY) || 'null');
+    if (saved && typeof saved.left === 'boolean' && typeof saved.right === 'boolean') {
       homeSides = { left: Boolean(saved.left), right: Boolean(saved.right) };
     }
   } catch (_) { /* Keep in-memory state if storage is unavailable. */ }
