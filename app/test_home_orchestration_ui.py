@@ -208,7 +208,7 @@ class HomeOrchestrationUiTests(unittest.TestCase):
         return context, page, errors
 
     def _measure_immersive(self, page):
-        return page.evaluate("""() => {
+        measured = page.evaluate("""() => {
           const r = el => el.getBoundingClientRect();
           const mid = document.querySelector('[data-view="home"] .col-mid');
           const day = document.querySelector('[data-view="home"] .home-day');
@@ -239,9 +239,13 @@ class HomeOrchestrationUiTests(unittest.TestCase):
             expandRect.bottom <= kickerRect.top || expandRect.top >= kickerRect.bottom
           );
           return {
+            validControlTargets: [...document.querySelectorAll('[data-home-side],#home-stage-expand')].every(el =>
+              (el.getAttribute('aria-controls') || '').split(' ').every(id => id && document.getElementById(id))),
             scrollWidth: document.documentElement.scrollWidth,
             innerWidth: window.innerWidth,
             midW: Math.round(midRect.width),
+            stacked: r(day).top >= midRect.bottom - 2,
+            offscreenColumns: [day,mid,right].filter(el => r(el).left < -1 || r(el).right > innerWidth + 1).length,
             dayW: Math.round(r(day).width),
             rightW: Math.round(r(right).width),
             globeW: Math.round(r(globe).width),
@@ -253,10 +257,15 @@ class HomeOrchestrationUiTests(unittest.TestCase):
             expandOverlapsKicker,
           };
         }""")
+        self.assertEqual(measured['offscreenColumns'], 0, measured)
+        self.assertTrue(measured['validControlTargets'], measured)
+        return measured
 
     def test_immersive_home_orchestration_spacing_and_collapsible_sides(self):
         shot_dir = os.environ.get("SAVE_SCREENSHOTS_DIR")
         for label, width, height, sidebar_closed in (
+            ("breakpoint901", 901, 900, True),
+            ("desktop1100-sidebar", 1100, 900, False),
             ("desktop1512", 1512, 860, True),
             ("desktop1400", 1400, 900, True),
             ("laptop1280", 1280, 800, True),
@@ -277,11 +286,17 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                         page.screenshot(path=str(Path(shot_dir) / "home-immersive-1280-default.png"))
 
                     # Collapse left (Today) side only
-                    page.locator('.home-side-toggle[data-home-side="left"]').click()
+                    page.locator('.home-side-toggle[data-home-side="left"]').focus()
+                    page.keyboard.press('Enter')
                     page.wait_for_timeout(80)
                     m_left = self._measure_immersive(page)
-                    self.assertLessEqual(m_left["dayW"], 48, m_left)
-                    self.assertGreater(m_left["midW"], m_open["midW"] + 90, (m_open, m_left))
+                    if m_open['stacked']:
+                        self.assertGreaterEqual(m_left['midW'], m_open['midW'] - 1)
+                    else:
+                        self.assertLessEqual(m_left["dayW"], 48, m_left)
+                        self.assertGreater(m_left["midW"], m_open["midW"] + 90, (m_open, m_left))
+                    self.assertTrue(page.locator('.home-day > .home-section').first.is_hidden())
+                    self.assertTrue(page.locator('.home-side-rail[data-home-side="left"]').evaluate('el => el === document.activeElement'))
                     self.assertEqual(m_left["overflowFaces"], 0, m_left)
                     self.assertEqual(m_left["clippedChips"], [], m_left)
 
@@ -294,22 +309,51 @@ class HomeOrchestrationUiTests(unittest.TestCase):
                     page.locator('.home-side-toggle[data-home-side="right"]').click()
                     page.wait_for_timeout(80)
                     m_right = self._measure_immersive(page)
-                    self.assertLessEqual(m_right["rightW"], 48, m_right)
-                    self.assertGreater(m_right["midW"], m_open["midW"] + 90, (m_open, m_right))
+                    if m_open['stacked']:
+                        self.assertGreaterEqual(m_right['midW'], m_open['midW'] - 1)
+                    else:
+                        self.assertLessEqual(m_right["rightW"], 48, m_right)
+                        self.assertGreater(m_right["midW"], m_open["midW"] + 90, (m_open, m_right))
 
                     # Focus button collapses both sides at once
                     page.locator("#home-stage-expand").click()
                     page.wait_for_timeout(80)
                     m_both = self._measure_immersive(page)
                     self.assertEqual(m_both["expandPressed"], "true", m_both)
-                    self.assertLessEqual(m_both["dayW"], 48, m_both)
-                    self.assertLessEqual(m_both["rightW"], 48, m_both)
-                    self.assertGreater(m_both["midW"], m_open["midW"] + 250, (m_open, m_both))
+                    if m_open['stacked']:
+                        self.assertGreaterEqual(m_both['midW'], m_open['midW'] - 1)
+                    else:
+                        self.assertLessEqual(m_both["dayW"], 48, m_both)
+                        self.assertLessEqual(m_both["rightW"], 48, m_both)
+                        self.assertGreater(m_both["midW"], m_open["midW"] + 250, (m_open, m_both))
                     self.assertGreater(m_both["globeW"], m_open["globeW"], (m_open, m_both))
                     self.assertEqual(m_both["overflowFaces"], 0, m_both)
                     self.assertEqual(m_both["clippedChips"], [], m_both)
                     if shot_dir and label == "laptop1280":
                         page.screenshot(path=str(Path(shot_dir) / "home-immersive-1280-collapsed.png"))
+
+                    if m_open['stacked']:
+                        page.evaluate("document.body.classList.add('convo-open')")
+                        m_convo = self._measure_immersive(page)
+                        self.assertGreaterEqual(m_convo['rightW'], 260, m_convo)
+                        self.assertTrue(page.evaluate("document.querySelector('.col-right').getBoundingClientRect().top < document.querySelector('.col-mid').getBoundingClientRect().top"))
+                        page.evaluate("document.body.classList.remove('convo-open')")
+
+                    if label == 'desktop1512':
+                        page.emulate_media(reduced_motion='no-preference')
+                        face = page.locator('#home-crew .home-face').first
+                        face.hover(force=True)
+                        page.wait_for_function("getComputedStyle(document.querySelector('#home-crew .home-face .face-crop')).filter === 'none'")
+                        self.assertTrue(face.evaluate("el => el.matches(':hover')"))
+                        self.assertGreater(face.locator('.face-crop').evaluate('el => new DOMMatrix(getComputedStyle(el).transform).a'), 1)
+                        tip = face.locator('[role="tooltip"]')
+                        self.assertTrue(tip.is_visible())
+                        box = tip.bounding_box()
+                        self.assertGreaterEqual(box['x'], 0)
+                        self.assertLessEqual(box['x'] + box['width'], width)
+                        self.assertGreaterEqual(box['y'], 0)
+                        page.mouse.move(0, 0)
+                        page.emulate_media(reduced_motion='reduce')
 
                     if label == "laptop1280":
                         # Live conversation must reopen right column so #convo-panel is never crushed

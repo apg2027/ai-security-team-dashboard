@@ -1038,6 +1038,9 @@ html.immersive [data-view="home"] .home-face:is(:hover, :focus-visible) .nm { vi
 .home-side-toggle, .home-side-rail, .home-stage-expand { display: none; }
 
 @media (min-width: 901px) {
+  html.immersive [data-view="home"] .home-page {
+    container: home-layout / inline-size;
+  }
   html.immersive [data-view="home"] .home-grid {
     grid-template-columns: minmax(230px, 0.9fr) minmax(420px, 1.55fr) minmax(230px, 0.9fr);
   }
@@ -1173,6 +1176,21 @@ html.immersive [data-view="home"] .home-face:is(:hover, :focus-visible) .nm { vi
   }
   html.immersive [data-view="home"] .home-day > .home-side-rail .home-side-rail-label {
     transform: rotate(180deg);
+  }
+  /* Account for the section sidebar as well as the window width. Narrow content gets a
+     full-width centre, with the cards (or compact reopen buttons) underneath it. */
+  @container home-layout (max-width: 940px) {
+    html.immersive #home-layout-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    html.immersive #home-layout-grid .col-mid { grid-column: 1 / -1; grid-row: 1; }
+    html.immersive #home-layout-grid .home-day { grid-column: 1; grid-row: 2; }
+    html.immersive #home-layout-grid .col-right { grid-column: 2; grid-row: 2; }
+    html.immersive body.convo-open #home-layout-grid .col-right { grid-column: 1 / -1; grid-row: 1; }
+    html.immersive body.convo-open #home-layout-grid .col-mid { grid-row: 2; }
+    html.immersive body.convo-open #home-layout-grid .home-day { grid-row: 3; }
+    html.immersive #home-layout-grid .home-side-rail {
+      flex-direction: row; justify-content: center; height: 44px; min-height: 44px; padding: .5rem;
+    }
+    html.immersive #home-layout-grid .home-side-rail-label { writing-mode: horizontal-tb; transform: none; }
   }
 }
 @media (max-width: 900px) {
