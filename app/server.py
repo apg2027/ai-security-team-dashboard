@@ -1348,7 +1348,7 @@ def _hide_switched_off(out, blank):
     sources=home_sources(settings)
     for kind,label in (('mail','Mail'),('calendar','Calendar')):
         provider=sources[kind]['provider']
-        if kind=='mail':label='Zoho Mail' if provider=='zoho_mail' else 'Gmail'
+        if kind=='mail':label={'zoho_mail':'Zoho Mail','outlook':'Microsoft Mail'}.get(provider,'Gmail')
         row = settings.get(provider)
         if isinstance(row, dict) and (row.get("paused") or row.get("removed")):
             out[kind] = {**blank, **sources[kind], "reason": f"{label} is paused or removed in Connections.",
@@ -1371,9 +1371,11 @@ def read_capabilities():
     try:
         import connections
         from comms_sources import home_sources
-        source_settings=home_sources(connections.load())
+        configured_connections=connections.load()
+        source_settings=home_sources(configured_connections)
     except (OSError,ValueError,TypeError):
         source_settings={}
+        configured_connections={}
     for kind,metadata in source_settings.items():out[kind].update(metadata)
     try:
         cache = json.loads(COMMS_CACHE.read_text())
@@ -1393,6 +1395,9 @@ def read_capabilities():
     out["mail"] = _cap("mail", cache, mail, _source_age(cache, mail))
     out["calendar"] = _cap("calendar", cache, calendar, _source_age(cache, calendar))
     for kind,metadata in source_settings.items():out[kind].update(metadata)
+    if (mail.get('provider','gmail')!=source_settings.get('mail',{}).get('provider','gmail') or
+            (source_settings.get('mail',{}).get('provider')=='outlook' and mail.get('mailbox')!=configured_connections.get('outlook',{}).get('mailbox'))):
+        out['mail'].update(items=[],count=None,connected=False,superseded=True,refresh_state='pending',reason='Mail source changed. Waiting for a fresh reading.')
     try:
         import connections
         selection = connections.calendar_selection()
@@ -1401,7 +1406,7 @@ def read_capabilities():
                 or calendar.get("selection_revision") not in (None, current_revision)
                 or (selection["account"] and calendar.get("account_id")
                     not in (None, selection.get("account_key") or selection["account"]))):
-            out["calendar"].update(items=[], count=None, superseded=True,
+            out["calendar"].update(items=[], count=None, connected=False, superseded=True,
                                    refresh_state="pending",reason='Calendar source changed. Waiting for a fresh reading.')
     except (OSError, ValueError, TypeError):
         pass

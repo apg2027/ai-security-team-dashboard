@@ -347,6 +347,7 @@ def snapshot(fresh=False):
           'agents':saved.get('agents',[]),'vault':saved.get('vault','') if key=='obsidian' else '',
           'vault_name':vault_name(saved['vault']) if key=='obsidian' and saved.get('vault') else '',
           'access':saved.get('access','read_only'),'label':saved.get('label') or 'Main',
+          **({'mailbox':saved.get('mailbox','')} if key=='outlook' else {}),
           'extra_accounts':[{**a,'status':next((r['status'] for r in safe_accounts(key,catalog) if r['id']==a['account']),'MISSING')} for a in linked_accounts(key,settings) if not a['primary']]})
     import wingman_connection
     import connection_catalogue
@@ -370,7 +371,7 @@ def save_settings(data):
 def calendar_selection(provider=None):
     from comms_sources import calendar_provider
     settings=load();provider=provider or calendar_provider(settings)
-    if provider not in ('googlecalendar','zoho_calendar'):raise ConnectionError('Choose a supported calendar provider.')
+    if provider not in ('googlecalendar','zoho_calendar','outlook'):raise ConnectionError('Choose a supported calendar provider.')
     row=settings.get(provider,{})
     return {'provider':provider,'account':row.get('account',''), 'revision':int(row.get('calendar_revision') or 0),
             'account_key':'|'.join(a['account'] for a in linked_accounts(provider,settings)),
@@ -380,6 +381,10 @@ def discover_calendars(provider=None):
     selection=calendar_selection(provider);provider=selection['provider']
     settings=load();account=selected(provider,settings,accounts(True))
     if not account or account['status']!='ACTIVE':raise ConnectionError('Choose an active calendar account first.')
+    if provider=='outlook':
+        from microsoft_comms import mailbox
+        target=mailbox(settings.get('outlook',{}).get('mailbox'))
+        return {'calendars':[{'id':'primary','name':target+' calendar','primary':True,'timezone':'Europe/London'}], 'partial':False}
     slug='ZOHO_CALENDAR_LIST_CALENDARS' if provider=='zoho_calendar' else 'GOOGLECALENDAR_LIST_CALENDARS'
     args={'category':'own','show_hidden_calendars':False} if provider=='zoho_calendar' else {'max_results':250,'show_hidden':False,'show_deleted':False}
     response=run(['execute','--account',account['id'],slug,'-d',json.dumps(args)],timeout=90)
@@ -527,6 +532,9 @@ def configure(body):
                 account=body.get('account','')
                 if not isinstance(account,str) or not any(a['id']==account and a['status']=='ACTIVE' for a in safe_accounts(provider,accounts(True))):raise ConnectionError('Choose an active account.')
                 row['account']=account
+                if provider=='outlook':
+                    from microsoft_comms import mailbox
+                    row['mailbox']=mailbox(body.get('mailbox',old.get('mailbox')))
                 if provider in ('zoho_mail','zoho_calendar') and 'region' in body:
                     from comms_sources import REGIONS
                     if not isinstance(body['region'],str) or body['region'] not in REGIONS:raise ConnectionError('Choose a supported Zoho data centre.')
@@ -534,7 +542,7 @@ def configure(body):
                 if row.get('extra_accounts'):  # an account cannot be both main and extra
                     row['extra_accounts']=[e for e in row['extra_accounts'] if e.get('account')!=account]
                     if not row['extra_accounts']:row.pop('extra_accounts')
-                if provider in ('googlecalendar','zoho_calendar') and account!=old.get('account'):
+                if provider in ('googlecalendar','zoho_calendar','outlook') and (account!=old.get('account') or row.get('mailbox')!=old.get('mailbox')):
                     row.pop('calendars',None)
                     row['calendar_revision']=int(old.get('calendar_revision') or 0)+1
         elif action in ('pause','resume'):row['paused']=action=='pause'
@@ -553,7 +561,7 @@ def configure(body):
             else:write_with_backup(CONFIG,previous.decode())
             raise
         context.audit('operator','connection.'+action,{'provider':provider,'agents':row.get('agents',[])})
-    if provider in ('googlecalendar','zoho_calendar','gmail'):
+    if provider in ('googlecalendar','zoho_calendar','gmail','zoho_mail','outlook'):
         import server
         server.start_comms_refresh(force=True)
     elif provider == 'github':

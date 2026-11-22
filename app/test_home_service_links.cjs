@@ -17,3 +17,12 @@ test('launch targets reject unsafe schemes, credentials and lookalike hosts',()=
   for(const value of ['javascript:alert(1)','https://mail.zoho.eu.evil.test/','https://secret@mail.zoho.eu/'])
     assert.equal(links.homeUrl('mail',{web_url:value}),'https://mail.google.com/mail/u/0/#inbox');
 });
+
+test('Microsoft shortcuts keep the selected shared mailbox and reject lookalike hosts',()=>{
+  for(const kind of ['mail','calendar']) {
+    const url=`https://outlook.office.com/${kind}/securityteam@scylax537.onmicrosoft.com/`;
+    assert.equal(links.homeUrl(kind,{web_url:url}),url);
+    assert.equal(links.classify(url),null);
+  }
+  assert.equal(links.homeUrl('mail',{web_url:'https://outlook.office.com.evil.test/'}),'https://mail.google.com/mail/u/0/#inbox');
+});

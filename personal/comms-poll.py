@@ -372,7 +372,12 @@ def clean_text(s):
     return " ".join(html.unescape(s or "").translate(INVISIBLES).split())
 
 
-def poll_mail(account=""):
+def microsoft_mailbox():
+    try:return json.loads(CONNECTIONS.read_text()).get('outlook',{}).get('mailbox','')
+    except (OSError,ValueError,AttributeError):return ''
+
+
+def poll_mail(account="",provider='gmail'):
     """One call, metadata only. `verbose: False` skips message bodies: 80 KB for 7 messages
     instead of 423 KB, and messageText comes back empty. Same single tool call as a bare
     count, so showing sender + subject costs nothing extra on the Composio bill."""
@@ -380,6 +385,9 @@ def poll_mail(account=""):
     # given: asked for 12 it claimed 201 unread when the true number was 34. A page of 100 comes
     # back complete for any normal inbox, and the pages are walked when it does not - the only
     # number here that is actually true is the one we counted.
+    if provider=='outlook':
+        from microsoft_comms import poll_mail as outlook_mail
+        return outlook_mail(account,microsoft_mailbox(),runner=run_tool)
     msgs, count, token, pages, partial = [], 0, None, 0, False
     while pages < MAIL_MAX_PAGES:
         payload = {"query": MAIL_QUERY, "verbose": False, "max_results": MAIL_PAGE}
@@ -483,7 +491,20 @@ def poll_calendar(account="", selection=None, previous=None, provider='googlecal
             if token:
                 args["pageToken"] = token
             calls_made += 1
-            if provider=='zoho_calendar':
+            if provider=='outlook':
+                from microsoft_comms import event, mailbox
+                try:target=mailbox(microsoft_mailbox())
+                except ValueError as exc:
+                    error=str(exc);break
+                args={'user_id':target,'start_datetime':now.isoformat(),'end_datetime':end.isoformat(),
+                      'timezone':'UTC','top':100,'select':['id','subject','start','end','isAllDay','isCancelled','webLink','location']}
+                if cid!='primary':args['calendar_id']=cid
+                if token:args['page_token']=token
+                data,error=run_tool('OUTLOOK_GET_CALENDAR_VIEW',args,account)
+                if not error and isinstance(data,dict):
+                    data={'items':[e for row in data.get('value',data.get('events',[])) if (e:=event(row))],
+                          'next_page_token':data.get('next_page_token'),'timeZone':str(display_zone)}
+            elif provider=='zoho_calendar':
                 args={'calendar_id':cid,'range':{'start':now.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%SZ'),
                       'end':end.astimezone(timezone.utc).strftime('%Y%m%dT%H%M%SZ')},'timezone':str(display_zone),'by_instance':True}
                 data,error=run_tool('ZOHO_CALENDAR_LIST_EVENTS',args,account)
@@ -547,15 +568,15 @@ def poll_calendar(account="", selection=None, previous=None, provider='googlecal
             "calls_made": calls_made}
 
 
-def poll_all_mail(linked, previous=None):
+def poll_all_mail(linked, previous=None, provider='gmail'):
     """One combined inbox reading. A failed account keeps its last reading and is reported."""
     if len(linked) == 1:
-        return poll_mail(linked[0]["account"])
+        return poll_mail(linked[0]["account"],provider=provider)
     saved = (previous or {}).get("by_account") or {}
     by_account, items, unread, errors, partial, succeeded = {}, [], 0, [], False, 0
     for item in linked:
         label = item["label"]
-        result = poll_mail(item["account"])
+        result = poll_mail(item["account"],provider=provider)
         if result.get("connected"):
             succeeded += 1
             partial |= bool(result.get("partial"))
@@ -673,11 +694,17 @@ def main():
     cal = previous.get("calendar") if isinstance(previous.get("calendar"), dict) else {}
     mail_calls = 0
     cal_calls = 0
-    if poll_mail_now and service_off("gmail"):
+    from comms_sources import home_sources
+    try:sources=home_sources(json.loads(CONNECTIONS.read_text()))
+    except (OSError,ValueError):sources=home_sources({})
+    mail_provider=sources['mail']['provider']
+    if mail.get('provider','gmail')!=mail_provider or (mail_provider=='outlook' and mail.get('mailbox')!=microsoft_mailbox()):mail={}
+    if cal.get('provider','googlecalendar')!=sources['calendar']['provider'] or (sources['calendar']['provider']=='outlook' and cal.get('mailbox')!=microsoft_mailbox()):cal={}
+    if poll_mail_now and service_off(mail_provider):
         mail = off_reading()
     elif poll_mail_now:
-        mail_accounts = linked_accounts("gmail")
-        mail_result = poll_all_mail(mail_accounts, mail)
+        mail_accounts = linked_accounts(mail_provider)
+        mail_result = poll_all_mail(mail_accounts, mail, provider=mail_provider)
         attempted_at = datetime.now(timezone.utc).isoformat()
         mail = merge_source(mail, mail_result, attempted_at, accounts_key(mail_accounts))
         mail_calls = 1
@@ -685,6 +712,9 @@ def main():
                               "pid": os.getpid(), "started_at": started_at,
                               "sources": {"mail": mail["refresh_state"],
                                           "calendar": "pending" if poll_calendar_now else "current"}})
+    if poll_mail_now:
+        mail['provider']=mail_provider
+        if mail_provider=='outlook':mail['mailbox']=microsoft_mailbox()
     try:calendar_provider=configured_calendar_provider(json.loads(CONNECTIONS.read_text()))
     except (OSError,ValueError):calendar_provider='googlecalendar'
     if poll_calendar_now and service_off(calendar_provider):
@@ -700,6 +730,7 @@ def main():
         cal = merge_source(cal, cal_result, attempted_at, accounts_key(calendar_accounts),
                            selection_revision=current_revision)
         cal['provider']=calendar_provider
+        if calendar_provider=='outlook':cal['mailbox']=microsoft_mailbox()
         cal_calls = cal_result.get("calls_made", 0)
     out = {
         "schema_version": 2,
