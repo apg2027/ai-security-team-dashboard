@@ -50,7 +50,12 @@ def handle(message):
         try:
             import connection_actions
             name=params.get('name');body=params.get('arguments') or {}
+            import os
             if not isinstance(body,dict):raise ValueError('Arguments must be an object.')
+            if os.environ.get('SCYLAX_NATIVE_BROKER') and (name in ('scylax_connection_status','scylax_connection_action_status') or body.get('provider') in ('azure_devops','microsoft_security')):
+                import native_broker
+                result=native_broker.request(profile,name,body)
+                return {'content':[{'type':'text','text':json.dumps(result)}],'isError':False}
             if name=='scylax_connection_status':
                 if body:raise ValueError('This tool takes no arguments.')
                 state=connections.snapshot()

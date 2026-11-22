@@ -1257,7 +1257,7 @@ def read_gateway(problems):
 # that looks current.
 COMMS_POLLER = PROJECT_DIR.parent / "personal" / "comms-poll.py"
 # The packaged app's bundle is sealed, so its poller state lives in the data folder (see personal/*-poll.py).
-POLLER_STATE_DIR = DATA_DIR / "personal" if os.environ.get("MPA_RUNTIME") == "packaged" else COMMS_POLLER.parent
+POLLER_STATE_DIR = DATA_DIR / "personal" if os.environ.get("MPA_RUNTIME") == "packaged" or _is_staging_runtime() else COMMS_POLLER.parent
 COMMS_CACHE = POLLER_STATE_DIR / "comms-cache.json"
 COMMS_REFRESH = POLLER_STATE_DIR / "comms-refresh.json"
 STALE_MIN = 25            # older than this and the chip is marked stale
@@ -1344,10 +1344,14 @@ def _hide_switched_off(out, blank):
         settings = connections.load()
     except (OSError, ValueError):
         return
-    for kind, provider, label in (("mail", "gmail", "Gmail"), ("calendar", "googlecalendar", "Calendar")):
+    from comms_sources import home_sources
+    sources=home_sources(settings)
+    for kind,label in (('mail','Mail'),('calendar','Calendar')):
+        provider=sources[kind]['provider']
+        if kind=='mail':label={'zoho_mail':'Zoho Mail','outlook':'Microsoft Mail'}.get(provider,'Gmail')
         row = settings.get(provider)
         if isinstance(row, dict) and (row.get("paused") or row.get("removed")):
-            out[kind] = {**blank, "reason": f"{label} is paused or removed in Connections.",
+            out[kind] = {**blank, **sources[kind], "reason": f"{label} is paused or removed in Connections.",
                          "refresh_state": "off", "connection_status": "off"}
 
 
@@ -1365,6 +1369,15 @@ def read_capabilities():
              "last_success_at": None, "superseded": False}
     out = {"mail": dict(blank), "calendar": dict(blank)}
     try:
+        import connections
+        from comms_sources import home_sources
+        configured_connections=connections.load()
+        source_settings=home_sources(configured_connections)
+    except (OSError,ValueError,TypeError):
+        source_settings={}
+        configured_connections={}
+    for kind,metadata in source_settings.items():out[kind].update(metadata)
+    try:
         cache = json.loads(COMMS_CACHE.read_text())
     except (OSError, json.JSONDecodeError):
         return out
@@ -1381,15 +1394,20 @@ def read_capabilities():
     calendar = _section("calendar")
     out["mail"] = _cap("mail", cache, mail, _source_age(cache, mail))
     out["calendar"] = _cap("calendar", cache, calendar, _source_age(cache, calendar))
+    for kind,metadata in source_settings.items():out[kind].update(metadata)
+    if (mail.get('provider','gmail')!=source_settings.get('mail',{}).get('provider','gmail') or
+            (source_settings.get('mail',{}).get('provider')=='outlook' and mail.get('mailbox')!=configured_connections.get('outlook',{}).get('mailbox'))):
+        out['mail'].update(items=[],count=None,connected=False,superseded=True,refresh_state='pending',reason='Mail source changed. Waiting for a fresh reading.')
     try:
         import connections
         selection = connections.calendar_selection()
         current_revision = selection["revision"]
-        if (calendar.get("selection_revision") not in (None, current_revision)
+        if (calendar.get('provider','googlecalendar')!=selection.get('provider','googlecalendar')
+                or calendar.get("selection_revision") not in (None, current_revision)
                 or (selection["account"] and calendar.get("account_id")
                     not in (None, selection.get("account_key") or selection["account"]))):
-            out["calendar"].update(items=[], count=None, superseded=True,
-                                   refresh_state="pending")
+            out["calendar"].update(items=[], count=None, connected=False, superseded=True,
+                                   refresh_state="pending",reason='Calendar source changed. Waiting for a fresh reading.')
     except (OSError, ValueError, TypeError):
         pass
     _hide_switched_off(out, blank)
@@ -7897,6 +7915,9 @@ def main():
             gateway_watchdog_stop.set()
             raise SystemExit(0)
         signal.signal(signal.SIGTERM, stop_source_dashboard)
+    if os.environ.get('MPA_STAGING_RUNTIME')=='1':
+        import native_broker
+        native_broker.start(DATA_DIR)
     server = DashboardHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     if os.environ.get("JMC_PREVIEW") != "1":

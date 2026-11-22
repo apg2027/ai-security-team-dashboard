@@ -5005,9 +5005,33 @@ function applyState(d) {
 }
 
 /* ---------- Clickable chips: Mail / Tasks / Alerts / Meets ----------
-   Every row here comes from data /api/state already carries, so opening a chip costs no
-   extra Composio call and no tokens. Mail rows deep-link into Gmail. */
+   Mail, meetings and builds reuse /api/state readings. Microsoft Security makes a bounded
+   read only when its preview opens; website navigation is an explicit action inside the panel. */
 let CHIP_OPEN = null;
+let CHIP_TRIGGER = null;
+let SECURITY_PREVIEW = { title: "Microsoft Security", note: "Loading incidents…", rows: [] };
+let SECURITY_LOADING = false;
+let SECURITY_CHECKED = 0;
+
+async function loadSecurityPreview() {
+  if (SECURITY_LOADING || Date.now() - SECURITY_CHECKED < 30000) return;
+  SECURITY_LOADING = true;
+  try {
+    const response = await fetch('/api/connections/read-action', {method:'POST', signal:AbortSignal.timeout(15000), headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({provider:'microsoft_security',slug:'MICROSOFT_SECURITY_LIST_INCIDENTS',arguments:{top:5,include_alerts:false}})});
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error || 'Microsoft Security could not be read.');
+    const incidents = result.data?.data?.value;
+    if (!Array.isArray(incidents)) throw Error('Microsoft Security returned an unreadable incident response.');
+    SECURITY_PREVIEW = {title:'Microsoft Security',note:incidents.length ? 'Recent Defender incidents' : 'No incidents returned.',
+      rows:incidents.map(item => ({when:item.severity || '',who:item.status || '',what:item.displayName || 'Incident',sub:'',href:''}))};
+  } catch (error) {
+    SECURITY_PREVIEW = {title:'Microsoft Security',note:error.message || 'Microsoft Security could not be read.',rows:[]};
+  } finally {
+    SECURITY_LOADING = false; SECURITY_CHECKED = Date.now();
+    if (CHIP_OPEN === 'security') renderChipDetail();
+  }
+}
 
 /* Calendar values cross two systems with different date semantics. Timed events are
    instants; all-day events are exclusive-end calendar dates and must never be parsed as
@@ -5153,6 +5177,8 @@ function chipRows(kind) {
     const cap = caps.mail || {};
     const items = cap.items || [];
     if (!cap.connected) return { title: "Mail", note: cap.reason || "not connected", rows: [] };
+    if (cap.reason && !items.length) return { title: "Mail", note: cap.reason, rows: [] };
+    if (typeof cap.count !== 'number' && !items.length) return { title: "Mail", note: "Waiting for the first inbox reading…", rows: [] };
     if (!items.length) return { title: "Mail", note: "nothing unread in your inbox", rows: [] };
     const accountOrder = (cap.accounts || []).map((a) => a.label);
     const split = accountOrder.length > 1;
@@ -5188,6 +5214,7 @@ function chipRows(kind) {
     }));
     return { title: "Alerts", note: rows.length ? "" : "nothing wrong right now", rows };
   }
+  if (kind === "security") return SECURITY_PREVIEW;
   if (kind === "github") {
     const gh = (STATE && STATE.github) || {};
     const dep = (STATE && STATE.deployment) || {};
@@ -5275,7 +5302,7 @@ function renderChipDetail() {
         <div class="cd-title">${esc(d.title)}</div>
         ${d.note ? `<div class="cd-note">${esc(d.note)}</div>` : ""}
       </div>
-      <button type="button" class="task-btn" data-chip-close="1" title="Close">\u00d7</button>
+      <button type="button" class="task-btn" data-chip-close="1" aria-label="Close preview" title="Close">\u00d7</button>
     </div>
     ${d.rows.length ? `<div class="cd-rows">${d.rows.map((r, index) => {
       const heading = r.group && (index === 0 || d.rows[index - 1].group !== r.group)
@@ -5288,35 +5315,68 @@ function renderChipDetail() {
           ${r.sub ? `<span class="cd-sub">${esc(r.sub)}</span>` : ""}
         </span>`;
       return heading + (r.href
-        ? `<a class="cd-row" href="${esc(r.href)}" target="_blank" rel="noopener noreferrer" title="${esc(r.tip || "open in Gmail")}">${inner}</a>`
+        ? `<a class="cd-row" href="${esc(r.href)}" target="_blank" rel="noopener noreferrer" title="${esc(r.tip || "Open item in browser")}">${inner}</a>`
         : r.uid ? `<button type="button" class="cd-row" data-home-event="${esc(r.uid)}">${inner}</button>`
         : `<div class="cd-row">${inner}</div>`);
     }).join("")}</div>` : ""}`;
+  const destination = CHIP_OPEN === 'mail' ? window.ScylaxLinks?.homeUrl('mail', STATE?.capabilities?.mail)
+    : CHIP_OPEN === 'github' ? 'https://github.com/' : CHIP_OPEN === 'security'
+      ? 'https://security.microsoft.com/' : null;
+  if (destination) host.insertAdjacentHTML('beforeend', `<a class="home-preview-link" href="${esc(destination)}" target="_blank" rel="noopener noreferrer">Open ${CHIP_OPEN === 'mail' ? 'mailbox' : CHIP_OPEN === 'github' ? 'GitHub' : 'Microsoft Security'} in browser ↗</a>`);
 }
 
 /* chips toggle their detail; the close button and Escape shut it */
+function closeChipPreview(restoreFocus = false) {
+  CHIP_OPEN = null;
+  document.querySelectorAll('.chip.open, [data-home-chip]').forEach(control => {
+    control.classList.remove('open'); control.setAttribute('aria-expanded','false');
+  });
+  renderChipDetail();
+  if (restoreFocus) CHIP_TRIGGER?.focus();
+  CHIP_TRIGGER = null;
+}
+function positionLaunchPreview() {
+  const host = document.getElementById('chip-detail');
+  if (!host?.classList.contains('launch-preview') || host.hidden) return;
+  const rect = host.parentElement.getBoundingClientRect();
+  const below = window.innerHeight - rect.bottom - 20, above = rect.top - 20;
+  const upwards = below < 320 && above > below;
+  host.classList.toggle('preview-above',upwards);
+  host.style.setProperty('--preview-height',`${Math.max(120,Math.min(480,upwards ? above : below))}px`);
+}
 document.addEventListener("click", function (e) {
   if (e.target.closest("[data-chip-close]")) {
     // Clear the lit state too. Escape did this; the x did not, so closing with the button left
     // a chip glowing with no panel under it.
-    CHIP_OPEN = null;
-    document.querySelectorAll(".chip.open").forEach((c) => c.classList.remove("open"));
-    renderChipDetail();
+    closeChipPreview(true);
     return;
   }
-  const chip = e.target.closest(".chip");
-  if (!chip) return;
-  const el = chip.querySelector("[data-cap], [data-live]");
+  const launch = e.target.closest('[data-home-chip]');
+  const chip = launch || e.target.closest(".chip");
+  if (!chip) {
+    if (CHIP_OPEN && !e.target.closest('#chip-detail')) closeChipPreview();
+    return;
+  }
+  const el = launch || chip.querySelector("[data-cap], [data-live]");
   if (!el) return;
-  const kind = el.getAttribute("data-cap") || el.getAttribute("data-live");
-  CHIP_OPEN = (CHIP_OPEN === kind) ? null : kind;
-  document.querySelectorAll(".chip").forEach((c) => c.classList.remove("open"));
-  if (CHIP_OPEN) chip.classList.add("open");
+  const kind = launch?.dataset.homeChip || el.getAttribute("data-cap") || el.getAttribute("data-live");
+  const opening = CHIP_OPEN !== kind || CHIP_TRIGGER !== chip;
+  closeChipPreview();
+  if (!opening) return;
+  CHIP_OPEN = kind; CHIP_TRIGGER = chip;
+  const host = document.getElementById('chip-detail');
+  (launch ? launch.closest('.home-launch') : chip.closest('.chips')).append(host);
+  host.classList.toggle('launch-preview',!!launch);
+  chip.classList.add("open"); chip.setAttribute('aria-expanded','true');
   renderChipDetail();
+  positionLaunchPreview();
+  if (kind === 'security') loadSecurityPreview();
 });
 document.addEventListener("keydown", function (e) {
-  if (e.key === "Escape" && CHIP_OPEN) { CHIP_OPEN = null; document.querySelectorAll(".chip").forEach((c) => c.classList.remove("open")); renderChipDetail(); }
+  if (e.key === "Escape" && CHIP_OPEN) { e.preventDefault(); closeChipPreview(true); }
 });
+document.addEventListener('scylax:view', () => closeChipPreview());
+window.addEventListener('resize',positionLaunchPreview);
 
 function hydrate() {
   return api("/api/state").then(applyState).catch((e) => {

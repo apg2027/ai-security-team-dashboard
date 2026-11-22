@@ -144,6 +144,19 @@ button.home-launch-item { width: 100%; text-align: left; cursor: pointer; appear
   transform-origin: 20% 0; animation: home-menu-in .16s var(--home-ease) both;
 }
 .home-launch-menu[hidden] { display: none; }
+.home-launch > .launch-preview {
+  inset: calc(100% + 8px) 0 auto;
+  margin: 0;
+  max-height: var(--preview-height, 480px);
+  overflow: auto;
+  z-index: 35;
+}
+.home-launch > .launch-preview.preview-above { top: auto; bottom: calc(100% + 8px); }
+.home-launch > .launch-preview::before { display: none; }
+.home-launch-item.open { border-color: var(--home-card-line-hi); background: var(--home-tile); }
+.home-launch-item.open > .home-launch-caret { transform: rotate(180deg); }
+.home-preview-link { display: inline-block; margin-top: .75rem; color: var(--home-accent); font-size: var(--fs-sm); }
+.launch-preview .cd-note { color: var(--hud-dim); overflow-wrap: anywhere; line-height: 1.5; }
 [data-launch-group="comms"] .home-launch-menu { left: auto; right: 0; transform-origin: 80% 0; }
 .home-launch-menu-title { margin: 0; padding: .55rem .75rem .4rem; font: 600 var(--fs-2xs)/1.3 var(--font-sans); letter-spacing: 0.01em; text-transform: none; color: var(--hud-dim); }
 .home-launch-menu-item {

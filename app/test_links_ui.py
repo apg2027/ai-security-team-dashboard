@@ -62,6 +62,9 @@ def run():
 
     def api(route):
         path = route.request.url.split("/api/", 1)[1].split("?", 1)[0]
+        if path == 'connections/read-action' and route.request.method == 'POST':
+            assert route.request.post_data_json == {'provider':'microsoft_security','slug':'MICROSOFT_SECURITY_LIST_INCIDENTS','arguments':{'top':5,'include_alerts':False}}
+            return route.fulfill(status=403,json={'error':'Defender is unavailable: no active licence.'})
         if route.request.method != "GET":
             writes.append(path)
             return route.fulfill(status=403, json={"error": "Writes forbidden in test"})
@@ -128,17 +131,17 @@ def run():
             assert rules["notionApp"]["url"] == "notion://www.notion.so/team/Spec-1", rules
             assert rules["macGmail"] is None, rules
 
-            # Six tiles, badges from live counts, accessible names. GitHub is a plain web link.
+            # Six tiles, badges from live counts, accessible preview controls.
             tiles = page.locator(".home-launch-item")
             assert tiles.count() == 6
             assert [tiles.nth(i).get_attribute("data-launch") for i in range(6)] == ["gmail", "kanban", "tools", "azuresecurity", "comms", "github"]
             assert [tiles.nth(i).locator(".home-launch-name").text_content() for i in range(6)] == [
                 "Security Team Inbox", "Kanban Board", "Security Tools", "Azure Security Monitoring", "Channels", "GitHub"]
-            assert tiles.nth(5).get_attribute("href") == "https://github.com/" and page.evaluate("ScylaxLinks.classify('https://github.com/')") is None
+            assert tiles.nth(5).get_attribute("data-home-chip") == "github" and tiles.nth(5).get_attribute("href") is None
             page.wait_for_function("document.getElementById('home-launch-mail').textContent === '7'")
             assert page.locator('[data-launch="gmail"]').get_attribute("aria-label") == "Security Team Inbox, 7 unread"
             assert page.locator("#home-launch-kanban").is_hidden(), "no open tasks, so no Kanban badge"
-            assert page.locator('[data-launch="azuresecurity"]').get_attribute("href").startswith("https://portal.azure.com/")
+            assert page.locator('[data-launch="azuresecurity"]').get_attribute("data-home-chip") == "security"
 
             # Kanban Board is an in-app page, not a link: it opens the Work view.
             assert tiles.nth(1).evaluate("el => el.tagName") == "BUTTON"
@@ -185,13 +188,48 @@ def run():
             page.keyboard.press("ArrowUp"); page.keyboard.press("ArrowUp"); assert page.evaluate("document.activeElement.dataset.launch") == "slack"
             page.keyboard.press("Escape")
 
-            # Mac + Gmail: no app exists, so the normal link opens the web inbox in a new tab.
+            # Inbox opens actual email metadata in the dashboard without opening another page.
             reset(page)
+            page.locator('[data-launch="gmail"]').click()
+            detail = page.locator('#chip-detail')
+            assert detail.is_visible() and detail.locator('.cd-what').text_content() == 'Project update'
+            assert 'Alex' in detail.inner_text() and 'Ready' in detail.inner_text()
+            assert len(ctx.pages) == 1 and launches(page) == [] and opened(page) == []
+            assert page.locator('[data-launch="gmail"]').get_attribute('aria-expanded') == 'true'
+            page.keyboard.press('Escape')
+            assert detail.is_hidden() and page.evaluate('document.activeElement.dataset.launch') == 'gmail'
+            page.locator('[data-launch="gmail"]').click()
+            page.locator('[data-launch="github"]').click()
+            assert detail.is_visible() and 'Builds' in detail.locator('.cd-title').inner_text()
+            assert page.locator('[data-launch="gmail"]').get_attribute('aria-expanded') == 'false'
+            page.locator('[data-launch="github"]').click()
+            assert detail.is_hidden()
+            page.locator('[data-launch="azuresecurity"]').click()
+            detail.get_by_text('Defender is unavailable: no active licence.').wait_for()
+            assert len(ctx.pages) == 1 and launches(page) == []
+            page.keyboard.press('Escape')
+            page.locator('[data-launch="gmail"]').click()
             with ctx.expect_page() as popup:
-                page.locator('[data-launch="gmail"]').click()
+                detail.locator('.home-preview-link').click()
             assert popup.value.url.startswith("https://mail.google.com/"), popup.value.url
             popup.value.close()
-            assert launches(page) == []
+            page.keyboard.press('Escape')
+
+            # The same dropdown fits narrow windows and the animated layout.
+            for immersive in (False, True):
+                page.evaluate("value => { document.documentElement.classList.toggle('immersive',value); document.dispatchEvent(new Event('scylax:theme')); }", immersive)
+                for width in (320, 768, 1024, 1440):
+                    page.set_viewport_size({'width':width,'height':1000})
+                    page.locator('[data-launch="gmail"]').click()
+                    box = detail.bounding_box()
+                    assert box['x'] >= -1 and box['x'] + box['width'] <= width + 1, (width,immersive,box)
+                    assert box['y'] >= -1 and box['y'] + box['height'] <= 1001, (width,immersive,box)
+                    if width == 1440 and not immersive:
+                        page.screenshot(path='/private/tmp/mpa-inbox-dropdown-desktop.png')
+                    if width == 320 and immersive:
+                        page.screenshot(path='/private/tmp/mpa-inbox-dropdown-narrow.png')
+                    page.keyboard.press('Escape')
+            page.evaluate("document.documentElement.classList.remove('immersive'); document.dispatchEvent(new Event('scylax:theme'))")
 
             # Wiz is a plain web link (no app deep link), so it opens in the browser only.
             reset(page)
@@ -219,7 +257,7 @@ def run():
             # Library document: Notion page and Obsidian note open in apps; obsidian://new is not a link;
             # a lookalike domain stays an ordinary link.
             # Saved documents are on Home's Workstreams sub-page.
-            page.locator('[data-subnav="home"] [data-sub="workstreams"]').click()
+            page.evaluate("ScylaxSubnav.pick('home', 'workstreams')")
             page.locator("[data-home-doc='links.md']").click()
             bubble = page.locator("[data-view=library] a[href^='https://www.notion.so/team/Spec']").first
             bubble.wait_for()
@@ -238,7 +276,7 @@ def run():
 
             # Settings > Open links: five services, per-device scope, impossible options disabled.
             page.evaluate("showView('settings')")
-            page.locator('.set-rail-item[data-set="links"]').click()
+            page.locator('.set-rail-item[data-set="links"]').evaluate('el => el.click()')
             rows = page.locator("#set-links [data-link-service]")
             assert rows.count() == 5
             gmail_row = page.locator('#set-links [data-link-service="gmail"]')
@@ -272,12 +310,15 @@ def run():
             boxes = [page.locator(".home-launch-item").nth(i).bounding_box() for i in range(6)]
             assert all(b["height"] >= 44 and b["x"] >= 0 and b["x"] + b["width"] <= 391 for b in boxes), boxes
             assert len({round(b["y"]) for b in boxes}) == 2 and [round(b["y"]) for b in boxes[:3]] == [round(boxes[0]["y"])] * 3, "tiles sit in two rows of three"
-            page.screenshot(path=str(Path(__file__).parent.parent / "logs" / "links-iphone.png"))
+            page.screenshot(path='/private/tmp/mpa-links-iphone.png')
             reset(page)
             page.locator('[data-launch="gmail"]').tap()
-            assert launches(page) == ["googlegmail://"]
-            page.wait_for_function("window.__opened.length === 1")
-            assert opened(page) == ["https://mail.google.com/mail/u/0/#inbox"]
+            assert page.locator('#chip-detail').is_visible()
+            assert 'Project update' in page.locator('#chip-detail').inner_text()
+            assert launches(page) == [] and opened(page) == []
+            box = page.locator('#chip-detail').bounding_box()
+            assert box['x'] >= 0 and box['x'] + box['width'] <= 391 and box['y'] >= 0, box
+            page.locator('#chip-detail [data-chip-close]').tap()
             reset(page)
             # Google Calendar is no longer a Home tile, but its launch rule still serves Calendar links elsewhere.
             page.evaluate("ScylaxLinks.open(ScylaxLinks.decide('https://calendar.google.com/calendar/u/0/r', {tile: true}))")
@@ -291,7 +332,7 @@ def run():
             decision = page.evaluate(f"ScylaxLinks.decide({json.dumps(MAIL_URL)})")
             assert decision == {"service": "gmail", "kind": "app", "web": MAIL_URL, "app": "googlegmail://", "selfFallback": False}, decision
             page.evaluate("showView('settings')")
-            page.locator('.set-rail-item[data-set="links"]').click()
+            page.locator('.set-rail-item[data-set="links"]').evaluate('el => el.click()')
             assert page.locator('#set-links [data-link-service="gmail"] [data-link-mode="app"]').is_enabled()
             assert page.locator('#set-links [data-link-service="gmail"] [data-link-mode="app"]').get_attribute("aria-checked") == "true"
             ctx.close()
@@ -313,7 +354,7 @@ def run():
         assert not errors, errors
         print("PASS: link rules (exact hosts, obsidian open-only), six Home tiles with badges, Mac web/app/fallback/"
               "blur/blocked-popup notice, modifier-click, Library document links, Settings per-device preference kept after reload, "
-              "iPhone Gmail/Calendar app launch + phone layout, Kanban tile, both dropdowns (contents, stacking, Escape, arrows), Android intent fallback. No writes or page errors.")
+              "iPhone inline inbox/Calendar app launch + phone layout, Kanban tile, both dropdowns (contents, stacking, Escape, arrows), Android intent fallback. No writes or page errors.")
     finally:
         server.shutdown()
 

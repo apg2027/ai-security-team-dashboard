@@ -195,6 +195,13 @@ class SignInTests(unittest.TestCase):
         self.assertNotIn('PERSONAL_ACCESS_TOKEN', env)
         self.assertNotIn('AZURE_CLIENT_SECRET', env)
 
+    def test_devops_uses_its_identity_without_changing_vertex_or_exporting_overrides(self):
+        args,env=self.launch({**self.AZURE,'SCYLAX_ADO_CLIENT_ID':'connector-identity'})
+        self.assertEqual(args,['-a','env'])
+        self.assertEqual(env['AZURE_CLIENT_ID'],'connector-identity')
+        self.assertNotIn('SCYLAX_ADO_CLIENT_ID',env)
+        self.assertNotIn('AZURE_CLIENT_SECRET',env)
+
     def test_az_cli_on_a_mac(self):
         args, env = self.launch({'SCYLAX_ADO_AUTH': 'identity', 'SCYLAX_ADO_TENANT': 'tenant-id'})
         self.assertEqual(args, ['-a', 'azcli', '-t', 'tenant-id'])

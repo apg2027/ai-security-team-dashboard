@@ -164,6 +164,10 @@ def execute_read(body,profile=None):
     definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
     if any(key not in payload for key in definition.get('required',[])):
         raise c.ConnectionError('Fill in the required read fields.')
+    if provider=='outlook' and profile is not None:
+        from microsoft_comms import scoped_arguments
+        try:payload=scoped_arguments(row,payload,definition)
+        except (ValueError,AttributeError) as error:raise c.ConnectionError(str(error))
     fetch=lambda args:inline_result(c.run(['execute',slug,'--account',row['account'],'-d',json.dumps(args)],timeout=60))
     if count_by:
         properties=definition.get('properties') or {}
@@ -391,6 +395,10 @@ def validate(body,profile=None):
     if len(linked)>1:summary=f"{row['label']}: {summary}"  # the review card names the account
     # CLI also validates the complete tool schema immediately before remote execution.
     definition=schema({'provider':provider,'slug':slug,'account':body.get('account')},profile)['inputSchema']
+    if provider=='outlook' and profile is not None:
+        from microsoft_comms import scoped_arguments
+        try:payload=scoped_arguments(row,payload,definition)
+        except (ValueError,AttributeError) as error:raise c.ConnectionError(str(error))
     missing=[key for key in definition.get('required',[]) if key not in payload]
     if missing:raise c.ConnectionError('Missing action fields: '+', '.join(missing))
     if provider=='obsidian':note_path(row,payload.get('path'))
