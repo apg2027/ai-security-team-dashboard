@@ -1079,7 +1079,7 @@ html.immersive [data-view="home"] .home-face:is(:hover, :focus-visible) .nm { vi
     width: min(calc(100% - 72px), 500px, max(300px, calc(100dvh - 350px)));
   }
   html.immersive [data-view="home"] .home-grid.is-left-collapsed.is-right-collapsed .globe-wrap {
-    width: min(calc(100% - 76px), 540px, max(320px, calc(100dvh - 330px)));
+    width: min(calc(100% - 76px), 900px, max(360px, 80dvh));
   }
 
   /* Prevent bottom stat chips from clipping labels ("Meetings") or text ("loading"). */
