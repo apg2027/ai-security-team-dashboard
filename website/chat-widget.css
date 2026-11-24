@@ -1,0 +1,55 @@
+/* ---------- Chat assistant (shared with scylax.ai) ---------- */
+
+.sx-chat-btn, .sx-chat { --sx-line: var(--line, #2b2f31); --sx-fg: var(--ink, #f5f5f3); --sx-muted: var(--muted, #aab3b4); --sx-accent: var(--accent, #a9eaed); --sx-bg: var(--bg, #050607); --sx-sans: inherit; }
+.sx-chat-vh { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+:where(.sx-chat) :where(p, h2) { margin: 0; }
+/* The page dims and blurs behind its own dialogs; this panel leaves the page in view and usable. */
+.sx-chat { max-width: none; }
+.sx-chat::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+.sx-chat-btn { position: fixed; right: 22px; bottom: 22px; z-index: 40; display: inline-flex; align-items: center; gap: 9px; padding: 7px 16px 7px 7px; border: 1px solid var(--sx-line); border-radius: 999px; background: color-mix(in srgb, #101314 88%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); color: var(--sx-fg); font-size: 13px; font-weight: 500; line-height: 1; font-family: inherit; cursor: pointer; box-shadow: 0 10px 34px #0008; transition: translate .2s ease, border-color .2s ease; }
+.sx-chat-btn:hover { translate: 0 -1px; border-color: var(--sx-muted); }
+.sx-chat-av { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--sx-accent); color: var(--sx-bg); font-size: 13px; font-weight: 600; line-height: 1; }
+
+.sx-chat { position: fixed; inset: auto 22px 78px auto; z-index: 41; width: min(400px, calc(100vw - 32px)); height: min(600px, calc(100dvh - 120px)); margin: 0; padding: 0; flex-direction: column; overflow: hidden; border: 1px solid var(--sx-line); border-radius: 20px; background: color-mix(in srgb, var(--sx-bg) 94%, transparent); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); color: var(--sx-fg); box-shadow: 0 24px 70px #000a; }
+.sx-chat:is(:popover-open, [open]) { display: flex; }
+
+.sx-chat-head { display: flex; align-items: center; gap: 11px; padding: 14px 12px 12px 16px; border-bottom: 1px solid var(--sx-line); }
+.sx-chat-head > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sx-chat-head h2 { font-size: 14px; line-height: 1.3; letter-spacing: 0; font-weight: 600; }
+.sx-chat-head small { font-size: 11px; line-height: 1.3; color: var(--sx-muted); }
+.sx-chat-icon { min-width: 32px; min-height: 32px; padding: 0 9px; border: 1px solid transparent; border-radius: 9px; background: none; color: var(--sx-muted); font-size: 12px; font-weight: 500; line-height: 1; font-family: inherit; cursor: pointer; }
+.sx-chat-icon:hover { border-color: var(--sx-line); color: var(--sx-fg); }
+.sx-chat-icon[aria-label] { font-size: 20px; }
+
+.sx-chat-msgs { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 16px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--sx-line) transparent; }
+.sx-chat-msgs:focus-visible { outline-offset: -3px; }
+.sx-chat-msg { align-self: flex-start; max-width: 86%; padding: 10px 13px; border: 1px solid var(--sx-line); border-radius: 16px 16px 16px 5px; background: #121516; font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sx-chat-msg.me { align-self: flex-end; border-radius: 16px 16px 5px; background: color-mix(in srgb, var(--sx-accent) 14%, #121516); border-color: color-mix(in srgb, var(--sx-accent) 35%, var(--sx-line)); }
+.sx-chat-msg.typing { display: flex; gap: 4px; padding: 14px 13px; }
+.sx-chat-msg.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--sx-muted); }
+
+.sx-chat-status { margin: 0 12px; font-size: 12px; line-height: 1.45; color: #ffb4a8; }
+.sx-chat-status:not(:empty) { padding: 8px 10px; margin-bottom: 4px; border: 1px solid color-mix(in srgb, #ffb4a8 40%, var(--sx-line)); border-radius: 10px; }
+
+.sx-chat-form { display: flex; align-items: flex-end; gap: 8px; padding: 12px 12px 8px; border-top: 1px solid var(--sx-line); }
+.sx-chat-form textarea { flex: 1; width: 100%; height: auto; min-block-size: 42px; max-block-size: 120px; field-sizing: content; resize: none; padding: 10px 12px; border: 1px solid var(--sx-line); border-radius: 12px; background: #0b0d0e; color: var(--sx-fg); font-size: 16px; font-weight: 400; line-height: 1.4; font-family: inherit; }
+.sx-chat-form textarea::placeholder { color: var(--sx-muted); }
+.sx-chat-send { display: grid; place-items: center; flex: none; width: 42px; height: 42px; padding: 0; border: 0; border-radius: 12px; background: var(--sx-accent); color: var(--sx-bg); cursor: pointer; }
+.sx-chat-send:disabled { opacity: .45; cursor: default; }
+.sx-chat-note { padding: 0 14px 10px; font-size: 11px; line-height: 1.45; color: var(--sx-muted); }
+.sx-chat-note a { text-decoration: underline; text-underline-offset: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sx-chat-msg.typing i { animation: sx-chat-pulse 1s ease-in-out infinite; }
+  .sx-chat-msg.typing i:nth-child(2) { animation-delay: .15s; }
+  .sx-chat-msg.typing i:nth-child(3) { animation-delay: .3s; }
+  @keyframes sx-chat-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+}
+
+@media (max-width: 640px) {
+  .sx-chat-btn { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); }
+  .sx-chat { inset: auto 8px calc(66px + env(safe-area-inset-bottom)) 8px; width: auto; height: min(70dvh, 560px); }
+  /* The cookie banner sits across the bottom of a small screen: the launcher waits until it is answered. */
+  body:has(.scylax-consent) .sx-chat-btn { display: none; }
+}

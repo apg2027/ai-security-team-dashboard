@@ -1,0 +1,13 @@
+{
+  "name": "scylax-team-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/prepare-deploy.mjs",
+    "verify:deployment": "node scripts/verify-deployment.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.166.0"
+  }
+}
