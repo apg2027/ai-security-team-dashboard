@@ -32,6 +32,9 @@
 .sx-chat-status { margin: 0 12px; font-size: 12px; line-height: 1.45; color: #ffb4a8; }
 .sx-chat-status:not(:empty) { padding: 8px 10px; margin-bottom: 4px; border: 1px solid color-mix(in srgb, #ffb4a8 40%, var(--sx-line)); border-radius: 10px; }
 
+.sx-chat-check { margin: 0 12px; }
+.sx-chat-check:not(:empty) { margin-bottom: 8px; }
+
 .sx-chat-form { display: flex; align-items: flex-end; gap: 8px; padding: 12px 12px 8px; border-top: 1px solid var(--sx-line); }
 .sx-chat-form textarea { flex: 1; width: 100%; height: auto; min-block-size: 42px; max-block-size: 120px; field-sizing: content; resize: none; padding: 10px 12px; border: 1px solid var(--sx-line); border-radius: 12px; background: #0b0d0e; color: var(--sx-fg); font-size: 16px; font-weight: 400; line-height: 1.4; font-family: inherit; }
 .sx-chat-form textarea::placeholder { color: var(--sx-muted); }
