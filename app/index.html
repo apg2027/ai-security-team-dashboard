@@ -14,6 +14,16 @@
   <link rel="stylesheet" href="/spatial/spatial.css" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <!-- iOS launch screens, one per iPhone portrait size (iOS has no manifest splash). -->
+  <link rel="apple-touch-startup-image" href="/icons/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
   <meta name="theme-color" content="#090C14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -2020,23 +2030,30 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
     const item = document.getElementById('install-app-item');
     const sheet = document.getElementById('pwa-ios-sheet');
     const KEY = 'scylax-install-dismissed', WAIT = 30 * 864e5;   // ask again after 30 days
-    let deferred = null;
+    let deferred = null, timer = 0;
 
     const dismissedRecently = () => { try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < WAIT; } catch (e) { return false; } };
     const remember = () => { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} };
     const offer = () => {
       item.hidden = false;
-      if (isPhone && !dismissedRecently()) setTimeout(() => { if (!standalone()) card.hidden = false; }, 4000);
+      clearTimeout(timer);
+      if (isPhone && !dismissedRecently()) timer = setTimeout(() => {
+        if (!standalone() && (deferred || isIOS)) card.hidden = false;
+      }, 4000);
     };
-    const hideAll = () => { card.hidden = true; item.hidden = true; };
+    // Stop offering until there is something to offer again: on Android a used prompt cannot be
+    // reused, so the controls stay hidden until the browser fires a fresh beforeinstallprompt.
+    const hideAll = () => { clearTimeout(timer); card.hidden = true; item.hidden = true; };
 
     async function install() {
       card.hidden = true;
       if (deferred) {
-        deferred.prompt();
-        const { outcome } = await deferred.userChoice.catch(() => ({}));
+        const prompt = deferred;
         deferred = null;
-        if (outcome === 'accepted') hideAll(); else remember();
+        hideAll();
+        prompt.prompt();
+        const { outcome } = await prompt.userChoice.catch(() => ({}));
+        if (outcome !== 'accepted') remember();
       } else if (isIOS && sheet.showModal) {
         sheet.showModal();
       }
@@ -2048,7 +2065,7 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
 
     item.addEventListener('click', install);
     card.querySelector('[data-pwa-install]').addEventListener('click', install);
-    card.querySelector('[data-pwa-dismiss]').addEventListener('click', () => { card.hidden = true; remember(); });
+    card.querySelector('[data-pwa-dismiss]').addEventListener('click', () => { clearTimeout(timer); card.hidden = true; remember(); });
     sheet.querySelector('[data-pwa-close]').addEventListener('click', () => { sheet.close(); remember(); });
     sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
   })();
