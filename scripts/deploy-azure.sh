@@ -31,6 +31,10 @@ main() {
 
   local ACR_NAME="${AZURE_ACR_NAME:-agentboxsharedacr}"
   local ACR_SERVER="${AZURE_ACR_LOGIN_SERVER:-agentboxsharedacr.azurecr.io}"
+  # The registry's resource group, given explicitly: without it az looks the registry up by
+  # listing every registry in the subscription, which fails on any stale entry (a registry
+  # left behind in a deleted resource group) before it reaches ours.
+  local ACR_RESOURCE_GROUP="${AZURE_ACR_RESOURCE_GROUP:-scylax-marketing-prod-rg}"
   local RESOURCE_GROUP="${AZURE_RESOURCE_GROUP:-mpa-staging-rg}"
   local APP_NAME="${AZURE_CONTAINER_APP:-mpa-dashboard-staging}"
   local APP_URL=""
@@ -293,6 +297,7 @@ os.replace(tmp_file, status_file)
     log "Building container image ${FULL_IMAGE} in ACR (${ACR_NAME})..."
     az acr build \
       --registry "$ACR_NAME" \
+      --resource-group "$ACR_RESOURCE_GROUP" \
       --image "mpa-dashboard:${IMAGE_TAG}" \
       --build-arg "HERMES_BASE_IMAGE=${BASE_IMAGE}" \
       --build-arg "JARVIS_BUILD_SHA=${HEAD_SHA}" \
