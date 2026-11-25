@@ -262,9 +262,20 @@ os.replace(tmp_file, status_file)
 
   log "Running unit tests against clean HEAD ($SHORT_SHA)..."
   TEST_HOME="$(mktemp -d "${TMPDIR:-/tmp}/jarvis-test-home.XXXXXX")"
+  # Resolve host paths BEFORE HOME is pointed at the throwaway test home.
+  local PW_BROWSERS="${PLAYWRIGHT_BROWSERS_PATH:-}"
+  if [ -z "$PW_BROWSERS" ]; then
+    if [ "$(uname -s)" = "Darwin" ]; then PW_BROWSERS="$HOME/Library/Caches/ms-playwright"
+    else PW_BROWSERS="$HOME/.cache/ms-playwright"; fi
+  fi
+  # A host may keep a dedicated test interpreter (e.g. a venv with Playwright for the UI tests);
+  # otherwise the system python3 is used, as before.
+  local TEST_PYTHON="${XDG_DATA_HOME:-$HOME/.local/share}/my-personal-assistant/test-venv/bin/python3"
+  [ -x "$TEST_PYTHON" ] || TEST_PYTHON="python3"
+  log "Test interpreter: $TEST_PYTHON"
   (cd "$BUILD_CTX_DIR" && HOME="$TEST_HOME" HERMES_HOME="$TEST_HOME/.hermes" \
-    PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${HOME}/Library/Caches/ms-playwright}" \
-    python3 -m unittest discover -s app -p 'test_*.py')
+    PLAYWRIGHT_BROWSERS_PATH="$PW_BROWSERS" \
+    "$TEST_PYTHON" -m unittest discover -s app -p 'test_*.py')
 
   # 2. The source was already published and verified above. Deployment never pushes git.
   update_status "running" 2 "Exporting clean git archive snapshot" "Prepared isolated build directory"
