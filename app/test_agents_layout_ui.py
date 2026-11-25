@@ -215,9 +215,12 @@ class AgentsLayoutUiTests(unittest.TestCase):
     def test_immersive_orbital_dossier_and_portrait_rail_across_viewports(self):
         shot_dir = os.environ.get("SAVE_SCREENSHOTS_DIR")
         cases = [
-            ("wide1512", 1512, 860, 580),
-            ("mid1400", 1400, 900, 600),
-            ("laptop1280", 1280, 800, 620),
+            # Side-by-side dossiers must fit the actual stage; font metrics can
+            # change their height without hiding any content or action.
+            ("wide1512", 1512, 860, None),
+            ("mid1400", 1400, 900, None),
+            ("laptop1280", 1280, 800, None),
+            ("laptop1280-arial", 1280, 800, None),
             ("tall1200x1600", 1200, 1600, 640),
             ("narrow814", 814, 900, 660),
             ("phone390", 390, 844, 1500),
@@ -226,6 +229,14 @@ class AgentsLayoutUiTests(unittest.TestCase):
             with self.subTest(viewport=f"{label}-{width}x{height}"):
                 context, page, errors = self._open_page(width, height, immersive=True)
                 try:
+                    if label == "laptop1280-arial":
+                        # External fonts are blocked by the fixture. Also exercise a
+                        # common local fallback instead of relying only on this OS's UI font.
+                        page.add_style_tag(content="""
+                          #roster-dossier, #roster-dossier * {
+                            font-family: Arial, sans-serif !important;
+                          }
+                        """)
                     page.wait_for_selector("#agent-dots .agent-dot-face")
                     page.wait_for_selector("#roster-dossier .dos-portrait img")
                     # On stacked viewports (#agent-dots sits below the fold), scroll the rail
@@ -279,11 +290,13 @@ class AgentsLayoutUiTests(unittest.TestCase):
                         portraitH: Math.round(r(portrait).height),
                         dossierW: Math.round(r(dossier).width),
                         dossierH: Math.round(r(dossier).height),
+                        dossierTop: Math.round(r(dossier).top),
                         dossierBottom: Math.round(r(dossier).bottom),
                         dossierRight: Math.round(r(dossier).right),
                         dotsH: Math.round(r(dots).height),
                         dotsRight: Math.round(r(dots).right),
                         stageBottom: stage ? Math.round(r(stage).bottom) : 0,
+                        stageTop: stage ? Math.round(r(stage).top) : 0,
                         stageMask: stageStyle ? (stageStyle.maskImage || stageStyle.webkitMaskImage || 'none') : '',
                         chatBtnBottom: btnRect ? Math.round(btnRect.bottom) : 0,
                         chatBtnHit: !!(chatBtn && hitEl && (hitEl === chatBtn || chatBtn.contains(hitEl))),
@@ -306,12 +319,16 @@ class AgentsLayoutUiTests(unittest.TestCase):
                     self.assertLessEqual(metrics["dossierRight"], width, metrics)
                     self.assertGreaterEqual(metrics["portraitW"], 120, metrics)
                     self.assertLessEqual(metrics["portraitH"], 275, metrics)
-                    self.assertLessEqual(metrics["dossierH"], max_dossier_h, metrics)
+                    if max_dossier_h is not None:
+                        self.assertLessEqual(metrics["dossierH"], max_dossier_h, metrics)
                     if width >= 1200:
                         self.assertLessEqual(metrics["dotsH"], 440, metrics)
-                    if label in ("wide1512", "mid1400", "laptop1280"):
+                    if max_dossier_h is None:
                         # Lower dossier rows and "Chat with Atlas" must sit visibly above #city,
-                        # unclipped by .stage and not faded by a bottom mask.
+                        # unclipped by .stage and not faded by a bottom mask. Check the entire
+                        # card against the viewport, not a height calibrated to one OS font.
+                        self.assertGreaterEqual(metrics["dossierTop"], max(0, metrics["stageTop"]), metrics)
+                        self.assertLessEqual(metrics["dossierBottom"], min(height, metrics["stageBottom"]), metrics)
                         self.assertEqual(metrics["stageMask"], "none", metrics)
                         self.assertLessEqual(metrics["chatBtnBottom"], height, metrics)
                         self.assertLessEqual(metrics["chatBtnBottom"], metrics["stageBottom"], metrics)

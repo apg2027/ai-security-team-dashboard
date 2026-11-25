@@ -137,10 +137,20 @@ class QueueTests(unittest.TestCase):
             a.stage(body, 'patch')
 
     def test_missing_token_says_how_to_add_it(self):
-        with patch.object(ado, 'has_token', lambda org: False):
-            with self.assertRaises(c.ConnectionError) as caught:
-                a.execute_read({'provider': 'azure_devops', 'slug': 'AZURE_DEVOPS_CORE_LIST_PROJECTS', 'arguments': {}}, 'patch')
-        self.assertIn('security add-generic-password', str(caught.exception))
+        # Exercise both default stores on every host, independent of local auth settings.
+        for platform, command in (('darwin', 'security add-generic-password'),
+                                  ('linux', 'az keyvault secret set')):
+            with (self.subTest(platform=platform),
+                  patch.dict('os.environ', {'SCYLAX_ADO_AUTH': 'pat', 'SCYLAX_SECRETS': '',
+                                            'SCYLAX_KEY_VAULT': ''}),
+                  patch.object(ado.secret_store.sys, 'platform', platform),
+                  patch.object(ado, 'has_token', lambda org: False)):
+                with self.assertRaises(c.ConnectionError) as caught:
+                    a.execute_read({'provider': 'azure_devops', 'slug': 'AZURE_DEVOPS_CORE_LIST_PROJECTS', 'arguments': {}}, 'patch')
+                self.assertIn('personal access token', str(caught.exception))
+                self.assertIn(command, str(caught.exception))
+                self.assertIn(self.row['organization'], str(caught.exception))
+        self.assertEqual(self.calls, [])
 
 
 class SimpleReadTests(unittest.TestCase):
