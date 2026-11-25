@@ -45,6 +45,12 @@ never pushes a Git branch. `./scripts/promote-staging.sh --check` reports local
 deployment state without querying Azure or deploying; `--force` rebuilds and
 redeploys the same reviewed commit.
 
+Promotion runs only on an approved development host. The macOS host is always
+approved. Any other machine, such as the team's Linux dev VM, must be opted in by
+its owner by creating an empty marker file:
+`mkdir -p ~/.config/my-personal-assistant && touch ~/.config/my-personal-assistant/deploy-host`.
+Inside a container (including the Azure app itself) promotion is always skipped.
+
 Promotion is restricted to this app's name, resource group, purpose tag and port
 8900. Its URL is read from Azure. It stops the previous staging revision and
 waits for its replica to exit before launching the next, so there is a brief

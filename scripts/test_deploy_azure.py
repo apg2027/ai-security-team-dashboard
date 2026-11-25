@@ -8,16 +8,23 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 
 SCRIPT = Path(__file__).with_name("deploy-azure.sh")
 
 
-@unittest.skipUnless(platform.system() == "Darwin", "promotion only runs on macOS")
 class DeployAzureGuardTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
+        # Approve this test machine as a deploy host (no-op on macOS, required on Linux).
+        self.config = Path(self.temp.name) / "config"
+        (self.config / "my-personal-assistant").mkdir(parents=True)
+        (self.config / "my-personal-assistant" / "deploy-host").write_text("")
+        patcher = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.config)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.repo = Path(self.temp.name) / "repo"
         (self.repo / "scripts").mkdir(parents=True)
         shutil.copy2(SCRIPT, self.repo / "scripts" / "deploy-azure.sh")
@@ -39,6 +46,21 @@ class DeployAzureGuardTests(unittest.TestCase):
         return subprocess.run(["bash", "scripts/deploy-azure.sh", *args],
                               cwd=repo, text=True, capture_output=True,
                               env={**os.environ, "HERMES_HOME": ""})
+
+    @unittest.skipIf(platform.system() == "Darwin", "macOS is always an approved host")
+    def test_unapproved_linux_host_is_refused(self):
+        (self.config / "my-personal-assistant" / "deploy-host").unlink()
+        result = self.deploy(self.repo, "--check")
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("not an approved deploy host", result.stdout)
+
+    def test_container_is_skipped_even_on_approved_host(self):
+        result = subprocess.run(["bash", "scripts/deploy-azure.sh", "--check"],
+                                cwd=self.repo, text=True, capture_output=True,
+                                env={**os.environ, "CONTAINER_APP_NAME": "mpa-dashboard-staging"})
+        self.assertEqual(result.returncode, 0)
+        self.assertIn("inside a container", result.stdout)
+        self.assertNotIn("Current HEAD", result.stdout)
 
     def test_dirty_source_is_rejected_before_azure(self):
         (self.repo / "uncommitted.txt").write_text("not reviewed")

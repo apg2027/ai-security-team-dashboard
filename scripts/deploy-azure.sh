@@ -11,10 +11,18 @@
 set -euo pipefail
 
 main() {
-  # Hard guard: only run from the local macOS development host, never from inside the Azure container itself
-  if [ -f /.dockerenv ] || [ "${HERMES_HOME:-}" = "/opt/data" ] || [ -n "${CONTAINER_APP_NAME:-}" ] || [ "$(uname -s)" != "Darwin" ]; then
-    echo "[deploy-azure] Skipping: inside container or non-macOS environment."
+  # Hard guard: never run from inside a container (the Azure app itself or any Docker image).
+  if [ -f /.dockerenv ] || [ "${HERMES_HOME:-}" = "/opt/data" ] || [ -n "${CONTAINER_APP_NAME:-}" ]; then
+    echo "[deploy-azure] Skipping: inside a container; deploy from a development host."
     exit 0
+  fi
+  # Only approved development hosts may deploy: the macOS host, or a machine whose owner
+  # opted it in by creating the marker file below (e.g. the team's Linux dev VM).
+  local DEPLOY_HOST_MARKER="${XDG_CONFIG_HOME:-$HOME/.config}/my-personal-assistant/deploy-host"
+  if [ "$(uname -s)" != "Darwin" ] && [ ! -f "$DEPLOY_HOST_MARKER" ]; then
+    echo "[deploy-azure] ERROR: this machine is not an approved deploy host."
+    echo "[deploy-azure] To approve it, create: $DEPLOY_HOST_MARKER"
+    exit 1
   fi
 
   local REPO_DIR
