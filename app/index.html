@@ -14,13 +14,23 @@
   <link rel="stylesheet" href="/spatial/spatial.css" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-  <meta name="theme-color" content="#0B0D12" />
+  <!-- iOS launch screens, one per iPhone portrait size (iOS has no manifest splash). -->
+  <link rel="apple-touch-startup-image" href="/icons/splash-1320x2868.png" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1206x2622.png" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-1125x2436.png" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="/icons/splash-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+  <meta name="theme-color" content="#090C14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="SCYLAX" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="format-detection" content="telephone=no" />
-  <meta name="description" content="Agentic HUD dashboard template — plain HTML/CSS/JS, no build step." />
+  <meta name="description" content="Your day, your crew and your assistant in one place." />
 
   <!-- Fonts load from Google when online; the page falls back to system fonts offline -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -180,6 +190,7 @@ document.documentElement.dataset.resolvedMode=document.documentElement.dataset.m
           <div class="nav-tools-menu nav-settings-menu" id="nav-settings-menu" hidden>
             <button type="button" class="nav-tools-item" data-nav="admin">Admin</button>
             <button type="button" class="nav-tools-item" data-nav="docs">Help</button>
+            <button type="button" class="nav-tools-item" id="install-app-item" hidden>Install app</button>
             <!-- staging-account -->
           </div>
         </div>
@@ -1948,6 +1959,116 @@ failed, believe it: that honesty is worth more than a clean report you cannot tr
     }
     // Lets CSS tell an installed app from a browser tab on iOS, which predates display-mode.
     if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) document.documentElement.classList.add('is-standalone');
+  </script>
+  <!-- Install the app (PWA). Android/desktop Chrome: our own Install button runs the browser's
+       prompt. iOS Safari has no prompt, so the same button opens a short Add-to-Home-Screen guide.
+       Hidden entirely once the app runs installed. -->
+  <style>
+    .pwa-card { position: fixed; z-index: 60; left: 12px; right: 12px; max-width: 420px; margin: 0 auto;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); display: grid; grid-template-columns: 44px 1fr;
+      gap: 4px 12px; align-items: center; padding: 14px; border-radius: 16px;
+      background: color-mix(in srgb, var(--surface, #141925) 96%, transparent);
+      border: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+      box-shadow: 0 18px 40px -16px rgba(0,0,0,.7); color: var(--foreground);
+      font: 400 14px/1.4 var(--font-sans); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      animation: pwa-in .32s cubic-bezier(.2,.8,.2,1); }
+    .pwa-card[hidden], .pwa-sheet[hidden] { display: none; }
+    .pwa-card img { width: 44px; height: 44px; border-radius: 11px; grid-row: span 2; }
+    .pwa-card strong { font-weight: 600; font-size: 15px; }
+    .pwa-card p { margin: 0; color: color-mix(in srgb, var(--foreground) 66%, transparent); font-size: 13px; }
+    .pwa-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+    .pwa-btn { min-height: 44px; padding: 0 18px; border-radius: 999px; font: 600 14px/1 var(--font-sans);
+      cursor: pointer; border: 1px solid color-mix(in srgb, var(--foreground) 18%, transparent);
+      background: transparent; color: var(--foreground); }
+    .pwa-btn.primary { border-color: transparent; background: var(--hud); color: var(--background); }
+    .pwa-btn:focus-visible { outline: 2px solid var(--hud); outline-offset: 2px; }
+    .pwa-sheet { width: min(440px, 100%); max-width: 100%; margin: auto auto 0; padding: 22px 22px
+      calc(22px + env(safe-area-inset-bottom, 0px)); border: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+      border-bottom: 0; border-radius: 22px 22px 0 0; background: var(--surface, #141925); color: var(--foreground);
+      font: 400 15px/1.5 var(--font-sans); }
+    .pwa-sheet::backdrop { background: rgba(3,5,10,.6); }
+    .pwa-sheet h2 { margin: 0 0 4px; font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+    .pwa-sheet > p { margin: 0 0 16px; color: color-mix(in srgb, var(--foreground) 66%, transparent); font-size: 14px; }
+    .pwa-sheet ol { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 10px; counter-reset: s; }
+    .pwa-sheet li { counter-increment: s; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+      border-radius: 12px; background: color-mix(in srgb, var(--foreground) 5%, transparent); }
+    .pwa-sheet li::before { content: counter(s); flex: 0 0 26px; height: 26px; display: grid; place-items: center;
+      border-radius: 50%; background: var(--accent-weak, rgba(114,215,255,.15)); color: var(--hud); font-weight: 600; font-size: 13px; }
+    .pwa-sheet li svg { flex: 0 0 auto; color: var(--hud); }
+    .pwa-sheet .pwa-btn { width: 100%; }
+    @keyframes pwa-in { from { opacity: 0; transform: translateY(12px); } }
+    @media (prefers-reduced-motion: reduce) { .pwa-card { animation: none; } }
+  </style>
+  <div class="pwa-card" id="pwa-card" role="region" aria-label="Install SCYLAX" hidden>
+    <img src="/icons/icon-192.png" alt="">
+    <strong>Install SCYLAX</strong>
+    <p>Open it from your home screen, full screen, like any other app.</p>
+    <div class="pwa-actions">
+      <button type="button" class="pwa-btn" data-pwa-dismiss>Not now</button>
+      <button type="button" class="pwa-btn primary" data-pwa-install>Install</button>
+    </div>
+  </div>
+  <dialog class="pwa-sheet" id="pwa-ios-sheet" aria-labelledby="pwa-ios-title">
+    <h2 id="pwa-ios-title">Add SCYLAX to your Home Screen</h2>
+    <p>In Safari, it takes three taps.</p>
+    <ol>
+      <li><span>Tap <b>Share</b> (on newer iPhones it is in the <b>⋯</b> menu)</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="the Share icon" role="img"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></li>
+      <li><span>Scroll down and tap <b>Add to Home Screen</b></span></li>
+      <li><span>Tap <b>Add</b>, then open SCYLAX from your Home Screen</span></li>
+    </ol>
+    <button type="button" class="pwa-btn primary" data-pwa-close>Got it</button>
+  </dialog>
+  <script>
+  (() => {
+    const root = document.documentElement;
+    const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    if (standalone() || root.classList.contains('holo-embed')) return;
+    const ua = navigator.userAgent;
+    const isIOS = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const isPhone = matchMedia('(max-width: 760px)').matches;
+    const card = document.getElementById('pwa-card');
+    const item = document.getElementById('install-app-item');
+    const sheet = document.getElementById('pwa-ios-sheet');
+    const KEY = 'scylax-install-dismissed', WAIT = 30 * 864e5;   // ask again after 30 days
+    let deferred = null, timer = 0;
+
+    const dismissedRecently = () => { try { return Date.now() - Number(localStorage.getItem(KEY) || 0) < WAIT; } catch (e) { return false; } };
+    const remember = () => { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} };
+    const offer = () => {
+      item.hidden = false;
+      clearTimeout(timer);
+      if (isPhone && !dismissedRecently()) timer = setTimeout(() => {
+        if (!standalone() && (deferred || isIOS)) card.hidden = false;
+      }, 4000);
+    };
+    // Stop offering until there is something to offer again: on Android a used prompt cannot be
+    // reused, so the controls stay hidden until the browser fires a fresh beforeinstallprompt.
+    const hideAll = () => { clearTimeout(timer); card.hidden = true; item.hidden = true; };
+
+    async function install() {
+      card.hidden = true;
+      if (deferred) {
+        const prompt = deferred;
+        deferred = null;
+        hideAll();
+        prompt.prompt();
+        const { outcome } = await prompt.userChoice.catch(() => ({}));
+        if (outcome !== 'accepted') remember();
+      } else if (isIOS && sheet.showModal) {
+        sheet.showModal();
+      }
+    }
+
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; offer(); });
+    addEventListener('appinstalled', () => { deferred = null; hideAll(); });
+    if (isIOS) offer();
+
+    item.addEventListener('click', install);
+    card.querySelector('[data-pwa-install]').addEventListener('click', install);
+    card.querySelector('[data-pwa-dismiss]').addEventListener('click', () => { clearTimeout(timer); card.hidden = true; remember(); });
+    sheet.querySelector('[data-pwa-close]').addEventListener('click', () => { sheet.close(); remember(); });
+    sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); });
+  })();
   </script>
   <script src="links.js"></script>
   <script src="resources.js"></script>
