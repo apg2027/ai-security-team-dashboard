@@ -150,7 +150,7 @@ class PollerTests(Base):
     LINKED = [{"account": "ca_work", "label": "business"}, {"account": "ca_home", "label": "personal"}]
 
     def test_mail_is_combined_labelled_and_newest_first(self):
-        def fake(account):
+        def fake(account, provider="gmail"):
             row = {"ca_work": ("2026-11-09T09:00:00Z", 2), "ca_home": ("2026-11-09T10:00:00Z", 3)}[account]
             return {"connected": True, "unread": row[1], "items": [{"subject": account, "at": row[0]}], "partial": False}
         with mock.patch.object(poller, "poll_mail", side_effect=fake):
@@ -160,7 +160,7 @@ class PollerTests(Base):
 
     def test_one_failed_inbox_keeps_its_last_reading_and_says_so(self):
         previous = {"by_account": {"personal": {"unread": 4, "items": [{"subject": "old", "at": "1"}]}}}
-        def fake(account):
+        def fake(account, provider="gmail"):
             if account == "ca_home":
                 return {"connected": False, "error": "expired"}
             return {"connected": True, "unread": 1, "items": [], "partial": False}
@@ -189,7 +189,7 @@ class PollerTests(Base):
         self.assertEqual(result["week"], 2)
 
     def test_each_inbox_records_whether_its_count_is_a_floor(self):
-        def fake(account):
+        def fake(account, provider="gmail"):
             return {"connected": True, "unread": 500 if account == "ca_home" else 2, "items": [], "partial": account == "ca_home"}
         with mock.patch.object(poller, "poll_mail", side_effect=fake):
             result = poller.poll_all_mail(self.LINKED)
