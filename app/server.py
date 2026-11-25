@@ -255,6 +255,14 @@ def _load_token() -> str:
     return tok
 
 
+def _tokens_equal(candidate: str, expected: str) -> bool:
+    """Constant-time, bytes-safe ASCII token check for existing auth gates."""
+    import hmac
+    if not candidate or not expected or not expected.isascii():
+        return False
+    return hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8"))
+
+
 TOKEN = _load_token() if GATE_ON else ""
 
 # Window used by the `events` counter — the design labels that figure
@@ -307,10 +315,20 @@ IMAGE_EXTS = {".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico"}
 # ever reaches the filesystem.
 PWA_PUBLIC = {
     "/manifest.webmanifest": "manifest.webmanifest",
+    "/sw.js": "sw.js",
     "/icons/icon-192.png": "icons/icon-192.png",
     "/icons/icon-512.png": "icons/icon-512.png",
     "/icons/icon-maskable-512.png": "icons/icon-maskable-512.png",
     "/icons/apple-touch-icon.png": "icons/apple-touch-icon.png",
+    "/icons/splash-1320x2868.png": "icons/splash-1320x2868.png",
+    "/icons/splash-1290x2796.png": "icons/splash-1290x2796.png",
+    "/icons/splash-1206x2622.png": "icons/splash-1206x2622.png",
+    "/icons/splash-1179x2556.png": "icons/splash-1179x2556.png",
+    "/icons/splash-1284x2778.png": "icons/splash-1284x2778.png",
+    "/icons/splash-1170x2532.png": "icons/splash-1170x2532.png",
+    "/icons/splash-1125x2436.png": "icons/splash-1125x2436.png",
+    "/icons/splash-828x1792.png": "icons/splash-828x1792.png",
+    "/icons/splash-750x1334.png": "icons/splash-750x1334.png",
     "/logo.png": "logo.png",
     "/favicon.png": "favicon.png",
     "/splash.mp4": "splash.mp4",
@@ -6072,13 +6090,12 @@ class Handler(BaseHTTPRequestHandler):
         that stale cookie shadow the fresh ?k= in the address bar - which is exactly how the
         first hands-on test ended at a 401.
         """
-        import hmac
         if self.client_address[0] in ("127.0.0.1", "::1"):
             return True
         import staging_login
         if staging_login.enabled():
             machine = (self.headers.get('X-Auth-Token') or '').strip()
-            if machine and hmac.compare_digest(machine.encode(), TOKEN.encode()):
+            if _tokens_equal(machine, TOKEN):
                 return True
             try:
                 return bool(staging_login.service(str(DATA_DIR)).user(
@@ -6095,7 +6112,7 @@ class Handler(BaseHTTPRequestHandler):
             k, _, v = part.strip().partition("=")
             if k == "jmc_auth":
                 cands.append(v.strip())
-        return any(c and hmac.compare_digest(c, TOKEN) for c in cands)
+        return any(_tokens_equal(c, TOKEN) for c in cands)
 
     def _gate(self) -> bool:
         """True when the request may proceed. Otherwise it has been answered already."""
