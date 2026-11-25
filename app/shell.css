@@ -340,3 +340,31 @@ html:not(.immersive) .agent-overview > h2 { display: none; }
   .wn-theme-grid { grid-template-columns: 1fr; }
   .wn-theme-card, .wn-theme-card:nth-child(n+4) { grid-column: auto; }
 }
+
+/* Phone PWA: keep scrollable content and the assistant above the home indicator.
+   The top bar already includes safe-area-inset-top, measured into --header-h. */
+@media (max-width: 820px) {
+  html { scroll-padding-top: calc(var(--header-h) + 12px); }
+  .stage {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .subnav { top: var(--header-h); }
+  .subnav button,
+  .view[data-view="home"] .home-filter button,
+  .view[data-view="chat"] :is(.comms-mic, .resource-chat-save),
+  .work-page :is(button, select, input[type="search"], summary) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .view[data-view="chat"] .comms-mic { flex-basis: 44px; }
+  /* Keep the 14px native checkbox, with a full label target around it. */
+  .work-page .wk-card-check {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    opacity: 1;
+  }
+  .work-page .wk-table input[data-select-id] { width: 44px; height: 44px; }
+}

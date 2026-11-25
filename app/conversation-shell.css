@@ -20,3 +20,17 @@
 .conversation-compose { padding:12px;display:flex;gap:8px;align-items:flex-end;border-top:1px solid color-mix(in srgb,var(--hud) 18%,transparent); }
 .conversation-compose textarea { width:100%;resize:vertical;max-height:140px;min-height:60px; }
 @media(max-width:600px) { #conversation-shell { right:10px;left:10px;bottom:max(10px,env(safe-area-inset-bottom)); }.conversation-popup { width:100%; }.conversation-bar { justify-content:flex-end; }.conversation-status { flex:1;max-width:none;min-width:0;font-size:12px; }#conversation-shell button { padding:8px; } }
+
+@media (max-width: 820px) {
+  #conversation-shell {
+    left: calc(10px + env(safe-area-inset-left, 0px));
+    right: calc(10px + env(safe-area-inset-right, 0px));
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  #conversation-shell button { min-width: 44px; min-height: 44px; }
+  #conversation-shell :is(select, textarea) { font-size: 16px; }
+  .conversation-popup {
+    width: 100%;
+    height: min(560px, calc(100dvh - var(--header-h) - 96px - env(safe-area-inset-bottom, 0px)));
+  }
+}
