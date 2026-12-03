@@ -64,7 +64,10 @@ def repo_facts():
 
 
 def installed_app(cfg):
-    plist = Path(cfg.get('app', '~/Applications/SCYLAX - AI Security Dashboard.app')).expanduser() / 'Contents/Info.plist'
+    app = Path(cfg.get('app', '~/Applications/AI Security Team Dashboard.app')).expanduser()
+    if not app.exists() and app == Path('~/Applications/AI Security Team Dashboard.app').expanduser():
+        app = Path('~/Applications/SCYLAX - AI Security Dashboard.app').expanduser()
+    plist = app / 'Contents/Info.plist'
     try:
         info = plistlib.loads(plist.read_bytes())
     except (OSError, ValueError):

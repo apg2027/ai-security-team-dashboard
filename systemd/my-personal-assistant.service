@@ -1,5 +1,5 @@
 [Unit]
-Description=My Personal Assistant local dashboard
+Description=AI Security Team Dashboard local dashboard
 Documentation=file:__PROJECT__/server.py
 After=network.target
 

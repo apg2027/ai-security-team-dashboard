@@ -1,6 +1,6 @@
 # SCYLAX desktop app
 
-The native macOS window displays the source dashboard at `http://127.0.0.1:8898/`. The source checkout at `~/Desktop/my-personal-assistant` is the single source of code and dashboard data. Opening the app attaches to the healthy source server if it is already running. If port 8898 is free, the app starts `scripts/run-local-dev.sh` from that checkout and monitors it. Set `MPA_BACKEND_ROOT` to another checkout before launch if the folder moves.
+The native macOS window displays the source dashboard at `http://127.0.0.1:8898/`. The source checkout at `~/Desktop/ai-security-team-dashboard` is the single source of code and dashboard data. Opening the app attaches to the healthy source server if it is already running. If port 8898 is free, the app starts `scripts/run-local-dev.sh` from that checkout and monitors it. Set `MPA_BACKEND_ROOT` to use another checkout. The launcher also accepts the previous checkout path for existing installations. The bundle identifier, application support directory and Hermes runtime paths retain their existing values so app data remains available.
 
 The desktop app does not start a bundled backend, voice service, or Hermes gateway. It does not use ports 8911 or 8931. The source launcher owns the local gateway on 8643; the original Hermes gateway on 8642 is separate.
 
@@ -16,4 +16,4 @@ The app verifies that an existing listener on 8898 reports `runtime: source` and
 
 The app uses the same dashboard data, agents, and model configuration as the browser page on 8898. Browser and `WKWebView` local storage are separate, so purely local display preferences may need to be set in each view.
 
-GitHub repository: [AIfactory1011/my-personal-assistant](https://github.com/AIfactory1011/my-personal-assistant) (private).
+GitHub repository: [AIfactory1011/ai-security-team-dashboard](https://github.com/AIfactory1011/ai-security-team-dashboard) (private).

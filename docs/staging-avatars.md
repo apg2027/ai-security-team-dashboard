@@ -12,7 +12,7 @@ the reviewed avatar-tools checkout. Use the original local dashboard checkout
 for the private input files. Keep its `staging-access.json` at mode `0600`.
 
 ```bash
-AVATAR_INPUT=/Users/developer/Desktop/my-personal-assistant/app/data
+AVATAR_INPUT="$PWD/app/data"
 rtk python3 scripts/sync-staging-avatars.py check --source "$AVATAR_INPUT/avatars/agents"
 rtk python3 scripts/sync-staging-avatars.py apply --source "$AVATAR_INPUT/avatars/agents" \
   --access-file "$AVATAR_INPUT/staging-access.json"
