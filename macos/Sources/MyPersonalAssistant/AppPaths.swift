@@ -4,7 +4,7 @@ import Foundation
 /// resolved through Foundation so it follows the user's domain.
 enum AppPaths {
     /// What the app is called on screen: the window title, the menu bar, the Quit item.
-    static let displayName = "SCYLAX - AI Security Dashboard"
+    static let displayName = "AI Security Team Dashboard"
     /// The folder under Application Support that holds all the app's data. It keeps the app's first name
     /// on purpose: it is not a label, and the backend finds the same folder by this exact name
     /// (app/packaged_env.py). Renaming it would leave every existing install looking at an empty one.

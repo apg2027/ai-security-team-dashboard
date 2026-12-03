@@ -125,7 +125,7 @@ def main():
     write_private(config_path, new_config)
     MARKER.write_text("1\n", encoding="utf-8")
 
-    print(f"\nDone. Quit and reopen My Personal Assistant, then send /start to @{username}.")
+    print(f"\nDone. Quit and reopen AI Security Team Dashboard, then send /start to @{username}.")
     print("The bot answers only while the app is open.")
     return 0
 

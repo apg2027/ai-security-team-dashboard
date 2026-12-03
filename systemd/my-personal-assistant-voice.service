@@ -1,5 +1,5 @@
 [Unit]
-Description=My Personal Assistant local text-to-speech
+Description=AI Security Team Dashboard local text-to-speech
 Documentation=file:__VOICE__/voice-server.py
 After=network.target
 

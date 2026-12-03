@@ -1,4 +1,4 @@
-/* SCYLAX - AI Security Dashboard service worker.
+/* AI Security Team Dashboard service worker.
    It deliberately caches NOTHING the app reads. The server marks markup, script and style
    no-store so an edit shows on the next reload, and every /api/ answer is live; a worker that
    cached either would quietly serve yesterday's dashboard. Its only jobs are to make the app

@@ -86,6 +86,7 @@ struct BackendConfig {
         } else {
             let candidates: [URL] = [
                 env["MPA_BACKEND_ROOT"].map { URL(fileURLWithPath: $0, isDirectory: true) },
+                home.appendingPathComponent("Desktop/ai-security-team-dashboard", isDirectory: true),
                 home.appendingPathComponent("Desktop/my-personal-assistant", isDirectory: true),
             ].compactMap { $0 }
             guard let found = candidates.first(where: { fm.fileExists(atPath: $0.appendingPathComponent("app/server.py").path) }) else {

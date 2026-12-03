@@ -24,9 +24,15 @@ final class SourceDashboardSupervisor: ObservableObject {
         if let override = ProcessInfo.processInfo.environment["MPA_BACKEND_ROOT"], !override.isEmpty {
             return URL(fileURLWithPath: override, isDirectory: true).resolvingSymlinksInPath()
         }
-        return FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Desktop/my-personal-assistant", isDirectory: true)
-            .resolvingSymlinksInPath()
+        let desktop = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Desktop", isDirectory: true)
+        let current = desktop.appendingPathComponent("ai-security-team-dashboard", isDirectory: true)
+        let legacy = desktop.appendingPathComponent("my-personal-assistant", isDirectory: true)
+        if FileManager.default.fileExists(atPath: legacy.appendingPathComponent("app/server.py").path),
+           !FileManager.default.fileExists(atPath: current.appendingPathComponent("app/server.py").path) {
+            return legacy.resolvingSymlinksInPath()
+        }
+        return current.resolvingSymlinksInPath()
     }
 
     private var url: URL { URL(string: "http://127.0.0.1:\(port)/")! }

@@ -1,6 +1,6 @@
 {
   "page": "~/LLM Wiki/wiki/scylax-security-dashboard-ledger.md",
-  "app": "~/Applications/SCYLAX - AI Security Dashboard.app",
+  "app": "~/Applications/AI Security Team Dashboard.app",
   "dashboard": "http://127.0.0.1:8898",
   "connections": ["azure_monitor_activity_log", "microsoft_entra_id", "azure_devops", "obsidian", "github", "gmail", "googlecalendar"],
   "azure_apps": [

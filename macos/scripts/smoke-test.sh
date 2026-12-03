@@ -2,7 +2,10 @@
 # Check that the installed desktop shell and browser use the same source dashboard.
 set -euo pipefail
 
-APP="$HOME/Applications/SCYLAX - AI Security Dashboard.app"
+APP="$HOME/Applications/AI Security Team Dashboard.app"
+if [[ ! -d "$APP" ]]; then
+  APP="$HOME/Applications/SCYLAX - AI Security Dashboard.app"
+fi
 test -x "$APP/Contents/MacOS/MyPersonalAssistant"
 test ! -d "$APP/Contents/Resources/runtime"
 codesign --verify --deep --strict "$APP"

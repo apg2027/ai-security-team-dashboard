@@ -5,7 +5,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 REPO="$(cd "$HERE/.." && pwd)"
-APP_NAME="SCYLAX - AI Security Dashboard"
+APP_NAME="AI Security Team Dashboard"
 BIN_NAME="MyPersonalAssistant"
 BUNDLE_ID="local.mypersonalassistant.app"
 VERSION="$(tr -d '[:space:]' < "$HERE/VERSION")"
