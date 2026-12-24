@@ -16,4 +16,4 @@ The app verifies that an existing listener on 8898 reports `runtime: source` and
 
 The app uses the same dashboard data, agents, and model configuration as the browser page on 8898. Browser and `WKWebView` local storage are separate, so purely local display preferences may need to be set in each view.
 
-GitHub repository: [AIfactory1011/ai-security-team-dashboard](https://github.com/AIfactory1011/ai-security-team-dashboard) (private).
+GitHub repository: [apg2027/ai-security-team-dashboard](https://github.com/apg2027/ai-security-team-dashboard) (public).

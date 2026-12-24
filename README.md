@@ -1,6 +1,6 @@
 # AI Security Team Dashboard
 
-This is an independent local copy of the Jarvis platform, backed up in the private `AIfactory1011/ai-security-team-dashboard` GitHub repository. It has no `.github` workflow directory. GitHub PR, CI, Azure deployment, and cloud rollback actions are disabled in this copy; local previews and local rehearsals stay on this machine.
+This is an independent local copy of the Jarvis platform, hosted in the public [`apg2027/ai-security-team-dashboard`](https://github.com/apg2027/ai-security-team-dashboard) GitHub repository. It has no `.github` workflow directory. GitHub PR, CI, Azure deployment, and cloud rollback actions are disabled in this copy; local previews and local rehearsals stay on this machine.
 
 ## Run locally
 
